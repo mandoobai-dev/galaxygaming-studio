@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: games/demo
@@ -40,15 +40,40 @@ jobs:
         run: flutter pub get
       - name: Build release APK
         run: flutter build apk --release
+      - name: Build release AAB
+        run: flutter build appbundle --release
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: demo-apk
-          path: games/demo/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            games/demo/build/app/outputs/flutter-apk/app-release.apk
+            games/demo/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-      - name: Publish APK as a release
+      - name: Publish APK and AAB as a release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: game-demo-${{ github.run_number }}
           name: game-demo-${{ github.run_number }}
-          files: games/demo/build/app/outputs/flutter-apk/app-release.apk
+          files: |
+            games/demo/build/app/outputs/flutter-apk/app-release.apk
+            games/demo/build/app/outputs/bundle/release/app-release.aab
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: privacy
+      - id: deployment
+        uses: actions/deploy-pages@v4
