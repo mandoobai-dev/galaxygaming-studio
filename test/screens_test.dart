@@ -1,0 +1,172 @@
+// يرسم شاشات التطبيق لصور، عشان الواجهة تتراجع بالعين قبل التسليم.
+// يحتاج خط عربي على الجهاز؛ إذا ما في، الاختبار بيتخطى نفسه.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:game_studio/model.dart';
+import 'package:game_studio/store.dart';
+import 'package:game_studio/theme.dart';
+import 'package:game_studio/ui/home_page.dart';
+import 'package:game_studio/ui/project_page.dart';
+import 'package:game_studio/ui/settings_page.dart';
+
+const _fontPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
+const _boldPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
+
+Future<void> _loadFonts() async {
+  final loader = FontLoader('UIFont');
+  for (final path in [_fontPath, _boldPath]) {
+    final f = File(path);
+    if (!f.existsSync()) continue;
+    final bytes = await f.readAsBytes();
+    loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+  }
+  await loader.load();
+}
+
+ThemeData _uiTheme() {
+  final t = studioTheme();
+  const style = TextStyle(fontFamily: 'UIFont');
+  return t.copyWith(
+    textTheme: t.textTheme.apply(fontFamily: 'UIFont'),
+    primaryTextTheme: t.primaryTextTheme.apply(fontFamily: 'UIFont'),
+    appBarTheme: t.appBarTheme.copyWith(
+        titleTextStyle: t.appBarTheme.titleTextStyle?.copyWith(fontFamily: 'UIFont')),
+    filledButtonTheme: FilledButtonThemeData(
+        style: t.filledButtonTheme.style?.copyWith(
+            textStyle: const WidgetStatePropertyAll(TextStyle(
+                fontFamily: 'UIFont', fontSize: 16, fontWeight: FontWeight.w700)))),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+        style: t.outlinedButtonTheme.style
+            ?.copyWith(textStyle: const WidgetStatePropertyAll(style))),
+    textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+            textStyle: const TextStyle(fontFamily: 'UIFont'))),
+    snackBarTheme: t.snackBarTheme.copyWith(
+        contentTextStyle: const TextStyle(fontFamily: 'UIFont', color: kText)),
+    inputDecorationTheme: t.inputDecorationTheme.copyWith(
+      labelStyle: const TextStyle(color: kDim, fontFamily: 'UIFont'),
+      hintStyle: const TextStyle(color: kDim, fontFamily: 'UIFont'),
+    ),
+  );
+}
+
+Widget _wrap(AppState state, Widget child) => AppScope(
+      state: state,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('ar'),
+        theme: _uiTheme(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(body: SafeArea(child: child)),
+        ),
+      ),
+    );
+
+void main() {
+  final hasFont = File(_fontPath).existsSync();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await _loadFonts();
+  });
+
+  testWidgets('الرئيسية', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    await state.upsertProject(Project.create(
+        'برج الأرقام', 'لعبة قصيرة: العب جولة، اجمع نقاط، ورقّي البرج.'));
+
+    await tester.pumpWidget(_wrap(state, const HomePage()));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+        find.byType(HomePage), matchesGoldenFile('goldens/home.png'));
+  });
+
+  testWidgets('المفاتيح', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    await tester.pumpWidget(_wrap(state, const SettingsPage()));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+        find.byType(SettingsPage), matchesGoldenFile('goldens/settings.png'));
+  });
+
+  testWidgets('المفاتيح — الصفحة كاملة', (tester) async {
+    tester.view.physicalSize = const Size(1080, 4200);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    await tester.pumpWidget(_wrap(state, const SettingsPage()));
+    await tester.pumpAndSettle();
+
+    await expectLater(find.byType(SettingsPage),
+        matchesGoldenFile('goldens/settings-full.png'));
+  }, skip: !hasFont);
+
+  testWidgets('المفاتيح — قسم GitHub', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    await tester.pumpWidget(_wrap(state, const SettingsPage()));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -1500));
+    await tester.pumpAndSettle();
+
+    await expectLater(find.byType(SettingsPage),
+        matchesGoldenFile('goldens/settings-github.png'));
+  }, skip: !hasFont);
+
+  testWidgets('مشروع بعد التشغيل التجريبي', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    final p = Project.create('برج الأرقام', 'لعبة قصيرة: جولة، نقاط، ترقية.');
+    final done = Project(
+      id: p.id,
+      title: p.title,
+      idea: p.idea,
+      createdAt: p.createdAt,
+      stages: [
+        for (final s in p.stages)
+          s.copyWith(
+            status: s.deptId == 'design' ? StageStatus.done : StageStatus.pending,
+            output: s.deptId == 'design'
+                ? '# وثيقة تصميم\n\n## الفكرة بجملة\nلعبة قصيرة بجولة واحدة.\n\n## الحلقة الأساسية\nاضغط، اجمع، رقّي.'
+                : '',
+            providerName: 'ChatGPT',
+            demo: true,
+          ),
+      ],
+    );
+    await state.upsertProject(done);
+    await tester.pumpWidget(_wrap(state, ProjectPage(project: done)));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+        find.byType(ProjectPage), matchesGoldenFile('goldens/project.png'));
+  }, skip: !hasFont);
+}

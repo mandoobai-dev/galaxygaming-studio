@@ -1,0 +1,291 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'model.dart';
+
+class HttpResult {
+  final int status;
+  final String body;
+  const HttpResult(this.status, this.body);
+}
+
+/// أي شيء بيوصل الشبكة. الاختبارات بتحط نسخة وهمية مكانه.
+abstract class Transport {
+  Future<HttpResult> post(String url, Map<String, String> headers, String body);
+  Future<HttpResult> get(String url, Map<String, String> headers);
+  Future<HttpResult> patch(String url, Map<String, String> headers, String body);
+}
+
+class IoTransport implements Transport {
+  final Duration timeout;
+  IoTransport({this.timeout = const Duration(seconds: 120)});
+
+  HttpClient _open() =>
+      HttpClient()..connectionTimeout = const Duration(seconds: 25);
+
+  @override
+  Future<HttpResult> post(
+      String url, Map<String, String> headers, String body) async {
+    final client = _open();
+    try {
+      final req = await client.postUrl(Uri.parse(url)).timeout(timeout);
+      headers.forEach((k, v) => req.headers.set(k, v));
+      final bytes = utf8.encode(body);
+      req.headers.contentLength = bytes.length;
+      req.add(bytes);
+      final res = await req.close().timeout(timeout);
+      final text = await res.transform(utf8.decoder).join().timeout(timeout);
+      return HttpResult(res.statusCode, text);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  @override
+  Future<HttpResult> patch(
+      String url, Map<String, String> headers, String body) async {
+    final client = _open();
+    try {
+      final req = await client.patchUrl(Uri.parse(url)).timeout(timeout);
+      headers.forEach((k, v) => req.headers.set(k, v));
+      final bytes = utf8.encode(body);
+      req.headers.contentLength = bytes.length;
+      req.add(bytes);
+      final res = await req.close().timeout(timeout);
+      final text = await res.transform(utf8.decoder).join().timeout(timeout);
+      return HttpResult(res.statusCode, text);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  @override
+  Future<HttpResult> get(String url, Map<String, String> headers) async {
+    final client = _open();
+    try {
+      final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
+      headers.forEach((k, v) => req.headers.set(k, v));
+      final res = await req.close().timeout(timeout);
+      final text = await res.transform(utf8.decoder).join().timeout(timeout);
+      return HttpResult(res.statusCode, text);
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
+class ApiRequest {
+  final String url;
+  final Map<String, String> headers;
+  final String body;
+  const ApiRequest(this.url, this.headers, this.body);
+}
+
+class ApiException implements Exception {
+  final String message;
+  ApiException(this.message);
+  @override
+  String toString() => message;
+}
+
+/// الطلب اللي بيبعت رسالة لقسم واحد عند مزوّد معيّن.
+ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user) {
+  final base = cfg.baseOrDefault;
+  final model = cfg.modelOrDefault;
+  final key = cfg.apiKey.trim();
+
+  switch (cfg.kind) {
+    case ProviderKind.anthropic:
+      return ApiRequest(
+        '$base/messages',
+        {
+          'content-type': 'application/json',
+          'x-api-key': key,
+          'anthropic-version': '2023-06-01',
+        },
+        jsonEncode({
+          'model': model,
+          'max_tokens': 3000,
+          'system': system,
+          'messages': [
+            {'role': 'user', 'content': user},
+          ],
+        }),
+      );
+    case ProviderKind.gemini:
+      return ApiRequest(
+        '$base/models/$model:generateContent?key=${Uri.encodeQueryComponent(key)}',
+        {'content-type': 'application/json'},
+        jsonEncode({
+          'system_instruction': {
+            'parts': [
+              {'text': system}
+            ]
+          },
+          'contents': [
+            {
+              'role': 'user',
+              'parts': [
+                {'text': user}
+              ]
+            }
+          ],
+          'generationConfig': {'temperature': 0.7, 'maxOutputTokens': 3000},
+        }),
+      );
+    case ProviderKind.openai:
+    case ProviderKind.deepseek:
+    case ProviderKind.custom:
+      return ApiRequest(
+        '$base/chat/completions',
+        {
+          'content-type': 'application/json',
+          'authorization': 'Bearer $key',
+        },
+        jsonEncode({
+          'model': model,
+          'temperature': 0.7,
+          'messages': [
+            {'role': 'system', 'content': system},
+            {'role': 'user', 'content': user},
+          ],
+        }),
+      );
+  }
+}
+
+/// طلب قائمة الموديلات المتاحة على المفتاح.
+ApiRequest buildModelsRequest(ProviderConfig cfg) {
+  final base = cfg.baseOrDefault;
+  final key = cfg.apiKey.trim();
+  switch (cfg.kind) {
+    case ProviderKind.anthropic:
+      return ApiRequest('$base/models', {
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+      }, '');
+    case ProviderKind.gemini:
+      return ApiRequest(
+        '$base/models?key=${Uri.encodeQueryComponent(key)}',
+        const {},
+        '',
+      );
+    case ProviderKind.openai:
+    case ProviderKind.deepseek:
+    case ProviderKind.custom:
+      return ApiRequest('$base/models', {
+        'authorization': 'Bearer $key',
+      }, '');
+  }
+}
+
+String _errorMessage(int status, dynamic json, String body) {
+  if (json is Map) {
+    final err = json['error'];
+    if (err is Map && err['message'] is String) {
+      return 'HTTP $status — ${err['message']}';
+    }
+    if (err is String) return 'HTTP $status — $err';
+    if (json['message'] is String) return 'HTTP $status — ${json['message']}';
+  }
+  final short = body.trim();
+  return 'HTTP $status${short.isEmpty ? '' : ' — ${short.length > 220 ? short.substring(0, 220) : short}'}';
+}
+
+String parseChatResponse(ProviderKind kind, int status, String body) {
+  dynamic json;
+  try {
+    json = jsonDecode(body);
+  } catch (_) {
+    json = null;
+  }
+  if (status < 200 || status >= 300) {
+    throw ApiException(_errorMessage(status, json, body));
+  }
+  if (json is! Map) {
+    throw ApiException('رد غير مفهوم من المزوّد.');
+  }
+  switch (kind) {
+    case ProviderKind.anthropic:
+      final parts = (json['content'] as List?) ?? const [];
+      final text = parts
+          .whereType<Map>()
+          .map((m) => (m['text'] ?? '').toString())
+          .join('\n')
+          .trim();
+      if (text.isEmpty) throw ApiException('المزوّد رجّع رد فاضي.');
+      return text;
+    case ProviderKind.gemini:
+      final cands = (json['candidates'] as List?) ?? const [];
+      if (cands.isEmpty) {
+        throw ApiException('المزوّد رجّع رد فاضي (يمكن الحظر أو حد الاستخدام).');
+      }
+      final content = (cands.first as Map)['content'];
+      final parts = (content is Map ? content['parts'] : null) as List? ?? const [];
+      final text = parts
+          .whereType<Map>()
+          .map((m) => (m['text'] ?? '').toString())
+          .join('\n')
+          .trim();
+      if (text.isEmpty) throw ApiException('المزوّد رجّع رد فاضي.');
+      return text;
+    case ProviderKind.openai:
+    case ProviderKind.deepseek:
+    case ProviderKind.custom:
+      final choices = (json['choices'] as List?) ?? const [];
+      if (choices.isEmpty) throw ApiException('المزوّد رجّع رد فاضي.');
+      final msg = (choices.first as Map)['message'];
+      final text = (msg is Map ? (msg['content'] ?? '') : '').toString().trim();
+      if (text.isEmpty) throw ApiException('المزوّد رجّع رد فاضي.');
+      return text;
+  }
+}
+
+List<String> parseModels(ProviderKind kind, int status, String body) {
+  dynamic json;
+  try {
+    json = jsonDecode(body);
+  } catch (_) {
+    json = null;
+  }
+  if (status < 200 || status >= 300) {
+    throw ApiException(_errorMessage(status, json, body));
+  }
+  if (json is! Map) throw ApiException('رد غير مفهوم من المزوّد.');
+  final List<String> out = [];
+  if (kind == ProviderKind.gemini) {
+    for (final m in (json['models'] as List? ?? const [])) {
+      if (m is Map && m['name'] is String) {
+        final name = (m['name'] as String).replaceFirst('models/', '');
+        final methods = m['supportedGenerationMethods'];
+        final canGenerate = methods is List
+            ? methods.contains('generateContent')
+            : true;
+        if (canGenerate) out.add(name);
+      }
+    }
+  } else {
+    for (final m in (json['data'] as List? ?? const [])) {
+      if (m is Map && m['id'] is String) out.add(m['id'] as String);
+    }
+  }
+  if (out.isEmpty) throw ApiException('المفتاح اشتغل بس ما رجّع موديلات.');
+  out.sort();
+  return out;
+}
+
+Future<List<String>> fetchModels(Transport t, ProviderConfig cfg) async {
+  if (!cfg.hasKey) throw ApiException('ما في مفتاح.');
+  if (cfg.baseOrDefault.isEmpty) throw ApiException('ما في عنوان للخدمة.');
+  final req = buildModelsRequest(cfg);
+  final res = await t.get(req.url, req.headers);
+  return parseModels(cfg.kind, res.status, res.body);
+}
+
+Future<String> complete(
+    Transport t, ProviderConfig cfg, String system, String user) async {
+  final req = buildChatRequest(cfg, system, user);
+  final res = await t.post(req.url, req.headers, req.body);
+  return parseChatResponse(cfg.kind, res.status, res.body);
+}

@@ -1,0 +1,581 @@
+import 'package:flutter/material.dart';
+
+import '../engine.dart';
+import '../github.dart';
+import '../model.dart';
+import '../net.dart';
+import '../store.dart';
+import '../theme.dart';
+
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  bool _loaded = false;
+  final Map<ProviderKind, TextEditingController> _key = {};
+  final Map<ProviderKind, TextEditingController> _model = {};
+  final Map<ProviderKind, TextEditingController> _base = {};
+  final Map<ProviderKind, TextEditingController> _cap = {};
+  final Set<ProviderKind> _checking = {};
+  final Set<ProviderKind> _reveal = {};
+  Map<String, ProviderKind> _assign = {};
+
+  final TextEditingController _ghToken = TextEditingController();
+  final TextEditingController _ghRepo = TextEditingController();
+  bool _ghPrivate = false;
+  bool _ghChecking = false;
+  String _ghStatus = '';
+  bool _ghReveal = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    final s = AppScope.of(context).settings;
+    for (final k in ProviderKind.values) {
+      final c = s.providers[k] ?? ProviderConfig(kind: k);
+      _key[k] = TextEditingController(text: c.apiKey);
+      _model[k] = TextEditingController(text: c.model);
+      _base[k] = TextEditingController(text: c.baseUrl);
+      _cap[k] = TextEditingController(
+          text: c.dailyCap > 0 ? c.dailyCap.toString() : '');
+    }
+    _assign = Map<String, ProviderKind>.from(s.assignment);
+    _ghToken.text = s.github.token;
+    _ghRepo.text = s.github.repo.isEmpty
+        ? 'mandoobai-dev/galaxygaming-studio'
+        : s.github.repo;
+    _ghPrivate = s.github.privateRepo;
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      ..._key.values,
+      ..._model.values,
+      ..._base.values,
+      ..._cap.values,
+      _ghToken,
+      _ghRepo,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  ProviderConfig _config(ProviderKind k) {
+    final cap = int.tryParse(_cap[k]!.text.trim()) ?? 0;
+    return ProviderConfig(
+      kind: k,
+      apiKey: _key[k]!.text.trim(),
+      model: _model[k]!.text.trim(),
+      baseUrl: _base[k]!.text.trim(),
+      dailyCap: cap < 0 ? 0 : cap,
+    );
+  }
+
+  GitHubConfig _github() => GitHubConfig(
+        token: _ghToken.text.trim(),
+        repo: _ghRepo.text.trim(),
+        privateRepo: _ghPrivate,
+      );
+
+  Future<void> _check(ProviderKind k) async {
+    final cfg = _config(k);
+    setState(() => _checking.add(k));
+    try {
+      final models = await fetchModels(IoTransport(), cfg);
+      if (!mounted) return;
+      setState(() => _checking.remove(k));
+      final picked = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: kCard,
+          title: Text('المفتاح شغّال · ${models.length} موديل'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 360,
+            child: ListView.builder(
+              itemCount: models.length,
+              itemBuilder: (c, i) => ListTile(
+                dense: true,
+                title: Text(models[i], style: const TextStyle(fontSize: 13)),
+                trailing: models[i] == cfg.modelOrDefault
+                    ? const Icon(Icons.check_rounded, size: 18, color: kGreen)
+                    : null,
+                onTap: () => Navigator.pop(ctx, models[i]),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('سكّر')),
+          ],
+        ),
+      );
+      if (picked != null) setState(() => _model[k]!.text = picked);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _checking.remove(k));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('ما اشتغل: $e'),
+        duration: const Duration(seconds: 7),
+      ));
+    }
+  }
+
+  Future<void> _checkGithub() async {
+    final gh = _github();
+    if (!gh.ready) {
+      setState(() => _ghStatus = 'حط التوكن واسم المستودع أولاً (owner/repo).');
+      return;
+    }
+    setState(() {
+      _ghChecking = true;
+      _ghStatus = 'بجرّب…';
+    });
+    final client = GitHubClient(IoTransport(), gh.token);
+    try {
+      final user = await client.me();
+      final exists = await client.repoExists('${gh.owner}/${gh.name}');
+      if (!mounted) return;
+      setState(() {
+        _ghChecking = false;
+        _ghStatus = exists
+            ? 'التوكن شغّال لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} موجود.'
+            : 'التوكن شغّال لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} مش موجود. '
+                'أنشئه مرة وحدة من المتصفح (فاضي، ومع README) وبعدها ارجع هون.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _ghChecking = false;
+        _ghStatus = 'ما اشتغل: $e';
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    final app = AppScope.of(context);
+    final providers = <ProviderKind, ProviderConfig>{
+      for (final k in ProviderKind.values) k: _config(k),
+    };
+    await app.saveSettings(StudioSettings(
+      providers: providers,
+      assignment: _assign,
+      github: _github(),
+    ));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('انحفظ')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+      children: [
+        const Text('المفاتيح',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        const Text(
+          'كل مزوّد تحط مفتاحه هنا، والمفاتيح تبقى على تلفونك داخل مساحة التطبيق — ما تطلع لأي مكان إلا لصاحب الخدمة وقت الطلب.',
+          style: TextStyle(fontSize: 12.5, color: kDim, height: 1.7),
+        ),
+        const SizedBox(height: 18),
+        for (final k in ProviderKind.values) ...[
+          _ProviderCard(
+            kind: k,
+            keyCtrl: _key[k]!,
+            modelCtrl: _model[k]!,
+            baseCtrl: _base[k]!,
+            capCtrl: _cap[k]!,
+            reveal: _reveal.contains(k),
+            checking: _checking.contains(k),
+            usage: app.usageFor(k),
+            remaining: app.remainingToday(k),
+            quotaNote: '',
+            onReveal: () => setState(() {
+              if (_reveal.contains(k)) {
+                _reveal.remove(k);
+              } else {
+                _reveal.add(k);
+              }
+            }),
+            onCheck: () => _check(k),
+          ),
+          const SizedBox(height: 12),
+        ],
+        const SizedBox(height: 10),
+        _GitHubCard(
+          tokenCtrl: _ghToken,
+          repoCtrl: _ghRepo,
+          privateRepo: _ghPrivate,
+          reveal: _ghReveal,
+          checking: _ghChecking,
+          status: _ghStatus,
+          onReveal: () => setState(() => _ghReveal = !_ghReveal),
+          onPrivate: (v) => setState(() => _ghPrivate = v),
+          onCheck: _checkGithub,
+        ),
+        const SizedBox(height: 20),
+        const Text('أي مزوّد يخدم أي قسم',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        const Text(
+          'الافتراضي: التصميم ChatGPT، البرمجة Claude، الفن Gemini، الصوت DeepSeek، الجودة والإنتاج رابط مخصص. غيّرها متى بدك.',
+          style: TextStyle(fontSize: 12, color: kDim, height: 1.7),
+        ),
+        const SizedBox(height: 12),
+        for (final d in departments) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: kCard,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: kLine),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(d.name,
+                      style: const TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.w600)),
+                ),
+                PopupMenuButton<ProviderKind>(
+                  color: kCard,
+                  onSelected: (v) => setState(() => _assign[d.id] = v),
+                  itemBuilder: (ctx) => [
+                    for (final k in ProviderKind.values)
+                      PopupMenuItem(
+                        value: k,
+                        child: Text(providerShort(k),
+                            style:
+                                const TextStyle(fontSize: 12.5, color: kText)),
+                      ),
+                  ],
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0F151C),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: kLine),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Text(providerShort(_assign[d.id] ?? d.defaultProvider),
+                          style: const TextStyle(
+                              fontSize: 12.5, color: kText)),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.expand_more_rounded,
+                          size: 16, color: kDim),
+                    ]),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _save,
+          icon: const Icon(Icons.save_rounded),
+          label: const Text('احفظ'),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProviderCard extends StatelessWidget {
+  final ProviderKind kind;
+  final TextEditingController keyCtrl;
+  final TextEditingController modelCtrl;
+  final TextEditingController baseCtrl;
+  final TextEditingController capCtrl;
+  final bool reveal;
+  final bool checking;
+  final UsageEntry usage;
+  final int? remaining;
+  final String quotaNote;
+  final VoidCallback onReveal;
+  final VoidCallback onCheck;
+
+  const _ProviderCard({
+    required this.kind,
+    required this.keyCtrl,
+    required this.modelCtrl,
+    required this.baseCtrl,
+    required this.capCtrl,
+    required this.reveal,
+    required this.checking,
+    required this.usage,
+    required this.remaining,
+    required this.quotaNote,
+    required this.onReveal,
+    required this.onCheck,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final note = providerFreeNote(kind);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(providerLabel(kind),
+                    style: const TextStyle(
+                        fontSize: 14.5, fontWeight: FontWeight.w700)),
+              ),
+              TextButton(
+                onPressed: checking ? null : onCheck,
+                child: checking
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('تحقّق'),
+              ),
+            ],
+          ),
+          if (note.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: kAmber.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kAmber.withValues(alpha: 0.35)),
+              ),
+              child: Text(note,
+                  style: const TextStyle(fontSize: 11.5, color: kAmber, height: 1.6)),
+            ),
+          ],
+          const SizedBox(height: 8),
+          TextField(
+            controller: keyCtrl,
+            obscureText: !reveal,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              labelText: 'المفتاح',
+              hintText: providerKeyHint(kind),
+              suffixIcon: IconButton(
+                onPressed: onReveal,
+                icon: Icon(
+                    reveal
+                        ? Icons.visibility_off_rounded
+                        : Icons.visibility_rounded,
+                    size: 18),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: modelCtrl,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              labelText: 'الموديل',
+              hintText: providerDefaultModel(kind).isEmpty
+                  ? 'اسم الموديل'
+                  : providerDefaultModel(kind),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: capCtrl,
+                  keyboardType: TextInputType.number,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: const InputDecoration(
+                    labelText: 'سقف اليوم',
+                    hintText: 'مثال 50',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  remaining == null
+                      ? 'اليوم: ${usage.calls} طلب'
+                      : 'اليوم: ${usage.calls} · باقي $remaining',
+                  style: const TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
+                ),
+              ),
+            ],
+          ),
+          if (quotaNote.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(quotaNote,
+                style: const TextStyle(fontSize: 11.5, color: kGreen)),
+          ],
+          if (usage.lastError.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('آخر رفض من المزوّد: ${usage.lastError}',
+                style: const TextStyle(fontSize: 11, color: kRed, height: 1.5)),
+          ],
+          if (kind == ProviderKind.custom) ...[
+            const SizedBox(height: 10),
+            TextField(
+              controller: baseCtrl,
+              autocorrect: false,
+              enableSuggestions: false,
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                labelText: 'العنوان (OpenAI-compatible)',
+                hintText: providerDefaultBase(kind).isEmpty
+                    ? 'https://.../v1'
+                    : providerDefaultBase(kind),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Manus ما عندها مفتاح API عام. هاي الخانة لأي خدمة بتحكي نفس لغة OpenAI — إذا ما عندك، القسم بيشتغل نسخة تجريبية.',
+              style: const TextStyle(fontSize: 11, color: kDim, height: 1.6),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _GitHubCard extends StatelessWidget {
+  final TextEditingController tokenCtrl;
+  final TextEditingController repoCtrl;
+  final bool privateRepo;
+  final bool reveal;
+  final bool checking;
+  final String status;
+  final VoidCallback onReveal;
+  final ValueChanged<bool> onPrivate;
+  final VoidCallback onCheck;
+
+  const _GitHubCard({
+    required this.tokenCtrl,
+    required this.repoCtrl,
+    required this.privateRepo,
+    required this.reveal,
+    required this.checking,
+    required this.status,
+    required this.onReveal,
+    required this.onPrivate,
+    required this.onCheck,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text('GitHub — بناء الـAPK',
+                    style:
+                        TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+              ),
+              TextButton(
+                onPressed: checking ? null : onCheck,
+                child: checking
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('تحقّق'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'التوكن بيمكّن التطبيق يكتب كود اللعبة بمستودعك ويشغّل البناء. خليه بأضيق صلاحية: مستودع واحد، Contents و Actions و Workflows.',
+            style: TextStyle(fontSize: 11.5, color: kDim, height: 1.6),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: tokenCtrl,
+            obscureText: !reveal,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: const TextStyle(fontSize: 13),
+            decoration: InputDecoration(
+              labelText: 'التوكن (PAT)',
+              hintText: 'github_pat_...',
+              suffixIcon: IconButton(
+                onPressed: onReveal,
+                icon: Icon(
+                    reveal
+                        ? Icons.visibility_off_rounded
+                        : Icons.visibility_rounded,
+                    size: 18),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: repoCtrl,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: const TextStyle(fontSize: 13),
+            decoration: const InputDecoration(
+              labelText: 'المستودع',
+              hintText: 'owner/repo',
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    SizedBox(height: 6),
+                    Text('مستودع خاص', style: TextStyle(fontSize: 13)),
+                    SizedBox(height: 3),
+                    Text(
+                      'العام: دقائق Actions مجانية بلا حد. الخاص: بيتخصم من رصيد حسابك الشهري (١٢ دولار على الخطة المجانية).',
+                      style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(value: privateRepo, onChanged: onPrivate),
+            ],
+          ),
+          if (status.isNotEmpty)
+            Text(status,
+                style: const TextStyle(fontSize: 11.5, color: kAccent, height: 1.6)),
+        ],
+      ),
+    );
+  }
+}
