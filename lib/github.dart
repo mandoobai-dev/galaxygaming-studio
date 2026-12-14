@@ -246,6 +246,34 @@ class GitHubClient {
     return true;
   }
 
+  /// يتأكد إن مستودع العمل موجود وخاص. إذا مش موجود بينشئه خاص.
+  /// بيرمي استثناء واضح إذا ما قدر — ما في كتابة صامتة على المستودع العام.
+  Future<void> ensurePrivateRepo(String repo) async {
+    if (!repo.contains('/')) {
+      throw ApiException('اسم مستودع العمل مش صالح: $repo');
+    }
+    final r = await transport.get('$apiBase/repos/$repo', _headers);
+    if (r.status == 200) {
+      final j = _json(r);
+      if (j is Map && j['private'] == false) {
+        throw ApiException(
+            'المستودع $repo موجود بس عام. ما بكتب مشاريعك بمستودع عام — '
+            'غيّره لخاص أو امسحه وبينشئ التطبيق واحد خاص.');
+      }
+      return;
+    }
+    if (r.status != 404) {
+      throw ApiException('ما قدرت أتحقق من مستودع العمل (HTTP ${r.status}).');
+    }
+    final name = repo.split('/').last;
+    final created = await transport.post('$apiBase/user/repos', _headers,
+        jsonEncode({'name': name, 'private': true, 'auto_init': true}));
+    if (created.status < 200 || created.status >= 300) {
+      throw ApiException(
+          'ما قدرت أنشئ مستودع العمل الخاص $repo (HTTP ${created.status}).');
+    }
+  }
+
   Future<void> createRepo(String name, {required bool private}) async {
     final r = await transport.post(
       '$apiBase/user/repos',

@@ -133,10 +133,29 @@ const List<String> departmentOrder = ['design', 'code', 'art', 'audio', 'quality
 /// إعداد GitHub: التوكن واسم المستودع على تلفونه.
 class GitHubConfig {
   final String token;
+
+  /// مستودع الكود المصدري (عام): التطبيق وسير العمل والإصدارات.
   final String repo; // owner/name
+
+  /// مستودع أعماله (خاص): مشاريعه وألعابه. إذا فضي بينشتق تلقائياً.
+  final String workRepo;
+
   final bool privateRepo;
 
-  const GitHubConfig({this.token = '', this.repo = '', this.privateRepo = false});
+  const GitHubConfig({
+    this.token = '',
+    this.repo = '',
+    this.workRepo = '',
+    this.privateRepo = false,
+  });
+
+  /// مستودع العمل الفعلي: اللي كتبه، أو اسم مشتق من المستودع العام.
+  String get workRepoEffective {
+    final explicit = workRepo.trim();
+    if (explicit.contains('/')) return explicit;
+    if (owner.isEmpty || name.isEmpty) return '';
+    return '$owner/$name-work';
+  }
 
   String get owner {
     final p = repo.trim().split('/');
@@ -150,17 +169,27 @@ class GitHubConfig {
 
   bool get ready => token.trim().isNotEmpty && owner.isNotEmpty && name.isNotEmpty;
 
-  GitHubConfig copyWith({String? token, String? repo, bool? privateRepo}) =>
+  GitHubConfig copyWith(
+          {String? token,
+          String? repo,
+          String? workRepo,
+          bool? privateRepo}) =>
       GitHubConfig(
         token: token ?? this.token,
         repo: repo ?? this.repo,
+        workRepo: workRepo ?? this.workRepo,
         privateRepo: privateRepo ?? this.privateRepo,
       );
 
-  Map<String, dynamic> toJson() =>
-      {'token': token, 'repo': repo, 'private': privateRepo};
+  Map<String, dynamic> toJson() => {
+        'token': token,
+        'repo': repo,
+        'work': workRepo,
+        'private': privateRepo,
+      };
 
   factory GitHubConfig.fromJson(Map<String, dynamic> j) => GitHubConfig(
+        workRepo: (j['work'] ?? '') as String,
         token: (j['token'] ?? '') as String,
         repo: (j['repo'] ?? '') as String,
         privateRepo: (j['private'] ?? false) as bool,

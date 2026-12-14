@@ -31,6 +31,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   final TextEditingController _ghToken = TextEditingController();
   final TextEditingController _ghRepo = TextEditingController();
+  final TextEditingController _ghWork = TextEditingController();
   bool _ghPrivate = false;
   bool _ghChecking = false;
   String _ghStatus = '';
@@ -60,6 +61,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _ghRepo.text = s.github.repo.isEmpty
         ? 'mandoobai-dev/galaxygaming-studio'
         : s.github.repo;
+    _ghWork.text = s.github.workRepo;
     _ghPrivate = s.github.privateRepo;
     _voice = s.voiceEnabled;
     _muted = s.muted;
@@ -77,6 +79,7 @@ class _SettingsPageState extends State<SettingsPage> {
       ..._cap.values,
       _ghToken,
       _ghRepo,
+      _ghWork,
     ]) {
       c.dispose();
     }
@@ -97,6 +100,7 @@ class _SettingsPageState extends State<SettingsPage> {
   GitHubConfig _github() => GitHubConfig(
         token: _ghToken.text.trim(),
         repo: _ghRepo.text.trim(),
+        workRepo: _ghWork.text.trim(),
         privateRepo: _ghPrivate,
       );
 
@@ -240,7 +244,7 @@ class _SettingsPageState extends State<SettingsPage> {
     messenger.showSnackBar(const SnackBar(content: Text('جاري القراءة من GitHub…')));
     final client = GitHubClient(IoTransport(), gh.token);
     try {
-      final paths = await client.listProjectFiles(gh.repo);
+      final paths = await client.listProjectFiles(gh.workRepoEffective);
       if (paths.isEmpty) {
         messenger.showSnackBar(const SnackBar(
             content: Text('ما لقيت مشاريع محفوظة بهذا المستودع.')));
@@ -248,7 +252,7 @@ class _SettingsPageState extends State<SettingsPage> {
       }
       var added = 0;
       for (final path in paths) {
-        final text = await client.fileText(gh.repo, path);
+        final text = await client.fileText(gh.workRepoEffective, path);
         if (text == null || text.trim().isEmpty) continue;
         try {
           final p = Project.decode(text);
@@ -440,6 +444,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _GitHubCard(
           tokenCtrl: _ghToken,
           repoCtrl: _ghRepo,
+          workCtrl: _ghWork,
           privateRepo: _ghPrivate,
           reveal: _ghReveal,
           checking: _ghChecking,
@@ -894,6 +899,7 @@ class _ProviderCard extends StatelessWidget {
 class _GitHubCard extends StatelessWidget {
   final TextEditingController tokenCtrl;
   final TextEditingController repoCtrl;
+  final TextEditingController workCtrl;
   final bool privateRepo;
   final bool reveal;
   final bool checking;
@@ -905,6 +911,7 @@ class _GitHubCard extends StatelessWidget {
   const _GitHubCard({
     required this.tokenCtrl,
     required this.repoCtrl,
+    required this.workCtrl,
     required this.privateRepo,
     required this.reveal,
     required this.checking,
@@ -946,7 +953,8 @@ class _GitHubCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           const Text(
-            'التوكن بيمكّن التطبيق يكتب كود اللعبة بمستودعك ويشغّل البناء. خليه بأضيق صلاحية: مستودع واحد، Contents و Actions و Workflows.',
+            'التوكن يفتح للمطبيق مستودعين: مستودع الكود العام، ومستودع أعمالك الخاص. '
+            'أعطه أضيق صلاحية تكفي: Contents و Actions و Workflows على المستودعين.',
             style: TextStyle(fontSize: 11.5, color: kDim, height: 1.6),
           ),
           const SizedBox(height: 10),
@@ -976,8 +984,27 @@ class _GitHubCard extends StatelessWidget {
             enableSuggestions: false,
             style: const TextStyle(fontSize: 13),
             decoration: const InputDecoration(
-              labelText: 'المستودع',
+              labelText: 'مستودع الكود (عام)',
               hintText: 'owner/repo',
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: workCtrl,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: const TextStyle(fontSize: 13),
+            decoration: const InputDecoration(
+              labelText: 'مستودع أعمالك (خاص)',
+              hintText: 'اتركه فاضي وينشتق تلقائياً: owner/repo-work',
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text(
+              'مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. '
+              'إذا ما قدر التطبيق ينشئه، بيوقف ويقول — ما بيكتب شي بالمستودع العام.',
+              style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),
           Row(

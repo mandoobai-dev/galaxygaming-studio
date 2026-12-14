@@ -126,10 +126,30 @@ class _ProjectPageState extends State<ProjectPage>
       });
       return;
     }
+    final workRepo = gh.workRepoEffective;
+    if (workRepo.isEmpty) {
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = 'ما في مستودع عمل. حط اسم المستودع في «المفاتيح».';
+      });
+      return;
+    }
     final codeOutput =
         _p.stages.firstWhere((s) => s.deptId == 'code').output;
     final plan = planRepoFiles(codeOutput, slugFor(_p.title, _p.id),
         projectJson: _p.encode());
+    // مستودع العمل لازم يكون خاص قبل أي كتابة
+    try {
+      await GitHubClient(IoTransport(), gh.token).ensurePrivateRepo(workRepo);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = '$e';
+        _buildBusy = false;
+      });
+      return;
+    }
     if (!plan.ok) {
       setState(() {
         _buildPhase = 'failed';
@@ -142,13 +162,14 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _buildBusy = true;
       _buildPhase = 'commit';
-      _buildMsg = 'بكتب الكود على ${gh.repo}…';
+      _buildMsg = 'بكتب الكود على $workRepo (خاص)…';
       _buildLog = '';
       _apkUrl = '';
     });
 
     final client = GitHubClient(IoTransport(), gh.token);
-    final repo = '${gh.owner}/${gh.name}';
+    // كل الكتابة والبناء والإصدارات تصير بمستودع العمل الخاص
+    final repo = workRepo;
     String sha;
     try {
       sha = await client.commitFiles(
@@ -532,7 +553,7 @@ class _ProjectPageState extends State<ProjectPage>
     try {
       final client = GitHubClient(IoTransport(), gh.token);
       await client.commitFiles(
-        gh.repo,
+        gh.workRepoEffective,
         {'projects/$slug.json': _p.encode()},
         message: 'project: $slug',
       );
@@ -690,7 +711,7 @@ class _ProjectPageState extends State<ProjectPage>
             busy: _buildBusy,
             canBuild: _canBuild,
             repoReady: app.settings.github.ready,
-            repoName: app.settings.github.repo,
+            repoName: app.settings.github.workRepoEffective,
             onBuild: _runBuild,
           ),
           if (_buildPhase == 'done' && _assets.isNotEmpty) ...[
