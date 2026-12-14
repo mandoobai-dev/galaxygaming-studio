@@ -713,7 +713,7 @@ class _SettingsPageState extends State<SettingsPage> {
           const Padding(
             padding: EdgeInsets.fromLTRB(14, 8, 14, 14),
             child: Text(
-              'Flutter · MIT (Flame) · OFL للخطوط · Apache 2.0 لأيقونات Material — كل واحد مذكور بترخيصه بمكتبة الأصول.',
+              'Cairo — OFL 1.1 (خط الواجهة المضمّن) · Flutter · MIT (Flame) · Apache 2.0 لأيقونات Material — كل واحد مذكور بترخيصه بمكتبة الأصول.',
               style: TextStyle(fontSize: 10.5, color: Color(0xFF5B6673), height: 1.6),
             ),
           ),

@@ -12,6 +12,7 @@ const Color kAccent = Color(0xFFE3B341);
 
 ThemeData studioTheme() {
   final base = ThemeData(
+    fontFamily: 'Cairo',
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: kBg,
