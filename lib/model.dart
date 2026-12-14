@@ -65,12 +65,16 @@ class ProviderConfig {
   final String baseUrl;
   final int dailyCap;
 
+  /// اسم بيتعرض للمستخدم — لموديلاته الخاصة.
+  final String label;
+
   const ProviderConfig({
     required this.kind,
     this.apiKey = '',
     this.model = '',
     this.baseUrl = '',
     this.dailyCap = 0,
+    this.label = '',
   });
 
   String get modelOrDefault =>
@@ -87,14 +91,22 @@ class ProviderConfig {
   bool get ready => hasKey && baseOrDefault.isNotEmpty && modelOrDefault.isNotEmpty;
 
   ProviderConfig copyWith(
-          {String? apiKey, String? model, String? baseUrl, int? dailyCap}) =>
+          {String? apiKey,
+          String? model,
+          String? baseUrl,
+          int? dailyCap,
+          String? label}) =>
       ProviderConfig(
         kind: kind,
         apiKey: apiKey ?? this.apiKey,
         model: model ?? this.model,
         baseUrl: baseUrl ?? this.baseUrl,
         dailyCap: dailyCap ?? this.dailyCap,
+        label: label ?? this.label,
       );
+
+  /// الاسم اللي بينعرض: اسم موديله إذا حطّه، وإلا اسم المزوّد.
+  String get displayName => label.trim().isNotEmpty ? label.trim() : providerShort(kind);
 
   Map<String, dynamic> toJson() => {
         'key': apiKey,
@@ -153,6 +165,61 @@ class GitHubConfig {
       );
 }
 
+/// مزوّد أضافه المستخدم بنفسه: أي خدمة بتحكي نفس صيغة OpenAI.
+class CustomProvider {
+  final String id;
+  final String name;
+  final String baseUrl;
+  final String apiKey;
+  final String model;
+  final int dailyCap;
+
+  const CustomProvider({
+    required this.id,
+    required this.name,
+    this.baseUrl = '',
+    this.apiKey = '',
+    this.model = '',
+    this.dailyCap = 0,
+  });
+
+  bool get ready =>
+      apiKey.trim().isNotEmpty && baseUrl.trim().isNotEmpty && model.trim().isNotEmpty;
+
+  CustomProvider copyWith(
+          {String? name,
+          String? baseUrl,
+          String? apiKey,
+          String? model,
+          int? dailyCap}) =>
+      CustomProvider(
+        id: id,
+        name: name ?? this.name,
+        baseUrl: baseUrl ?? this.baseUrl,
+        apiKey: apiKey ?? this.apiKey,
+        model: model ?? this.model,
+        dailyCap: dailyCap ?? this.dailyCap,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'base': baseUrl,
+        'key': apiKey,
+        'model': model,
+        'cap': dailyCap,
+      };
+
+  factory CustomProvider.fromJson(Map<String, dynamic> j) => CustomProvider(
+        id: (j['id'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        baseUrl: (j['base'] ?? '').toString(),
+        apiKey: (j['key'] ?? '').toString(),
+        model: (j['model'] ?? '').toString(),
+        dailyCap: (j['cap'] is int) ? j['cap'] as int : 0,
+      );
+}
+
 class StudioSettings {
   final Map<ProviderKind, ProviderConfig> providers;
   final Map<String, ProviderKind> assignment;
@@ -167,6 +234,12 @@ class StudioSettings {
   /// لغة الواجهة: 'ar' أو 'en'.
   final String language;
 
+  /// موديلات أضافها هو — أي خدمة بصيغة OpenAI.
+  final List<CustomProvider> customs;
+
+  /// قسم ← معرّف موديل من موديلاته (إذا اختار).
+  final Map<String, String> customAssignment;
+
   StudioSettings({
     required this.providers,
     required this.assignment,
@@ -174,6 +247,8 @@ class StudioSettings {
     this.voiceEnabled = true,
     this.muted = false,
     this.language = 'ar',
+    this.customs = const [],
+    this.customAssignment = const {},
   });
 
   factory StudioSettings.defaults() => StudioSettings(
@@ -189,9 +264,53 @@ class StudioSettings {
         },
       );
 
-  ProviderConfig providerFor(String deptId) =>
-      providers[assignment[deptId] ?? ProviderKind.openai] ??
-      ProviderConfig(kind: ProviderKind.openai);
+  /// المزوّد الفعلي للقسم: موديله الخاص إذا اختار واحد، وإلا المزوّد المحدد.
+  ProviderConfig providerFor(String deptId) {
+    final customId = customAssignment[deptId];
+    if (customId != null && customId.isNotEmpty) {
+      for (final c in customs) {
+        if (c.id == customId) {
+          return ProviderConfig(
+            kind: ProviderKind.custom,
+            apiKey: c.apiKey,
+            model: c.model,
+            baseUrl: c.baseUrl,
+            dailyCap: c.dailyCap,
+            label: c.name,
+          );
+        }
+      }
+    }
+    return providers[assignment[deptId] ?? ProviderKind.openai] ??
+        ProviderConfig(kind: ProviderKind.openai);
+  }
+
+  CustomProvider? customById(String id) {
+    for (final c in customs) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  StudioSettings withCustom(CustomProvider c) => copyWith(
+        customs: [
+          for (final old in customs)
+            if (old.id != c.id) old,
+          c,
+        ],
+      );
+
+  StudioSettings withoutCustom(String id) => copyWith(
+        customs: [for (final c in customs) if (c.id != id) c],
+        customAssignment: {
+          for (final e in customAssignment.entries)
+            if (e.value != id) e.key: e.value,
+        },
+      );
+
+  StudioSettings assignCustom(String deptId, String customId) => copyWith(
+        customAssignment: {...customAssignment, deptId: customId},
+      );
 
   StudioSettings copyWith({
     Map<ProviderKind, ProviderConfig>? providers,
@@ -200,6 +319,8 @@ class StudioSettings {
     bool? voiceEnabled,
     bool? muted,
     String? language,
+    List<CustomProvider>? customs,
+    Map<String, String>? customAssignment,
   }) =>
       StudioSettings(
         providers: providers ?? this.providers,
@@ -208,6 +329,8 @@ class StudioSettings {
         voiceEnabled: voiceEnabled ?? this.voiceEnabled,
         muted: muted ?? this.muted,
         language: language ?? this.language,
+        customs: customs ?? this.customs,
+        customAssignment: customAssignment ?? this.customAssignment,
       );
 
   Map<String, dynamic> toJson() => {
@@ -221,6 +344,8 @@ class StudioSettings {
         'voice': voiceEnabled,
         'muted': muted,
         'lang': language,
+        'customs': [for (final c in customs) c.toJson()],
+        'customAssign': customAssignment,
       };
 
   factory StudioSettings.fromJson(Map<String, dynamic> j) {
@@ -254,6 +379,14 @@ class StudioSettings {
       language: (j['lang'] is String && (j['lang'] as String).isNotEmpty)
           ? j['lang'] as String
           : 'ar',
+      customs: [
+        for (final raw in (j['customs'] as List? ?? const []))
+          if (raw is Map) CustomProvider.fromJson(Map<String, dynamic>.from(raw)),
+      ],
+      customAssignment: {
+        for (final e in ((j['customAssign'] ?? const {}) as Map).entries)
+          e.key.toString(): e.value.toString(),
+      },
     );
   }
 }

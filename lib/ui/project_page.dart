@@ -53,6 +53,34 @@ class _ProjectPageState extends State<ProjectPage>
     return 'https://github.com/$repo/blob/main/play/README.md';
   }
 
+  /// تشخيص الفشل: بيقرأ سجل البناء ويقول شنو انكسر بالعربي.
+  Future<void> _analyseFailure() async {
+    final app = AppScope.of(context);
+    if (_buildLog.trim().isEmpty) return;
+    setState(() {
+      _analysing = true;
+      _diagnosis = '';
+    });
+    final text = await StudioEngine(IoTransport())
+        .analyseFailure(_buildLog, app.settings);
+    if (!mounted) return;
+    setState(() {
+      _analysing = false;
+      _diagnosis = text;
+    });
+  }
+
+  /// يحط التشخيص بتوجيه قسم البرمجة، عشان إعادة البناء القادمة تصلحه.
+  void _applyDiagnosis() {
+    if (_diagnosis.trim().isEmpty) return;
+    final next = _p.withDirection(
+        'code', '${_p.directionFor('code')}\n\nصلّح هذا: ${_diagnosis.trim()}');
+    setState(() => _p = next);
+    _persist();
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('انحط التشخيص بتوجيه قسم البرمجة.')));
+  }
+
   Future<void> _speak(String text) async {
     final app = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -77,6 +105,8 @@ class _ProjectPageState extends State<ProjectPage>
   String _buildLog = '';
   String _apkUrl = '';
   Map<String, String> _assets = {};
+  String _diagnosis = '';
+  bool _analysing = false;
   String _releaseUrl = '';
   bool _buildBusy = false;
 
@@ -354,6 +384,106 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() => _p = next);
   }
 
+  /// قبل أي إعادة بناء كاملة: خطة مكتوبة وتكلفة بالطلبات، وبعدها يوافق أو يلغي.
+  Future<bool> _confirmPlan() async {
+    final app = AppScope.of(context);
+    final steps = planFor(_p);
+    final calls = plannedCalls(_p, app.settings);
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: kCard,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('الخطة قبل ما نبدأ',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('الطلبات المتوقعة: $calls — كل قسم إله مزوّد جاهز بيسحب طلب واحد.',
+                style: const TextStyle(fontSize: 11.5, color: kDim)),
+            const SizedBox(height: 10),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final st in steps)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            margin: const EdgeInsets.only(top: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: switch (st.action) {
+                                'new' => kAccent.withValues(alpha: 0.15),
+                                'revise' => kGreen.withValues(alpha: 0.15),
+                                _ => const Color(0xFF1B232C),
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              switch (st.action) {
+                                'new' => 'جديد',
+                                'revise' => 'تعديل',
+                                _ => 'بلا تغيير',
+                              },
+                              style: const TextStyle(fontSize: 10, color: kDim),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(st.deptName,
+                                    style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600)),
+                                Text(st.detail,
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        color: kDim,
+                                        height: 1.5)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('إلغاء'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text('ابدأ ($calls طلبات)'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    return ok == true;
+  }
+
   /// جولة مراجعة: الجودة تكتب ملاحظات لكل قسم، وكل قسم يعدّل على ملاحظاته.
   Future<void> _runReview() async {
     final app = AppScope.of(context);
@@ -470,7 +600,11 @@ class _ProjectPageState extends State<ProjectPage>
           ),
           const SizedBox(height: 14),
           FilledButton.icon(
-            onPressed: _running ? null : () => _run(force: true),
+            onPressed: _running
+                ? null
+                : () async {
+                    if (await _confirmPlan()) _run(force: true);
+                  },
             icon: _running && _runningDept == null
                 ? const SizedBox(
                     width: 18,
@@ -511,6 +645,10 @@ class _ProjectPageState extends State<ProjectPage>
           ),
           const SizedBox(height: 14),
           _BuildCard(
+            diagnosis: _diagnosis,
+            analysing: _analysing,
+            onAnalyse: _analyseFailure,
+            onUseDiagnosis: _applyDiagnosis,
             phase: _buildPhase,
             message: _buildMsg,
             log: _buildLog,
@@ -545,7 +683,9 @@ class _ProjectPageState extends State<ProjectPage>
               },
               onDirectionDone: _persist,
               onRunAlone: () => _run(only: stage.deptId),
-              onRebuild: () => _run(force: true),
+              onRebuild: () async {
+                if (await _confirmPlan()) _run(force: true);
+              },
               onPlay: () => _speak(stage.output),
               files: _p.filesOwnedBy(stage.deptId),
               onAddFile: () => _addFiles(stage.deptId),
@@ -932,6 +1072,10 @@ class _Meta extends StatelessWidget {
 
 
 class _BuildCard extends StatelessWidget {
+  final String diagnosis;
+  final bool analysing;
+  final VoidCallback onAnalyse;
+  final VoidCallback onUseDiagnosis;
   final String phase;
   final String message;
   final String log;
@@ -943,6 +1087,10 @@ class _BuildCard extends StatelessWidget {
   final VoidCallback onBuild;
 
   const _BuildCard({
+    required this.diagnosis,
+    required this.analysing,
+    required this.onAnalyse,
+    required this.onUseDiagnosis,
     required this.phase,
     required this.message,
     required this.log,

@@ -36,6 +36,8 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _voice = true;
   bool _muted = false;
   String _lang = 'ar';
+  List<CustomProvider> _customs = [];
+  Map<String, String> _customAssign = {};
 
   @override
   void didChangeDependencies() {
@@ -60,6 +62,8 @@ class _SettingsPageState extends State<SettingsPage> {
     _voice = s.voiceEnabled;
     _muted = s.muted;
     _lang = s.language;
+    _customs = List<CustomProvider>.from(s.customs);
+    _customAssign = Map<String, String>.from(s.customAssignment);
   }
 
   @override
@@ -255,6 +259,82 @@ class _SettingsPageState extends State<SettingsPage> {
     messenger.showSnackBar(const SnackBar(content: Text('انمسح كل شي.')));
   }
 
+  /// إضافة موديل: اسم، عنوان، مفتاح، معرّف الموديل.
+  Future<void> _addCustom() async {
+    final name = TextEditingController();
+    final base = TextEditingController(text: 'https://');
+    final key = TextEditingController();
+    final model = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: kCard,
+        title: const Text('أضف موديل'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: name,
+                decoration: const InputDecoration(
+                    labelText: 'الاسم اللي تشوفه', isDense: true),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: base,
+                decoration: const InputDecoration(
+                    labelText: 'العنوان (Base URL)',
+                    hintText: 'https://api.example.com/v1',
+                    isDense: true),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: key,
+                obscureText: true,
+                decoration: const InputDecoration(
+                    labelText: 'المفتاح', isDense: true),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: model,
+                decoration: const InputDecoration(
+                    labelText: 'معرّف الموديل',
+                    hintText: 'مثال: gpt-4o-mini',
+                    isDense: true),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('أضف')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (name.text.trim().isEmpty || model.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('الاسم ومعرّف الموديل مطلوبين.')));
+      return;
+    }
+    setState(() {
+      _customs = [
+        ..._customs,
+        CustomProvider(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          name: name.text.trim(),
+          baseUrl: base.text.trim(),
+          apiKey: key.text.trim(),
+          model: model.text.trim(),
+        ),
+      ];
+    });
+  }
+
   Future<void> _save() async {
     final app = AppScope.of(context);
     final providers = <ProviderKind, ProviderConfig>{
@@ -267,6 +347,8 @@ class _SettingsPageState extends State<SettingsPage> {
       voiceEnabled: _voice,
       muted: _muted,
       language: _lang,
+      customs: _customs,
+      customAssignment: _customAssign,
     ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -322,6 +404,55 @@ class _SettingsPageState extends State<SettingsPage> {
           onPrivate: (v) => setState(() => _ghPrivate = v),
           onCheck: _checkGithub,
         ),
+        const SizedBox(height: 18),
+        const _SectionHead('موديلاتك'),
+        _Card(children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 12, 14, 6),
+            child: Text(
+              'أي خدمة بتحكي صيغة OpenAI: اسم تختاره أنت، عنوان، مفتاح، ومعرّف الموديل. '
+              'من هنا يصير القسم الخامس حقيقي، وأي مزوّد جديد بيدخل بلا ما نحدّث التطبيق.',
+              style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
+            ),
+          ),
+          if (_customs.isEmpty)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
+              child: Text('ما أضفت ولا موديل بعد.',
+                  style: TextStyle(fontSize: 11.5, color: Color(0xFF5B6673))),
+            ),
+          for (final c in _customs)
+            ListTile(
+              dense: true,
+              title: Text(c.name, style: const TextStyle(fontSize: 13)),
+              subtitle: Text(
+                '${c.model} · ${c.baseUrl}${c.ready ? '' : ' · ناقص مفتاح أو عنوان'}',
+                style: const TextStyle(fontSize: 10.5, color: kDim),
+              ),
+              trailing: IconButton(
+                icon: const Icon(Icons.close_rounded, size: 16, color: kDim),
+                onPressed: () => setState(() {
+                  _customs = [for (final x in _customs) if (x.id != c.id) x];
+                  _customAssign = {
+                    for (final e in _customAssign.entries)
+                      if (e.value != c.id) e.key: e.value,
+                  };
+                }),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _addCustom,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('أضف موديل',
+                    style: TextStyle(fontSize: 12.5)),
+              ),
+            ),
+          ),
+        ]),
         const SizedBox(height: 20),
         const Text('أي مزوّد يخدم أي قسم',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
@@ -346,16 +477,39 @@ class _SettingsPageState extends State<SettingsPage> {
                       style: const TextStyle(
                           fontSize: 13.5, fontWeight: FontWeight.w600)),
                 ),
-                PopupMenuButton<ProviderKind>(
+                PopupMenuButton<String>(
                   color: kCard,
-                  onSelected: (v) => setState(() => _assign[d.id] = v),
+                  onSelected: (v) => setState(() {
+                    if (v.startsWith('custom:')) {
+                      _customAssign[d.id] = v.substring(7);
+                    } else if (v == 'default') {
+                      _customAssign.remove(d.id);
+                    } else {
+                      _customAssign.remove(d.id);
+                      _assign[d.id] = ProviderKind.values
+                          .firstWhere((k) => k.name == v);
+                    }
+                  }),
                   itemBuilder: (ctx) => [
                     for (final k in ProviderKind.values)
                       PopupMenuItem(
-                        value: k,
+                        value: k.name,
                         child: Text(providerShort(k),
                             style:
                                 const TextStyle(fontSize: 12.5, color: kText)),
+                      ),
+                    for (final c in _customs)
+                      PopupMenuItem(
+                        value: 'custom:${c.id}',
+                        child: Text(c.name,
+                            style:
+                                const TextStyle(fontSize: 12.5, color: kAccent)),
+                      ),
+                    if (_customAssign.containsKey(d.id))
+                      const PopupMenuItem(
+                        value: 'default',
+                        child: Text('رجّع الافتراضي',
+                            style: TextStyle(fontSize: 12, color: kDim)),
                       ),
                   ],
                   child: Container(
@@ -367,7 +521,15 @@ class _SettingsPageState extends State<SettingsPage> {
                       border: Border.all(color: kLine),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(providerShort(_assign[d.id] ?? d.defaultProvider),
+                      Text(
+                          _customAssign[d.id] != null
+                              ? (_customs
+                                      .where((c) => c.id == _customAssign[d.id])
+                                      .map((c) => c.name)
+                                      .firstOrNull ??
+                                  'موديل')
+                              : providerShort(
+                                  _assign[d.id] ?? d.defaultProvider),
                           style: const TextStyle(
                               fontSize: 12.5, color: kText)),
                       const SizedBox(width: 4),

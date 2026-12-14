@@ -56,4 +56,58 @@ void main() {
       expect(e.licence.trim(), isNotEmpty);
     }
   });
+
+  customModels();
+}
+
+void customModels() {
+  test('موديل خاص بيصير مزوّد القسم بعد ما تحدده', () {
+    final c = const CustomProvider(
+      id: 'c1',
+      name: 'Manus',
+      baseUrl: 'https://api.example.com/v1',
+      apiKey: 'k-123',
+      model: 'manus-1',
+    );
+    var s = StudioSettings.defaults().withCustom(c);
+    expect(s.providerFor('quality').kind, ProviderKind.custom);
+    expect(s.providerFor('quality').ready, isFalse); // لسا ما انعيّن
+
+    s = s.assignCustom('quality', 'c1');
+    final cfg = s.providerFor('quality');
+    expect(cfg.kind, ProviderKind.custom);
+    expect(cfg.ready, isTrue);
+    expect(cfg.displayName, 'Manus');
+    expect(cfg.baseUrl, 'https://api.example.com/v1');
+  });
+
+  test('حذف موديل بيشيل تعيينه ويرجّع الافتراضي', () {
+    var s = StudioSettings.defaults()
+        .withCustom(const CustomProvider(
+            id: 'c1',
+            name: 'X',
+            baseUrl: 'https://x/v1',
+            apiKey: 'k',
+            model: 'm'))
+        .assignCustom('art', 'c1');
+    expect(s.providerFor('art').kind, ProviderKind.custom);
+    s = s.withoutCustom('c1');
+    expect(s.providerFor('art').kind, ProviderKind.gemini);
+    expect(s.customs, isEmpty);
+  });
+
+  test('الموديلات الخاصة بتنحفظ وترجع', () {
+    final s = StudioSettings.defaults()
+        .withCustom(const CustomProvider(
+            id: 'c1',
+            name: 'Manus',
+            baseUrl: 'https://x/v1',
+            apiKey: 'k',
+            model: 'm'))
+        .assignCustom('quality', 'c1');
+    final back = StudioSettings.fromJson(s.toJson());
+    expect(back.customs.length, 1);
+    expect(back.customAssignment['quality'], 'c1');
+    expect(back.providerFor('quality').displayName, 'Manus');
+  });
 }

@@ -293,6 +293,65 @@ String demoReviewNotes(Project p) {
   return b.toString();
 }
 
+
+/// خطة البناء قبل الصرف: شنو ناوي كل قسم يعمله، من توجيهه ومخرجاته الحالية.
+/// ما بتكلّف أي طلب — مبنية من اللي عنده الآن.
+class BuildStep {
+  final String deptId;
+  final String deptName;
+  final String action; // 'new' أو 'revise' أو 'same'
+  final String detail;
+  const BuildStep({
+    required this.deptId,
+    required this.deptName,
+    required this.action,
+    required this.detail,
+  });
+}
+
+List<BuildStep> planFor(Project p) {
+  final out = <BuildStep>[];
+  for (final d in departments) {
+    final st = p.stages.firstWhere((s) => s.deptId == d.id);
+    final dir = p.directionFor(d.id).trim();
+    final has = st.output.trim().isNotEmpty;
+    final action = !has ? 'new' : (dir.isEmpty ? 'same' : 'revise');
+    final detail = switch (action) {
+      'new' => dir.isEmpty ? 'بيكتب ${d.task}' : 'بيكتب ${d.task} — والتوجيه: $dir',
+      'same' => 'عنده مخرج، وما في توجيه جديد — بينعاد مثل ما هو',
+      _ => 'بيعيد على مخرجاته بموجب توجيهك: $dir',
+    };
+    out.add(BuildStep(
+        deptId: d.id, deptName: d.name, action: action, detail: detail));
+  }
+  return out;
+}
+
+/// عدد الطلبات اللي راح تنصرف بهالبناء (كل قسم إله مزوّد جاهز = طلب).
+int plannedCalls(Project p, StudioSettings s) {
+  var n = 0;
+  for (final d in departments) {
+    if (s.providerFor(d.id).ready) n++;
+  }
+  return n;
+}
+
+/// تشخيص فشل البناء بالعربي: ناخذ سجل الـworkflow ونطلب من المزوّد يقول شنو انكسر.
+String failurePrompt(String log) {
+  final b = StringBuffer();
+  b.writeln('هذا سجل بناء فاشل من GitHub Actions لمشروع Flutter:');
+  b.writeln('```');
+  b.writeln(_clip(log, 6000));
+  b.writeln('```');
+  b.writeln();
+  b.writeln('اكتب بالعربي، بلا مقدمات:');
+  b.writeln('١) شنو انكسر بالضبط (سطر أو سطرين، بلغة واضحة).');
+  b.writeln('٢) شنو التغيير المطلوب — بالضبط، وين بالملف أو بالخطوة.');
+  b.writeln('٣) إذا في احتمالين، رتّبهم بالأرجح أولاً.');
+  b.writeln('ما تعيد السجل، وما تكتب كلام عام. إذا السجل ما يكفي، قول شنو ناقص.');
+  return b.toString();
+}
+
 /// المحرّك: يمشي على الأقسام بالترتيب، وكل قسم بياخذ مخرجات اللي قبله.
 class StudioEngine {
   final Transport transport;
@@ -321,6 +380,21 @@ class StudioEngine {
     return media;
   }
 
+
+  /// تحليل فشل البناء: بياخذ السجل، وبيرجّع تشخيص عربي من مزوّد قسم الجودة.
+  Future<String> analyseFailure(
+      String log, StudioSettings settings) async {
+    final cfg = settings.providerFor('quality');
+    if (!cfg.ready) {
+      return 'ما في مزوّد جاهز لقسم الجودة، فما أقدر أحلّل السجل. '
+          'حط مفتاح ورابط بقسم الجودة وأرجع جرّب.';
+    }
+    final dept = departmentById('quality')!;
+    final text = await complete(transport, cfg,
+        'أنت مهندس بناء (build engineer) بارد ومحدد. بتقرأ سجل فشل وبتقول شنو انكسر وشنو يتصلح.',
+        failurePrompt(log));
+    return text.trim();
+  }
 
   /// جولة مراجعة كاملة: الجودة بتكتب ملاحظات لكل قسم، وكل قسم بيعدّل على ملاحظاته.
   /// الميزانية: طلب واحد للمراجعة + طلب لكل قسم عنده ملاحظات (٥ كحد أقصى).
