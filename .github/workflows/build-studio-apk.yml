@@ -38,6 +38,46 @@ jobs:
         run: flutter test || true
       # مستودعات Maven ترد أحيانًا 429 على عناوين GitHub المشتركة،
       # فنعيد المحاولة بدل ما يفشل البناء لأمر لا علاقة له بالكود.
+      - name: Check signing secrets
+        id: signcheck
+        env:
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          REPO_TOKEN: ${{ secrets.SIGNING_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ] && [ -n "$REPO_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets are missing. This build is NOT signed with the upload key and will not be published."
+          fi
+
+      - name: Fetch upload keystore from the private repo
+        if: steps.signcheck.outputs.present == 'true'
+        env:
+          REPO_TOKEN: ${{ secrets.SIGNING_REPO_TOKEN }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/signing"
+          curl -sS --fail \
+            -H "Authorization: Bearer $REPO_TOKEN" \
+            -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/mandoobai-dev/galaxygaming-studio-work/contents/signing/upload-keystore.jks.b64" \
+            -o "$RUNNER_TEMP/signing/ks.b64"
+          base64 -d "$RUNNER_TEMP/signing/ks.b64" > "$RUNNER_TEMP/signing/upload.jks"
+          test -s "$RUNNER_TEMP/signing/upload.jks"
+          cat > android/key.properties <<EOF
+          storeFile=$RUNNER_TEMP/signing/upload.jks
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=galaxygaming-upload
+          EOF
+          chmod 600 android/key.properties
+          echo "Keystore ready."
+
       - name: Build release APK
         run: |
           for i in 1 2 3; do
@@ -60,6 +100,12 @@ jobs:
           done
           echo "::error::AAB build failed three times"
           exit 1
+      - name: Remove signing material
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/signing" || true
+          rm -f android/key.properties || true
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -69,6 +115,7 @@ jobs:
             build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
       - name: Publish APK and AAB as a release
+        if: steps.signcheck.outputs.present == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: studio-${{ github.run_number }}
