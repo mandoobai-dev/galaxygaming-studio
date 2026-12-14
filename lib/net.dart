@@ -412,6 +412,71 @@ Future<List<String>> fetchModels(Transport t, ProviderConfig cfg) async {
   return parseModels(cfg.kind, res.status, res.body);
 }
 
+
+/// هل انقطع رد المزوّد في منتصفه؟ لا نعتمد على حقل finish_reason لأنه غير
+/// موجود عند كل المزوّدين، فنفحص البنية: بلوك كود غير مغلق، أو أقواس غير
+/// متوازنة داخل الكود. الرد المقطوع لا يُخزَّن كأنه كامل.
+bool looksTruncated(String text) {
+  final fences = RegExp(r'```').allMatches(text).length;
+  if (fences.isOdd) return true;
+  for (final block in _codeBlocks(text)) {
+    var depth = 0;
+    for (final ch in block.split('')) {
+      if (ch == '{') depth++;
+      if (ch == '}') depth--;
+      if (depth < 0) return true;
+    }
+    if (depth != 0) return true;
+  }
+  return false;
+}
+
+Iterable<String> _codeBlocks(String text) sync* {
+  final re = RegExp(r'```[a-zA-Z]*\n(.*?)```', dotAll: true);
+  for (final m in re.allMatches(text)) {
+    yield m.group(1) ?? '';
+  }
+}
+
+/// رد المزوّد مع عدد المرات التي احتاجها ليكتمل.
+class Completion {
+  final String text;
+  final int passes;
+  final bool complete;
+  const Completion(this.text, this.passes, this.complete);
+}
+
+/// يكمل الرد إذا انقطع: يطلب من المزوّد أن يتابع من حيث توقف بالضبط، ويلصق
+/// الباقي. إن لم يكتمل بعد [maxPasses] يرجّع complete=false ليفشل القسم
+/// برسالة واضحة بدل أن يُخزَّن ملف ناقص كأنه كامل.
+Future<Completion> completeLong(
+  Transport t,
+  ProviderConfig cfg,
+  String system,
+  String user, {
+  List<MediaPart> media = const [],
+  int maxPasses = 3,
+}) async {
+  var text = await complete(t, cfg, system, user, media: media);
+  var passes = 1;
+  while (passes < maxPasses && looksTruncated(text)) {
+    final tail = text.length > 4000 ? text.substring(text.length - 4000) : text;
+    final more = await complete(
+      t,
+      cfg,
+      system,
+      // l10n:content — مطالبة مزوّد، ليست نص واجهة.
+      'أكمل ردك من حيث انقطع تمامًا. لا تعد كتابة ما سبق ولا تشرح، وابدأ من '
+          'أول محرف ناقص. أغلق أي بلوك كود فتحته.\n\nآخر ما كتبته:\n$tail',
+      media: media,
+    );
+    if (more.trim().isEmpty) break;
+    text = '$text\n$more';
+    passes++;
+  }
+  return Completion(text, passes, !looksTruncated(text));
+}
+
 Future<String> complete(
     Transport t, ProviderConfig cfg, String system, String user,
     {List<MediaPart> media = const []}) async {

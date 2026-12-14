@@ -516,10 +516,20 @@ class StudioEngine {
       onUpdate?.call(p);
       final sw = Stopwatch()..start();
       try {
-        var text = cfg.ready
-            ? await complete(transport, cfg, dept.systemPrompt,
-                revisionPrompt(dept, p, existing.output, own))
-            : demoOutput(dept, p);
+        var passes = 1;
+        var text = existing.output;
+        if (cfg.ready) {
+          final res = await completeLong(transport, cfg, dept.systemPrompt,
+              revisionPrompt(dept, p, existing.output, own));
+          if (!res.complete) {
+            throw ApiException(tr(
+                'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — بقي المخرج السابق كما هو. أعد المحاولة.'));
+          }
+          text = res.text;
+          passes = res.passes;
+        } else {
+          text = demoOutput(dept, p);
+        }
         if (cfg.ready) onCall?.call(cfg.kind, null);
         final parsed = parseManifestBlock(text);
         if (parsed.found) {
@@ -534,6 +544,7 @@ class StudioEngine {
           providerName: providerShort(cfg.kind),
           demo: !cfg.ready,
           ms: sw.elapsedMilliseconds,
+          passes: passes,
         ));
         onUpdate?.call(p);
       } catch (e) {
@@ -597,6 +608,7 @@ class StudioEngine {
       onUpdate?.call(p);
 
       final sw = Stopwatch()..start();
+      var passes = 1;
       try {
         final prior = p.stages
             .where((s) => s.status == StageStatus.done && s.deptId != dept.id)
@@ -605,9 +617,16 @@ class StudioEngine {
         bool demo;
         if (cfg.ready) {
           final media = await _mediaFor(cfg, p, dept.id);
-          text = await complete(transport, cfg, dept.systemPrompt,
+          final res = await completeLong(
+              transport, cfg, dept.systemPrompt,
               buildUserPrompt(dept, p, prior),
               media: media);
+          if (!res.complete) {
+            throw ApiException(tr(
+                'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — لم يُخزَّن أي شيء. أعد تشغيل القسم.'));
+          }
+          text = res.text;
+          passes = res.passes;
           onCall?.call(cfg.kind, null);
           demo = false;
         } else {
@@ -627,6 +646,7 @@ class StudioEngine {
           providerName: providerShort(cfg.kind),
           demo: demo,
           ms: sw.elapsedMilliseconds,
+          passes: passes,
         ));
         onUpdate?.call(p);
       } catch (e) {

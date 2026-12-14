@@ -160,6 +160,10 @@ const Map<String, String> enStrings = {
   'انسخ السجل': 'Copy log',
   'ملفات هذا البناء': 'Files from this build',
   'صور المتجر': 'Store screenshots',
+  'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — لم يُخزَّن أي شيء. أعد تشغيل القسم.':
+      'The provider\'s reply was cut off and did not complete after three attempts — nothing was stored. Run the department again.',
+  'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — بقي المخرج السابق كما هو. أعد المحاولة.':
+      'The provider\'s reply was cut off and did not complete after three attempts — the previous output is unchanged. Try again.',
   'تُلتقط تلقائيًا مع كل بناء': 'captured automatically with every build',
   'حزمة الرفع بضغطة': 'One-press upload pack',
   'أجهّز الحزمة…': 'Preparing the pack…',
@@ -495,7 +499,7 @@ const Map<String, String> enStrings = {
   'خط عربي هندسي واضح، أوزانه متعددة.': 'A clear geometric Arabic typeface with several weights.',
   'نسخ تقليدي، مناسب للنصوص الطويلة.': 'A traditional naskh, suited to long texts.',
   'محرّك ألعاب 2D لـFlutter؛ MIT بيطلب إبقاء نص الترخيص.': 'A 2D game engine for Flutter; MIT asks for the licence text to be kept.',
-  'بناء ٢٣ · ١٤ كانون الأول ٢٠٢٦': 'Build 23 · 14 December 2026',
+  'بناء ٢٤ · ١٤ كانون الأول ٢٠٢٦': 'Build 24 · 14 December 2026',
   'استخدام تجاري مسموح': 'commercial use allowed',
   'تجاري ممنوع': 'commercial use not allowed',
   'نسب المؤلف مطلوب': 'credit required',
@@ -554,6 +558,7 @@ const Map<String, String> enStrings = {
 
 /// الأنماط: نص فيه قيمة متغيّرة. «» موضع القيمة، و«1» ترتيبها في الإنجليزية.
 const Map<String, String> enPatterns = {
+  'اكتمل الرد على «» مرات': 'The reply was completed over «1» passes',
   'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',
   'الحزمة جاهزة ناقصة — ما نزل: «»':
       'The pack is ready but incomplete — did not download: «1»',

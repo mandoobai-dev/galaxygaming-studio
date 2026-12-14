@@ -1304,6 +1304,9 @@ class _StageCard extends StatelessWidget {
                 if (stage.demo) _Meta(text: tr('بدون مفتاح · نسخة تجريبية'), warn: true),
                 if (stage.ms > 0)
                   _Meta(text: tr('${(stage.ms / 1000).toStringAsFixed(1)} ث')),
+                // الرد المقطوع يُكمَل على أكثر من مرة — نقولها له بصراحة.
+                if (stage.passes > 1)
+                  _Meta(text: tr('اكتمل الرد على ${stage.passes} مرات')),
               ],
             ),
           ],

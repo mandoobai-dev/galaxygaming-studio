@@ -510,6 +510,9 @@ class StageRun {
   final bool demo;
   final int ms;
 
+  /// كم مرة احتاج المزوّد ليكمل رده: ١ يعني رد كامل من أول مرة.
+  final int passes;
+
   const StageRun({
     required this.deptId,
     this.status = StageStatus.pending,
@@ -519,6 +522,7 @@ class StageRun {
     this.providerName = '',
     this.demo = false,
     this.ms = 0,
+    this.passes = 1,
   });
 
   StageRun copyWith({
@@ -528,6 +532,7 @@ class StageRun {
     String? providerName,
     bool? demo,
     int? ms,
+    int? passes,
   }) =>
       StageRun(
         deptId: deptId,
@@ -538,6 +543,7 @@ class StageRun {
         providerName: providerName ?? this.providerName,
         demo: demo ?? this.demo,
         ms: ms ?? this.ms,
+        passes: passes ?? this.passes,
       );
 
   Map<String, dynamic> toJson() => {
@@ -549,6 +555,7 @@ class StageRun {
         'provider': providerName,
         'demo': demo,
         'ms': ms,
+        'passes': passes,
       };
 
   factory StageRun.fromJson(Map<String, dynamic> j) => StageRun(
@@ -562,6 +569,7 @@ class StageRun {
         errorRaw: (j['errorRaw'] ?? '') as String,
         providerName: (j['provider'] ?? '') as String,
         demo: (j['demo'] ?? false) as bool,
+        passes: (j['passes'] ?? 1) as int,
         ms: (j['ms'] ?? 0) as int,
       );
 }
