@@ -67,17 +67,17 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     const SizedBox(width: 6),
                   ],
                   const Spacer(),
-                  Text('خطوة ${_step + 1} من ٣',
+                  Text('الخطوة ${_step + 1} من ٣',
                       style: const TextStyle(fontSize: 11, color: kDim)),
                 ],
               ),
               const SizedBox(height: 28),
               if (_step == 0) ...[
-                const Text('شنو اسم اللعبة؟',
+                const Text('ما اسم اللعبة؟',
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const Text('اسم مؤقت، بتقدر تغيّره بعدين.',
+                const Text('اسم مؤقت، يمكنك تغييره لاحقًا.',
                     style: TextStyle(fontSize: 12.5, color: kDim)),
                 const SizedBox(height: 20),
                 TextField(
@@ -89,12 +89,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 ),
               ],
               if (_step == 1) ...[
-                const Text('اكتب الفكرة بجملتين',
+                const Text('اكتب الفكرة في جملتين',
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 const Text(
-                    'شنو يعمل اللاعب؟ شنو الهدف؟ الباقي على الأقسام.',
+                    'ماذا يفعل اللاعب؟ وما الهدف؟ والباقي على الأقسام.',
                     style: TextStyle(fontSize: 12.5, color: kDim)),
                 const SizedBox(height: 20),
                 TextField(
@@ -104,7 +104,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   maxLines: 8,
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
-                      hintText: 'لعبة قصيرة: جولة، نقاط، ترقية.', isDense: true),
+                      hintText: 'لعبة قصيرة: جولة، ونقاط، وترقية.', isDense: true),
                 ),
               ],
               if (_step == 2) ...[
@@ -117,7 +117,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 _SummaryRow(label: 'الفكرة', value: _idea.text.trim()),
                 const SizedBox(height: 16),
                 const Text(
-                  'بعد ما تبدأ: كل قسم إله توجيه وملفات، وزر «أعد بناء الكل» بيمشي على الخمسة بالترتيب.',
+                  'بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب.',
                   style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
                 ),
               ],
@@ -129,7 +129,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       onPressed: _busy
                           ? null
                           : () => setState(() => _step = _step - 1),
-                      child: const Text('رجوع'),
+                      child: const Text('السابق'),
                     ),
                   const Spacer(),
                   FilledButton(
@@ -187,7 +187,7 @@ class PrivacyLine extends StatelessWidget {
         color: const Color(0xFF0D1319),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         child: const Text(
-          'كل شي يبقى على تلفونك — ما يطلع منه شي إلا لما تبعته أنت.',
+          'كل شيء يبقى على هاتفك — لا يخرج منه شيء إلا عندما ترسله أنت.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 10.5, color: Color(0xFF7C8896), height: 1.4),
         ),

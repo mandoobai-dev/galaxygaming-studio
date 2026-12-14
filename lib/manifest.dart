@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// البيان المشترك للمشروع: خانات ثابتة، كل قسم بيقرأ منها وبيكتب فيها.
+/// البيان المشترك للمشروع: خانات ثابتة، يقرأ منها كل قسم ويكتب فيها.
 /// بدل ما كل قسم يقرأ رزمة نصوص كبيرة، بيقرأ نفس الخانات المحددة.
 class ProjectManifest {
   /// الخانات الثابتة — أسماء مفاتيحها ثابتة، وقيمها نص قصير.
@@ -30,7 +30,7 @@ class ProjectManifest {
     'risks': 'المخاطر',
   };
 
-  /// كل قسم: شنو بيقرأ، وشنو بيكتب.
+  /// كل قسم: ما يقرأ، وما يكتب.
   static const Map<String, List<String>> writes = {
     'design': ['idea', 'loop', 'controls'],
     'code': ['tech'],
@@ -66,7 +66,7 @@ class ProjectManifest {
     final allowed = writes[deptId] ?? const <String>[];
     final next = Map<String, String>.from(values);
     for (final e in incoming.entries) {
-      if (!allowed.contains(e.key)) continue; // قسم ما بيكتب برا خاناته
+      if (!allowed.contains(e.key)) continue; // القسم لا يكتب خارج خاناته
       final v = e.value is List
           ? (e.value as List).map((x) => x.toString()).join(' · ')
           : e.value.toString();
@@ -117,7 +117,7 @@ class ProjectManifest {
 
 /// نتيجة قراءة بلوك البيان من رد القسم.
 class ManifestParse {
-  final String text; // الرد بعد شيل البلوك
+  final String text; // الرد بعد إزالة البلوك
   final Map<String, dynamic> values;
   final bool found;
   const ManifestParse(this.text, this.values, this.found);
@@ -126,7 +126,7 @@ class ManifestParse {
 const String _open = '<<<MANIFEST';
 const String _close = 'MANIFEST>>>';
 
-/// بيفصل بلوك البيان عن نص القسم، وبيرجّع النص نظيف.
+/// بيفصل بلوك البيان عن نص القسم، وبياسترجاع النص نظيف.
 ManifestParse parseManifestBlock(String raw) {
   final i = raw.indexOf(_open);
   if (i < 0) return ManifestParse(raw, const {}, false);

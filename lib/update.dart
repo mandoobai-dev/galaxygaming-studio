@@ -18,7 +18,7 @@ int buildFromTag(String tag) {
 
 const String defaultRepo = 'mandoobai-dev/galaxygaming-studio';
 
-/// بيرجّع أحدث إصدار إذا كان أحدث من اللي عندك، وإلا null.
+/// بياسترجاع أحدث إصدار إذا كان أحدث من اللي عندك، وإلا null.
 Future<UpdateInfo?> checkForUpdate(
   Transport t, {
   required int currentBuild,

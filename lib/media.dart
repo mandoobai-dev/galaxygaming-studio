@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'model.dart';
 
-/// نوع الملف من امتداده — الواجهة بتستعمله عشان تقول للمستخدم شنو بينقبل.
+/// نوع الملف من امتداده — تستخدمه الواجهة لتبيّن للمستخدم ما يُقبل.
 String kindOf(String name) {
   final ext = name.toLowerCase().split('.').last;
   const images = {'png', 'jpg', 'jpeg', 'webp', 'gif', 'heic', 'bmp'};
@@ -24,14 +24,14 @@ String kindOf(String name) {
   return 'other';
 }
 
-/// كل نوع قسم شنو بيقبل — بتنعرض بالمكان الفاضي عشان الواحد يعرف شنو يرفع.
+/// ما يقبله كل قسم — تُعرض في المكان الفارغ ليعرف المستخدم ما يرفعه.
 const Map<String, String> deptAccepts = {
   'design': 'نص أو مستند تصميم',
   'code': 'ملفات كود، مشروع مضغوط، أو مقتطف',
   'art': 'صور مرجعية',
   'audio': 'ملفات صوت',
   'quality': 'لقطات شاشة أو ملاحظات',
-  'shared': 'الستايل شيت والصورة المرجعية',
+  'shared': 'ورقة الأسلوب والصورة المرجعية',
 };
 
 const Map<String, List<String>> _deptKinds = {

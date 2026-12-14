@@ -104,14 +104,14 @@ class ApiRequest {
   const ApiRequest(this.url, this.headers, this.body);
 }
 
-/// رسالة عربية واضحة من كود الحالة — والكود والنص الأصلي بينحفظوا تحتها.
+/// رسالة عربية واضحة من كود الحالة — ويُحفظ الكود والنص الأصلي تحتها.
 String plainProviderError(int status) {
   if (status == 401 || status == 403) {
     return 'المفتاح غلط، أو ما عنده صلاحية على هذا الموديل.';
   }
   if (status == 402) return 'المزوّد يطلب رصيد — الرصيد خلص أو البطاقة مرفوضة.';
-  if (status == 404) return 'الموديل أو العنوان مش موجود. راجع اسم الموديل بالكلمات.';
-  if (status == 413) return 'الطلب أكبر من المسموح. شيل ملف أو قصّر التوجيه.';
+  if (status == 404) return 'الموديل أو العنوان غير موجود. راجع اسم الموديل.';
+  if (status == 413) return 'الطلب أكبر من المسموح. إزالة ملف أو قصّر التوجيه.';
   if (status == 429) {
     return 'خلص رصيدك اليومي عند هذا المزوّد، أو هو يحدّ عدد الطلبات. جرّب بعد شوي أو بدّل المزوّد.';
   }
@@ -305,12 +305,12 @@ String parseChatResponse(ProviderKind kind, int status, String body) {
           .map((m) => (m['text'] ?? '').toString())
           .join('\n')
           .trim();
-      if (text.isEmpty) throw ApiException('المزوّد رجّع رد فاضي.');
+      if (text.isEmpty) throw ApiException('المزوّد استرجاع رد فاضي.');
       return text;
     case ProviderKind.gemini:
       final cands = (json['candidates'] as List?) ?? const [];
       if (cands.isEmpty) {
-        throw ApiException('المزوّد رجّع رد فاضي (يمكن الحظر أو حد الاستخدام).');
+        throw ApiException('المزوّد استرجاع رد فاضي (يمكن الحظر أو حد الاستخدام).');
       }
       final content = (cands.first as Map)['content'];
       final parts = (content is Map ? content['parts'] : null) as List? ?? const [];
@@ -319,16 +319,16 @@ String parseChatResponse(ProviderKind kind, int status, String body) {
           .map((m) => (m['text'] ?? '').toString())
           .join('\n')
           .trim();
-      if (text.isEmpty) throw ApiException('المزوّد رجّع رد فاضي.');
+      if (text.isEmpty) throw ApiException('المزوّد استرجاع رد فاضي.');
       return text;
     case ProviderKind.openai:
     case ProviderKind.deepseek:
     case ProviderKind.custom:
       final choices = (json['choices'] as List?) ?? const [];
-      if (choices.isEmpty) throw ApiException('المزوّد رجّع رد فاضي.');
+      if (choices.isEmpty) throw ApiException('المزوّد استرجاع رد فاضي.');
       final msg = (choices.first as Map)['message'];
       final text = (msg is Map ? (msg['content'] ?? '') : '').toString().trim();
-      if (text.isEmpty) throw ApiException('المزوّد رجّع رد فاضي.');
+      if (text.isEmpty) throw ApiException('المزوّد استرجاع رد فاضي.');
       return text;
   }
 }
@@ -362,7 +362,7 @@ List<String> parseModels(ProviderKind kind, int status, String body) {
       if (m is Map && m['id'] is String) out.add(m['id'] as String);
     }
   }
-  if (out.isEmpty) throw ApiException('المفتاح اشتغل بس ما رجّع موديلات.');
+  if (out.isEmpty) throw ApiException('المفتاح اشتغل بس ما استرجاع موديلات.');
   out.sort();
   return out;
 }

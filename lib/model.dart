@@ -45,10 +45,10 @@ String providerKeyHint(ProviderKind k) => switch (k) {
       ProviderKind.custom => 'مفتاح الخدمة',
     };
 
-/// ملاحظة تظهر جنب خانة المفتاح — قبل ما يلصق المفتاح، مش بعدين.
+/// ملاحظة تظهر جنب خانة المفتاح — قبل لصق المفتاح، لا بعده.
 String providerFreeNote(ProviderKind k) => switch (k) {
       ProviderKind.gemini =>
-        'الطبقة المجانية في Gemini تستخدم محتواك لتحسين منتجات Google. إذا ما بدك هذا، لازم مفتاح مدفوع.',
+        'الطبقة المجانية في Gemini تستخدم محتواك لتحسين منتجات Google. إن لم ترغب في ذلك، يلزم مفتاح مدفوع.',
       _ => '',
     };
 
@@ -256,7 +256,7 @@ class StudioSettings {
   final Map<String, ProviderKind> assignment;
   final GitHubConfig github;
 
-  /// قراءة الأجوبة بصوت — بيحترم اختياره، والافتراضي شغّال.
+  /// قراءة الأجوبة بصوت — يحترم اختياره، والافتراضي مفعّل.
   final bool voiceEnabled;
 
   /// كتم كل الأصوات دفعة وحدة.
@@ -455,7 +455,7 @@ enum StageStatus { pending, running, done, failed }
 
 String stageStatusLabel(StageStatus s) => switch (s) {
       StageStatus.pending => 'بالانتظار',
-      StageStatus.running => 'شغّال',
+      StageStatus.running => 'قيد التشغيل',
       StageStatus.done => 'خلص',
       StageStatus.failed => 'وقف',
     };
@@ -681,16 +681,16 @@ class Project {
   final DateTime createdAt;
   final List<StageRun> stages;
 
-  /// توجيه صاحب المشروع لكل قسم — بينحفظ وبينتقل مع كل إعادة بناء.
+  /// توجيه صاحب المشروع لكل قسم — يُحفظ وينتقل مع كل إعادة بناء.
   final Map<String, String> directions;
 
   /// آخر النسخ المحفوظة، الأحدث بالآخر.
   final List<ProjectVersion> versions;
 
-  /// ملفات الأقسام + الملفات المشتركة (الستايل شيت والصورة المرجعية).
+  /// ملفات الأقسام + الملفات المشتركة (ورقة الأسلوب والصورة المرجعية).
   final List<DeptFile> files;
 
-  /// الستايل شيت المشترك — بيوصل لكل قسم بيطلع واجهات.
+  /// ورقة الأسلوب المشترك — يصل إلى كل قسم يُنتج واجهات.
   final String styleSheet;
 
   /// جولات المراجعة، الأحدث بالآخر (بنسيح آخر ٥).
@@ -865,7 +865,7 @@ class Project {
     );
   }
 
-  /// رجوع لنسخة محفوظة: مخرجاتها بترجع، وأي قسم ما كان منجز فيها بيرجع فاضي.
+  /// السابق لنسخة محفوظة: مخرجاتها بترجع، وأي قسم ما كان منجز فيها بيرجع فاضي.
   Project restore(ProjectVersion v) => Project(
         id: id,
         title: title,
@@ -891,7 +891,7 @@ class Project {
         ],
       );
 
-  /// يرجّع المشروع لكل الأقسام بالانتظار وبيمسح المخرجات.
+  /// ياسترجاع المشروع لكل الأقسام بالانتظار وبيمسح المخرجات.
   Project cleared() => Project(
         id: id,
         title: title,

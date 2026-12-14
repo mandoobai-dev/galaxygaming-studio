@@ -41,10 +41,10 @@ void main() {
     expect(plannedCalls(p, keyed), 5);
   });
 
-  test('مطالبة التشخيص بتطلب شنو انكسر وشنو يتصلح، بلا إعادة السجل', () {
+  test('مطالبة التشخيص تحدد ما انكسر وما يُصلح، بلا إعادة السجل', () {
     final prompt = failurePrompt('Error: kotlin plugin missing');
-    expect(prompt, contains('شنو انكسر'));
-    expect(prompt, contains('شنو التغيير المطلوب'));
+    expect(prompt, contains('ما الذي انكسر'));
+    expect(prompt, contains('ما التغيير المطلوب'));
     expect(prompt, contains('kotlin plugin missing'));
   });
 }

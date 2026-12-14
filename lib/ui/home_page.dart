@@ -26,7 +26,7 @@ class HomePage extends StatelessWidget {
             style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
         const Text(
-          'خمسة أقسام، أربعة مزوّدين، مشروع واحد يمشي بالترتيب.',
+          'خمسة أقسام، وأربعة مزوّدين، ومشروع واحد يسير بالترتيب.',
           style: TextStyle(fontSize: 13, color: kDim, height: 1.5),
         ),
         const SizedBox(height: 4),
@@ -286,7 +286,7 @@ class _EmptyProjects extends StatelessWidget {
         ),
         child: const Text(
           'ما في مشاريع بعد. اضغط «مشروع جديد»، اكتب فكرة لعبتك، وخلّي الأقسام الخمسة تشتغل عليها بالترتيب.\n\n'
-          'بلا مفاتيح؟ كل قسم بيرجع نسخة تجريبية محلية عشان تشوف الشكل، وبتنكتب عليها «بلا مفتاح».',
+          'بدون مفاتيح: يعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، وتُكتب عليها «بلا مفتاح».',
           style: TextStyle(fontSize: 13, color: kDim, height: 1.7),
         ),
       );

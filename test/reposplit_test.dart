@@ -81,7 +81,7 @@ void main() {
   test('اسم مستودع غير صالح بيرمي', () async {
     expect(
       () => GitHubClient(_Gh(), 'tok').ensurePrivateRepo('games'),
-      throwsA(predicate((e) => e.toString().contains('مش صالح'))),
+      throwsA(predicate((e) => e.toString().contains('غير صالح'))),
     );
   });
 

@@ -10,7 +10,7 @@ class VoiceInput {
 
   bool get listening => _stt.isListening;
 
-  /// بيرجّع false إذا الجهاز ما عنده محرّك تعرّف كلام.
+  /// بياسترجاع false إذا الجهاز ما عنده محرّك تعرّف كلام.
   Future<bool> init() async {
     if (_ready) return true;
     try {
@@ -24,7 +24,7 @@ class VoiceInput {
     return _ready;
   }
 
-  /// بيسمع بالعربي ويرجّع النص مع كل تحديث عشان المستخدم يشوفه ويعدّله.
+  /// بيسمع بالعربي وياسترجاع النص مع كل تحديث عشان المستخدم يشوفه ويعدّله.
   Future<void> listen({
     required void Function(String text, bool finalResult) onText,
     void Function(String error)? onError,
@@ -114,7 +114,7 @@ String codeSummary(String text) {
   return b.toString();
 }
 
-/// يجهّز النص للقراءة: يشيل الرموز اللي بتخرب النطق.
+/// يجهّز النص للقراءة: يإزالة الرموز اللي بتخرب النطق.
 String cleanForSpeech(String text) {
   var t = text.replaceAll(RegExp(r'[#*_`>|-]{1,}'), ' ');
   t = t.replaceAll(RegExp(r'https?://\S+'), 'رابط');

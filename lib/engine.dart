@@ -44,7 +44,7 @@ const List<Department> departments = [
     defaultProvider: ProviderKind.openai,
     systemPrompt:
         'أنت مدير تصميم ألعاب في استوديو صغير. تحوّل الفكرة إلى وثيقة تصميم قصيرة قابلة للتنفيذ على الجوال: '
-        'الفكرة بجملة واحدة، الحلقة الأساسية (شنو يعمل اللاعب كل ١٠ ثواني)، التقدّم، الاقتصاد (شنو يجمع وشنو يشتري)، '
+        'الفكرة في جملة واحدة، والحلقة الأساسية (ما يفعله اللاعب كل ١٠ ثوانٍ)، والتقدّم، والاقتصاد (ما يجمعه وما يشتريه)، '
         'وما يجب أن يُترك لصاحب المشروع. اكتب بالعربية، بعناوين وأرقام، بلا حشو وبلا وعود. '
         'ما تدّعي إنك بنيت أو جرّبت شي — انت بتكتب تصميم بس.',
     task: 'اكتب وثيقة تصميم اللعبة لهذا المشروع.',
@@ -79,7 +79,7 @@ const List<Department> departments = [
     id: 'audio',
     number: '٤',
     name: 'المؤثرات والموتيفات',
-    note: 'مؤثرات وموسيقى CC0 من مصادر مجانية. مش مخصصة على ذوقك.',
+    note: 'مؤثرات وموسيقى CC0 من مصادر مجانية. غير مخصصة لذوقك.',
     capability: Capability.partial,
     defaultProvider: ProviderKind.deepseek,
     systemPrompt:
@@ -97,7 +97,7 @@ const List<Department> departments = [
     systemPrompt:
         'أنت مدير مشروع ومنتج في استوديو ألعاب جوال. من كل اللي فوق، اكتب: خطة إنتاج بجدول مراحل (اسم المرحلة، المدة بالأيام، مخرجها)، '
         'قائمة فحص جودة من ١٢ بنداً بالحد الأقصى، نص صفحة المتجر بالعربية وبالإنجليزية، وثلاث أفكار إعلانية قصيرة. '
-        'واذكر صراحة في الآخر: جلب التنزيلات والحملات مسؤولية صاحب المشروع، مش الوكيل.',
+        'واذكر صراحة في الآخر: جلب التنزيلات والحملات مسؤولية صاحب المشروع، لا الوكيل.',
     task: 'اكتب خطة الإنتاج وفحص الجودة ونص المتجر لهذا المشروع.',
   ),
 ];
@@ -112,7 +112,7 @@ Department? departmentById(String id) {
 String _clip(String s, int max) =>
     s.length <= max ? s : '${s.substring(0, max)}\n… (مختصر)';
 
-/// الأقسام اللي بتطلع واجهات أو شكل — هاي بتشوف الستايل شيت والصورة المرجعية.
+/// الأقسام اللي بتطلع واجهات أو شكل — هاي بتشوف ورقة الأسلوب والصورة المرجعية.
 const Set<String> uiDepartments = {'art', 'code', 'quality'};
 
 String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
@@ -129,13 +129,13 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
       b.writeln();
     }
   }
-  // الستايل شيت والصورة المرجعية: للأقسام اللي بتطلع شكل بس.
+  // ورقة الأسلوب والصورة المرجعية: للأقسام اللي بتطلع شكل بس.
   if (uiDepartments.contains(d.id)) {
     final style = p.styleSheet.trim();
     final hasRef = p.files.any((f) => f.deptId == 'shared' && f.isImage);
     if (style.isNotEmpty) {
       b.writeln();
-      b.writeln('الستايل شيت المشترك (إلزامي، التزم فيه حرفياً):');
+      b.writeln('ورقة الأسلوب المشترك (إلزامي، التزم فيه حرفياً):');
       b.writeln(style);
     }
     if (hasRef) {
@@ -201,14 +201,14 @@ enum ChangeKind { fresh, same, changed, failed }
 
 String changeLabel(ChangeKind k) => switch (k) {
       ChangeKind.fresh => 'جديد',
-      ChangeKind.same => 'بلا تغيير',
+      ChangeKind.same => 'بدون تغيير',
       ChangeKind.changed => 'تغيّر',
       ChangeKind.failed => 'فشل',
     };
 
 String _norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-/// شنو صار بمخرجات القسم بعد آخر تشغيل — أساس المقارنة بين إعادة البناء واللي قبلها.
+/// ما تغيّر في مخرجات القسم بعد آخر تشغيل — أساس المقارنة بين إعادة البناء وما قبلها.
 ChangeKind changeBetween(String before, String after) {
   if (after.trim().isEmpty) return ChangeKind.failed;
   if (before.trim().isEmpty) return ChangeKind.fresh;
@@ -224,7 +224,7 @@ String reviewNotesPrompt(Project p) {
   b.writeln('الفكرة: ${p.idea}');
   if (p.styleSheet.trim().isNotEmpty) {
     b.writeln();
-    b.writeln('الستايل شيت المشترك:');
+    b.writeln('ورقة الأسلوب المشترك:');
     b.writeln(p.styleSheet.trim());
   }
   b.writeln();
@@ -238,7 +238,7 @@ String reviewNotesPrompt(Project p) {
   }
   b.writeln('اكتب ملاحظاتك بصيغة ثابتة، لكل قسم على حدة:');
   b.writeln('سطر فيه [design] أو [code] أو [art] أو [audio] أو [quality]، وبعده ٢-٤ نقاط،');
-  b.writeln('كل نقطة محددة وقابلة للتنفيذ (شنو بالضبط يتغيّر، ووين).');
+  b.writeln('كل نقطة محددة وقابلة للتنفيذ (ما الذي يتغير بالضبط، وأين).');
   b.writeln('ما تكتب ملاحظة عامة، وما تكتب ملاحظة بلا قسم. إذا قسم ما عنده ملاحظة، اتركه.');
   return b.toString();
 }
@@ -250,7 +250,7 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   b.writeln('الفكرة: ${p.idea}');
   if (uiDepartments.contains(d.id) && p.styleSheet.trim().isNotEmpty) {
     b.writeln();
-    b.writeln('الستايل شيت المشترك (إلزامي):');
+    b.writeln('ورقة الأسلوب المشترك (إلزامي):');
     b.writeln(p.styleSheet.trim());
   }
   final manifestBlock = p.manifest.promptBlock(d.id);
@@ -307,7 +307,7 @@ String demoReviewNotes(Project p) {
 }
 
 
-/// خطة البناء قبل الصرف: شنو ناوي كل قسم يعمله، من توجيهه ومخرجاته الحالية.
+/// خطة البناء قبل الصرف: ما ينوي كل قسم عمله، انطلاقًا من توجيهه ومخرجاته الحالية.
 /// ما بتكلّف أي طلب — مبنية من اللي عنده الآن.
 class BuildStep {
   final String deptId;
@@ -330,7 +330,7 @@ List<BuildStep> planFor(Project p) {
     final has = st.output.trim().isNotEmpty;
     final action = !has ? 'new' : (dir.isEmpty ? 'same' : 'revise');
     final detail = switch (action) {
-      'new' => dir.isEmpty ? 'بيكتب ${d.task}' : 'بيكتب ${d.task} — والتوجيه: $dir',
+      'new' => dir.isEmpty ? 'يكتب ${d.task}' : 'يكتب ${d.task} — والتوجيه: $dir',
       'same' => 'عنده مخرج، وما في توجيه جديد — بينعاد مثل ما هو',
       _ => 'بيعيد على مخرجاته بموجب توجيهك: $dir',
     };
@@ -349,7 +349,7 @@ int plannedCalls(Project p, StudioSettings s) {
   return n;
 }
 
-/// تشخيص فشل البناء بالعربي: ناخذ سجل الـworkflow ونطلب من المزوّد يقول شنو انكسر.
+/// تشخيص فشل البناء بالعربي: نأخذ سجل الـworkflow ونطلب من المزوّد تحديد ما انكسر.
 String failurePrompt(String log) {
   final b = StringBuffer();
   b.writeln('هذا سجل بناء فاشل من GitHub Actions لمشروع Flutter:');
@@ -358,10 +358,10 @@ String failurePrompt(String log) {
   b.writeln('```');
   b.writeln();
   b.writeln('اكتب بالعربي، بلا مقدمات:');
-  b.writeln('١) شنو انكسر بالضبط (سطر أو سطرين، بلغة واضحة).');
-  b.writeln('٢) شنو التغيير المطلوب — بالضبط، وين بالملف أو بالخطوة.');
+  b.writeln('١) ما الذي انكسر بالضبط (سطر أو سطرين، بلغة واضحة).');
+  b.writeln('٢) ما التغيير المطلوب — بالضبط، وأين في الملف أو الخطوة.');
   b.writeln('٣) إذا في احتمالين، رتّبهم بالأرجح أولاً.');
-  b.writeln('ما تعيد السجل، وما تكتب كلام عام. إذا السجل ما يكفي، قول شنو ناقص.');
+  b.writeln('لا تُعِد السجل، ولا تكتب كلامًا عامًّا. وإن لم يكفِ السجل، بيّن ما ينقص.');
   return b.toString();
 }
 
@@ -394,7 +394,7 @@ class StudioEngine {
   }
 
 
-  /// تحليل فشل البناء: بياخذ السجل، وبيرجّع تشخيص عربي من مزوّد قسم الجودة.
+  /// تحليل فشل البناء: بياخذ السجل، وبياسترجاع تشخيص عربي من مزوّد قسم الجودة.
   Future<String> analyseFailure(
       String log, StudioSettings settings) async {
     final cfg = settings.providerFor('quality');
@@ -404,7 +404,7 @@ class StudioEngine {
     }
     final dept = departmentById('quality')!;
     final text = await complete(transport, cfg,
-        'أنت مهندس بناء (build engineer) بارد ومحدد. بتقرأ سجل فشل وبتقول شنو انكسر وشنو يتصلح.',
+        'أنت مهندس بناء (build engineer) هادئ ومحدد. تقرأ سجل فشل وتحدد ما انكسر وما يُصلح.',
         failurePrompt(log));
     return text.trim();
   }
@@ -502,7 +502,7 @@ class StudioEngine {
     void Function(ProviderKind kind, String? error)? onCall,
   }) async {
     var p = project;
-    // كل تشغيل بينحفظ كنسخة قبل ما نلمس أي مخرج.
+    // كل تشغيل يُحفظ كنسخة قبل أن نمسّ أي مخرج.
     if (p.stages.any((s) => s.status == StageStatus.done)) {
       p = p.withVersion(p.snapshot(only ?? 'all'));
     }
@@ -703,7 +703,7 @@ class _PlayPageState extends State<PlayPage> {
 ثلاث نغمات، آلة بسيطة (marimba)، ١٠٠ نبضة/دقيقة، يرتفع نصف درجة كل ثلاث جولات.
 
 ## بصراحة
-المصادر مجانية وCC0، بس مش مخصصة على ذوقك — لو بدك موسيقى على قياسك بدها ملحّن.''';
+المصادر مجانية وCC0، لكنها غير مخصصة لذوقك — ومن أراد موسيقى على قياسه احتاج ملحّنًا.''';
     case 'quality':
       return '''نسخة تجريبية — بلا مفتاح. هاي مخرجات محلية مو من مزوّد.
 
@@ -727,7 +727,7 @@ class _PlayPageState extends State<PlayPage> {
 7. ما في إعلان قبل أول دقيقة لعب.
 8. الشاشة تشتغل على ٦ بوصة و٦.٧ بوصة.
 9. ما في تسريب ذاكرة بعد ١٠ جولات.
-10. الخروج والدخول يرجّع نفس الحالة.
+10. الخروج والدخول ياسترجاع نفس الحالة.
 11. لا أخطاء في سجل النظام.
 12. نسخة موقّعة وجاهزة للرفع.
 
@@ -743,7 +743,7 @@ $title — short rounds, one clear goal, no clutter.
 3. تحدي: كم تجيب بأول ٦٠ ثانية.
 
 ## بصراحة
-جلب التنزيلات والحملات مسؤوليتك أنت، مش الوكيل. الوكيل بجهّز النص والخطة، ما بيجيب مشتركين.''';
+جلب التنزيلات والحملات مسؤوليتك أنت، لا الوكيل. الوكيل يجهّز النص والخطة، ولا يجلب مشتركين.''';
   }
   return '';
 }
