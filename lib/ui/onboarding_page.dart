@@ -23,7 +23,23 @@ class _OnboardingPageState extends State<OnboardingPage> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    // نسمع للحقلين مباشرة، لا لحدث onChanged وحده: بعض لوحات المفاتيح
+    // والملء التلقائي تُدخل النص في وحدة التحكم دون تشغيل onChanged،
+    // فيبقى زر التأكيد معطّلًا والمستخدم يظن أن الزر لا يعمل.
+    _title.addListener(_refresh);
+    _idea.addListener(_refresh);
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _title.removeListener(_refresh);
+    _idea.removeListener(_refresh);
     _title.dispose();
     _idea.dispose();
     super.dispose();
@@ -99,9 +115,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 const SizedBox(height: 20),
                 TextField(
                   controller: _title,
-                  onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
-                      hintText: 'مثال: برج الأرقام', isDense: true),
+                      hintText: 'مثال: برج الأرقام',
+                      helperText: 'حرفان على الأقل',
+                      isDense: true),
                 ),
               ],
               if (_step == 1) ...[
@@ -148,17 +165,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       child: Text(tr('السابق')),
                     ),
                   const Spacer(),
-                  FilledButton(
-                    onPressed: !_canNext || _busy
-                        ? null
-                        : () {
-                            if (_step < 2) {
-                              setState(() => _step = _step + 1);
-                            } else {
-                              _finish();
-                            }
-                          },
-                    child: Text(_step < 2 ? 'التالي' : 'ابدأ'),
+                  // الثيم يعطي الزر عرضًا لا نهائيًا (Size.fromHeight)، وهذا
+                  // يكسره داخل Row فيختفي من الشاشة. هنا نحدّد عرضًا محدودًا.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 132, maxWidth: 200),
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(132, 52),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                      ),
+                      onPressed: !_canNext || _busy
+                          ? null
+                          : () {
+                              if (_step < 2) {
+                                setState(() => _step = _step + 1);
+                              } else {
+                                _finish();
+                              }
+                            },
+                      child: Text(_step < 2 ? 'التالي' : 'ابدأ'),
+                    ),
                   ),
                 ],
               ),

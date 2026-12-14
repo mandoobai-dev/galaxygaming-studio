@@ -15,6 +15,7 @@ import 'package:game_studio/theme.dart';
 import 'package:game_studio/ui/home_page.dart';
 import 'package:game_studio/ui/library_page.dart';
 import 'package:game_studio/ui/lock_page.dart';
+import 'package:game_studio/ui/onboarding_page.dart';
 import 'package:game_studio/ui/project_page.dart';
 import 'package:game_studio/ui/settings_page.dart';
 
@@ -294,5 +295,19 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(find.byType(LockPage),
         matchesGoldenFile('goldens/lock-screen.png'));
+  });
+
+  testWidgets('شاشة اسم المشروع', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final state = AppState(StudioStore());
+    await state.load();
+    await tester.pumpWidget(_wrap(state, const OnboardingPage()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'برج الأرقام');
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(OnboardingPage),
+        matchesGoldenFile('goldens/name-screen.png'));
   });
 }
