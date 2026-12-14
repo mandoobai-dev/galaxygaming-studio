@@ -1308,6 +1308,7 @@ class _StageCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SelectableText(stage.output,
+                      textDirection: directionOf(stage.output),
                       style: const TextStyle(fontSize: 12.5, height: 1.75)),
                   const SizedBox(height: 6),
                   Row(
@@ -2076,6 +2077,7 @@ class _PublishCard extends StatelessWidget {
           ),
           child: SelectableText(
             body.trim().isEmpty ? tr('لا يوجد مخرج بعد.') : body,
+            textDirection: directionOf(body),
             style: const TextStyle(fontSize: 11.5, height: 1.65),
           ),
         ),

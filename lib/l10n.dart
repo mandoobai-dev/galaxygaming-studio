@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 /// الترجمة: العربية هي النص الأساسي، والإنجليزية بجدول مقابل.
 /// القاعدة: الإنجليزية أولًا ثم العربية في النصوص الثنائية.
 String appLanguage = 'ar';
@@ -44,6 +46,20 @@ String? _fromPattern(String s) {
     out = out.replaceFirst('«$i»', m.group(i) ?? '');
   }
   return out;
+}
+
+/// اتجاه نص المحتوى حسب لغته: العربي يُقرأ من اليمين ولو كانت الواجهة إنجليزية.
+///
+/// يُستخدم لنصوص المخرجات والنشر، لا لعناوين الواجهة: العنوان يتبع لغة الواجهة،
+/// والمحتوى يتبع لغته هو.
+TextDirection directionOf(String s) {
+  for (final r in s.runes) {
+    if (r >= 0x0600 && r <= 0x06FF) return TextDirection.rtl;
+    if ((r >= 0x41 && r <= 0x5A) || (r >= 0x61 && r <= 0x7A)) {
+      return TextDirection.ltr;
+    }
+  }
+  return TextDirection.ltr;
 }
 
 /// النص الثنائي: إنجليزي أولًا ثم عربي.
