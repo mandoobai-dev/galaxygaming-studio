@@ -868,6 +868,46 @@ class _SettingsPageState extends State<SettingsPage> {
                 style: TextStyle(fontSize: 11.5, color: kDim)),
           ),
           const Divider(height: 1),
+          const Divider(height: 1),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
+            child: Row(
+              children: [
+                Icon(Icons.vpn_key_outlined, size: 16, color: kAmber),
+                SizedBox(width: 8),
+                Text('مفتاح التوقيع',
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 0, 14, 6),
+            child: Text(
+              'كل نسخة من هذا التطبيق تُوقَّع بمفتاح واحد اسمه مفتاح التوقيع. '
+              'المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. '
+              'لو ضاع المفتاح أو كلمة سرّه: أندرويد يرفض تثبيت أي تحديث فوق النسخة المثبتة، '
+              'وجوجل بلاي يرفض أي رفع جديد — النسخة القديمة تبقى كما هي إلى الأبد. '
+              'الحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. '
+              'وإذا نُشر التطبيق على جوجل بلاي مع «توقيع التطبيق من جوجل»، فجوجل تحتفظ بمفتاح التطبيق الأصلي '
+              'والمفتاح عندك يصير مفتاح رفع فقط، وساعتها يمكن إعادة ضبطه من Play Console لو ضاع.',
+              style: TextStyle(fontSize: 11, color: kDim, height: 1.65),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Text(
+              'Every release of this app is signed with one key, the signing key. '
+              'The key is kept in your private work repository and its password in GitHub Actions secrets, never in a file. '
+              'If the key or its password is lost: Android will refuse to install any update over the copy already installed, '
+              'and Google Play will refuse any new upload — the existing version stays frozen for good. '
+              'What to do: do not delete the work repository, do not delete the GitHub secrets, and keep access to your account. '
+              'If the app is published on Google Play with Play App Signing enabled, Google holds the app signing key and yours is only '
+              'the upload key, which can be reset in the Play Console if it is lost.',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 11, color: kDim, height: 1.65),
+            ),
+          ),
           ListTile(
             dense: true,
             leading: const Icon(Icons.privacy_tip_outlined, color: kDim),

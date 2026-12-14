@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_studio/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:game_studio/l10n.dart';
@@ -55,4 +57,13 @@ void main() {
     expect(find.text('Asset library and licences'), findsOneWidget);
   });
 
+
+  test('إصدار «عن التطبيق» يطابق pubspec', () async {
+    final pub = await File('pubspec.yaml').readAsString();
+    final m = RegExp(r'^version:\s*([0-9.]+)\+([0-9]+)', multiLine: true)
+        .firstMatch(pub);
+    expect(m, isNotNull);
+    expect(kVersion, m!.group(1));
+    expect(kBuildNumber.toString(), m.group(2));
+  });
 }
