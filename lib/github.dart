@@ -46,9 +46,9 @@ jobs:
       - name: Get packages
         run: flutter pub get
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number \${{ github.run_number }}
       - name: Build release AAB
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --build-number \${{ github.run_number }}
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
@@ -128,9 +128,9 @@ jobs:
       - name: Test
         run: flutter test || true
       - name: Build release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number \${{ github.run_number }}
       - name: Build release AAB
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --build-number \${{ github.run_number }}
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
