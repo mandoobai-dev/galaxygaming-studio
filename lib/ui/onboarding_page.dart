@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
+
 import '../main.dart';
 import '../model.dart';
 import '../store.dart';
@@ -73,11 +75,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ),
               const SizedBox(height: 28),
               if (_step == 0) ...[
-                const Text('ما اسم اللعبة؟',
+                Text(tr('ما اسم اللعبة؟'),
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const Text('اسم مؤقت، يمكنك تغييره لاحقًا.',
+                Text(tr('اسم مؤقت، يمكنك تغييره لاحقًا.'),
                     style: TextStyle(fontSize: 12.5, color: kDim)),
                 const SizedBox(height: 20),
                 TextField(
@@ -89,12 +91,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 ),
               ],
               if (_step == 1) ...[
-                const Text('اكتب الفكرة في جملتين',
+                Text(tr('اكتب الفكرة في جملتين'),
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const Text(
-                    'ماذا يفعل اللاعب؟ وما الهدف؟ والباقي على الأقسام.',
+                Text(tr('ماذا يفعل اللاعب؟ وما الهدف؟ والباقي على الأقسام.'),
                     style: TextStyle(fontSize: 12.5, color: kDim)),
                 const SizedBox(height: 20),
                 TextField(
@@ -108,7 +109,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 ),
               ],
               if (_step == 2) ...[
-                const Text('جاهز',
+                Text(tr('جاهز'),
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
@@ -116,8 +117,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 const SizedBox(height: 8),
                 _SummaryRow(label: 'الفكرة', value: _idea.text.trim()),
                 const SizedBox(height: 16),
-                const Text(
-                  'بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب.',
+                Text(tr('بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب.'),
                   style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
                 ),
               ],
@@ -129,7 +129,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       onPressed: _busy
                           ? null
                           : () => setState(() => _step = _step - 1),
-                      child: const Text('السابق'),
+                      child: Text(tr('السابق')),
                     ),
                   const Spacer(),
                   FilledButton(
@@ -186,8 +186,7 @@ class PrivacyLine extends StatelessWidget {
         width: double.infinity,
         color: const Color(0xFF0D1319),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        child: const Text(
-          'كل شيء يبقى على هاتفك — لا يخرج منه شيء إلا عندما ترسله أنت.',
+        child: Text(tr('كل شيء يبقى على هاتفك — لا يخرج منه شيء إلا عندما ترسله أنت.'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 10.5, color: Color(0xFF7C8896), height: 1.4),
         ),

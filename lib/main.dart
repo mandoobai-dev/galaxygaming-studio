@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'l10n.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'ui/home_page.dart';
@@ -57,6 +58,7 @@ class StudioApp extends StatelessWidget {
         animation: state,
         builder: (context, _) {
           final lang = state.settings.language;
+          appLanguage = lang;
           final rtl = lang != 'en';
           return MaterialApp(
         title: 'استوديو الألعاب',

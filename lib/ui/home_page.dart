@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
+
 import '../engine.dart';
 import '../main.dart';
 import '../model.dart';
@@ -22,11 +24,10 @@ class HomePage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
       children: [
-        const Text('استوديو الألعاب',
+        Text(tr('استوديو الألعاب'),
             style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        const Text(
-          'خمسة أقسام، وأربعة مزوّدين، ومشروع واحد يسير بالترتيب.',
+        Text(tr('خمسة أقسام، وأربعة مزوّدين، ومشروع واحد يسير بالترتيب.'),
           style: TextStyle(fontSize: 13, color: kDim, height: 1.5),
         ),
         const SizedBox(height: 4),
@@ -38,14 +39,14 @@ class HomePage extends StatelessWidget {
         FilledButton.icon(
           onPressed: () => _newProject(context, app),
           icon: const Icon(Icons.add_rounded),
-          label: const Text('مشروع جديد'),
+          label: Text(tr('مشروع جديد')),
         ),
         const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const LibraryPage())),
           icon: const Icon(Icons.inventory_2_outlined),
-          label: const Text('مكتبة الأصول وتراخيصها'),
+          label: Text(tr('مكتبة الأصول وتراخيصها')),
         ),
         const SizedBox(height: 26),
         const _SectionTitle('الأقسام الخمسة'),
@@ -76,7 +77,7 @@ class HomePage extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
-        title: const Text('مشروع جديد'),
+        title: Text(tr('مشروع جديد')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -100,13 +101,13 @@ class HomePage extends StatelessWidget {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء')),
+              child: Text(tr('إلغاء'))),
           FilledButton(
             onPressed: () {
               if (titleCtrl.text.trim().isEmpty) return;
               Navigator.pop(ctx, true);
             },
-            child: const Text('أنشئ'),
+            child: Text(tr('أنشئ')),
           ),
         ],
       ),
@@ -340,7 +341,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
               style: const TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.w700, color: kAccent)),
           const SizedBox(height: 4),
-          const Text('افتح الرابط ونزّل الـAPK الجديد فوق القديم.',
+          Text(tr('افتح الرابط ونزّل الـAPK الجديد فوق القديم.'),
               style: TextStyle(fontSize: 11, color: kDim)),
           const SizedBox(height: 6),
           Row(
@@ -357,7 +358,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
                   await Clipboard.setData(ClipboardData(text: i.url));
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('انتسخ الرابط')));
+                      SnackBar(content: Text(tr('انتسخ الرابط'))));
                 },
               ),
             ],
