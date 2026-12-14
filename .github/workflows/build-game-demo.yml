@@ -1,0 +1,47 @@
+name: build-game-demo
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'games/demo/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: games/demo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Flutter version
+        run: flutter --version
+      - name: Get packages
+        run: flutter pub get
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-apk
+          path: games/demo/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+      - name: Publish APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: game-demo-${{ github.run_number }}
+          name: game-demo-${{ github.run_number }}
+          files: games/demo/build/app/outputs/flutter-apk/app-release.apk
