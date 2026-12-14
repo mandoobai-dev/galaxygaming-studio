@@ -258,19 +258,19 @@ class GitHubClient {
       final j = _json(r);
       if (j is Map && j['private'] == false) {
         throw ApiException(
-            tr('المستودع $repo موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — ' 'غيّره لخاص أو امسحه وبينشئ التطبيق واحد خاص.'));
+            tr('المستودع $repo موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — ' 'غيّره إلى خاص أو احذفه، فينشئ التطبيق واحدًا خاصًّا.'));
       }
       return;
     }
     if (r.status != 404) {
-      throw ApiException(tr('ما قدرت أتحقق من مستودع العمل (HTTP ${r.status}).'));
+      throw ApiException(tr('تعذّر التحقّق من مستودع العمل (HTTP ${r.status}).'));
     }
     final name = repo.split('/').last;
     final created = await transport.post('$apiBase/user/repos', _headers,
         jsonEncode({'name': name, 'private': true, 'auto_init': true}));
     if (created.status < 200 || created.status >= 300) {
       throw ApiException(
-          tr('ما قدرت أنشئ مستودع العمل الخاص $repo (HTTP ${created.status}).'));
+          tr('تعذّر إنشاء مستودع العمل الخاص $repo (HTTP ${created.status}).'));
     }
   }
 
@@ -290,7 +290,7 @@ class GitHubClient {
     if (j is Map && j['object'] is Map && (j['object'] as Map)['sha'] is String) {
       return (j['object'] as Map)['sha'] as String;
     }
-    throw ApiException(tr('ما لقيت الفرع $branch — المستودع لازم يكون فيه ملف واحد على الأقل.'));
+    throw ApiException(tr('لم أجد الفرع $branch — يجب أن يحتوي المستودع على ملف واحد على الأقل.'));
   }
 
   Future<String> _headTree(String repo, String commitSha) async {
@@ -300,7 +300,7 @@ class GitHubClient {
     if (j is Map && j['tree'] is Map && (j['tree'] as Map)['sha'] is String) {
       return (j['tree'] as Map)['sha'] as String;
     }
-    throw ApiException(tr('ما قدرت أقرأ شجرة الكوميت.'));
+    throw ApiException(tr('تعذّر قراءة شجرة الكوميت.'));
   }
 
   /// يكتب كل الملفات بكوميت واحد على الفرع.
@@ -355,7 +355,7 @@ class GitHubClient {
       );
       final bj = _json(blob);
       if (bj is! Map || bj['sha'] is! String) {
-        throw ApiException(tr('ما قدرت أكتب ملف ${e.key}.'));
+        throw ApiException(tr('تعذّر كتابة الملف ${e.key}.'));
       }
       entries.add({
         'path': e.key,
@@ -375,7 +375,7 @@ class GitHubClient {
     );
     final tj = _json(treeRes);
     if (tj is! Map || tj['sha'] is! String) {
-      throw ApiException(tr('ما قدرت أبني الشجرة.'));
+      throw ApiException(tr('تعذّر بناء الشجرة.'));
     }
 
     final commitRes = await transport.post(
@@ -389,7 +389,7 @@ class GitHubClient {
     );
     final cj = _json(commitRes);
     if (cj is! Map || cj['sha'] is! String) {
-      throw ApiException(tr('ما قدرت أسجّل الكوميت.'));
+      throw ApiException(tr('تعذّر تسجيل الكوميت.'));
     }
 
     if (parent == null) {
@@ -568,10 +568,10 @@ class GitHubClient {
 String githubError(int status, dynamic json, String body) {
   if (json is Map && json['message'] is String) {
     final m = json['message'] as String;
-    if (status == 401) return tr('التوكن مرفوض (401) — تأكد إنه صحيح وما انتهت صلاحيته.');
+    if (status == 401) return tr('التوكن مرفوض (401) — تحقّق من صحته ومن أن صلاحيته لم تنتهِ.');
     if (status == 403) return tr('GitHub رفض الطلب (403): $m');
-    if (status == 404) return tr('ما لقيت المستودع (404) — تأكد من الاسم والملكية.');
-    if (status == 422) return tr('GitHub ما قبل الطلب (422): $m');
+    if (status == 404) return tr('لم أجد المستودع (404) — تحقّق من الاسم والملكية.');
+    if (status == 422) return tr('GitHub لم يقبل الطلب (422): $m');
     return 'HTTP $status — $m';
   }
   return tr('HTTP $status من GitHub.');
@@ -709,11 +709,11 @@ $fullCut
 - **حساب Play (اختياري):** ٧٦٨×١٠٢٤ (شرطي، فقط إذا أردت اللعبة على الأجهزة اللوحية).
 
 ## ٣) صفحة App content (من مستند Google «Prepare your app for review» — answer/9859455)
-- **سياسة الخصوصية:** $privacyUrl — إلزامية حتى لو اللعبة ما بتجمع بيانات.
+- **سياسة الخصوصية:** $privacyUrl — إلزامية حتى لو كانت اللعبة لا تجمع بيانات.
 - **إعلانات:** لا، لا تحتوي اللعبة إعلانات.
 - **وصول التطبيق (App access):** لا يوجد تسجيل دخول — كل المحتوى متاح بلا حساب.
-- **تصنيف المحتوى (IARC):** استبيان، قرارك في كل سؤال؛ اللعبة بلا عنف ولا محتوى حساس.
-- **الجمهور المستهدف:** قرارك — ١٣+ أنسب إن لم ترغب في سياسات الأطفال.
+- **تصنيف المحتوى (IARC):** استبيان، والقرار لك في كل سؤال؛ واللعبة بلا عنف ولا محتوى حساس.
+- **الجمهور المستهدف:** قرارك — والفئة ١٣+ أنسب إن لم ترغب في سياسات الأطفال.
 - **أمان البيانات (Data safety):** لا جمع، ولا مشاركة، ولا حذف مطلوب — لعدم وجود بيانات.
 - **الأذونات الحساسة:** ولا واحد. اللعبة ما بتطلب أي إذن.
 
@@ -725,7 +725,7 @@ $fullCut
 
 ## ٥) ما الذي يجب أن تفعله أنت
 1. ولّد الأيقونة والرسم البارز بالمقاسات فوق.
-2. صوّر اللعبة من تلفونك (لقطتين على الأقل).
+2. صوّر اللعبة من هاتفك (لقطتين على الأقل).
 3. قرّر التصنيف والوسوم والبريد والدول والسعر.
 4. ارفع الـAAB أول، بعدين عبّي الصفحات.
 ''';
@@ -771,7 +771,7 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
     return BuildPlan(
       files: {},
       error:
-          tr('قسم البرمجة ما استرجاع بلوك ```dart فيه كود main.dart. أعد تشغيله أو اطلب منه كود كامل.'),
+          tr('لم يُرجع قسم البرمجة بلوك ```dart فيه كود main.dart. أعد تشغيله أو اطلب منه كودًا كاملًا.'),
     );
   }
   final yaml = extractBlock(codeOutput, ['yaml', 'yml']);

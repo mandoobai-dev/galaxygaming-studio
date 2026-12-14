@@ -75,14 +75,14 @@ void main() {
         () => parseChatResponse(ProviderKind.openai, 401, body),
         throwsA(predicate((e) =>
             e is ApiException &&
-            e.message.contains('المفتاح غلط') &&
+            e.message.contains('المفتاح غير صحيح') &&
             e.raw.contains('Incorrect API key'))),
       );
     });
 
-    test('429 بيقول خلص الرصيد اليومي، و500 بيقول الخدمة واقفة', () {
+    test('429 يقول انتهى الرصيد اليومي، و500 يقول الخدمة متوقفة', () {
       expect(plainProviderError(429), contains('رصيدك اليومي'));
-      expect(plainProviderError(500), contains('واقفة'));
+      expect(plainProviderError(500), contains('متوقفة'));
       expect(plainProviderError(404), contains('الموديل'));
     });
 

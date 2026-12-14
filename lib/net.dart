@@ -38,7 +38,7 @@ class IoTransport implements Transport {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https') {
       throw ApiException(
-          tr('الاتصال لازم يكون https. العنوان الحالي: ${uri?.scheme ?? '?'}:// — ' 'ولا يُرسل المفتاح على اتصال غير مشفّر.'));
+          tr('يجب أن يكون الاتصال https. العنوان الحالي: ${uri?.scheme ?? '?'}:// — ' 'ولا يُرسل المفتاح على اتصال غير مشفّر.'));
     }
   }
 
@@ -144,16 +144,16 @@ class ApiRequest {
 /// رسالة عربية واضحة من كود الحالة — ويُحفظ الكود والنص الأصلي تحتها.
 String plainProviderError(int status) {
   if (status == 401 || status == 403) {
-    return tr('المفتاح غلط، أو ما عنده صلاحية على هذا الموديل.');
+    return tr('المفتاح غير صحيح، أو لا يملك صلاحية على هذا الموديل.');
   }
   if (status == 402) return tr('المزوّد يطلب رصيدًا — انتهى الرصيد أو رُفضت البطاقة.');
   if (status == 404) return tr('الموديل أو العنوان غير موجود. راجع اسم الموديل.');
-  if (status == 413) return tr('الطلب أكبر من المسموح. إزالة ملف أو قصّر التوجيه.');
+  if (status == 413) return tr('الطلب أكبر من المسموح. أزل ملفًا أو اختصر التوجيه.');
   if (status == 429) {
     return tr('انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.');
   }
-  if (status >= 500) return tr('خدمة المزوّد واقفة الآن. جرّب بعد دقائق.');
-  return tr('الطلب ما نجح عند المزوّد.');
+  if (status >= 500) return tr('خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.');
+  return tr('لم ينجح الطلب عند المزوّد.');
 }
 
 class ApiException implements Exception {
@@ -342,12 +342,12 @@ String parseChatResponse(ProviderKind kind, int status, String body) {
           .map((m) => (m['text'] ?? '').toString())
           .join('\n')
           .trim();
-      if (text.isEmpty) throw ApiException(tr('المزوّد استرجاع رد فاضي.'));
+      if (text.isEmpty) throw ApiException(tr('أعاد المزوّد ردًّا فارغًا.'));
       return text;
     case ProviderKind.gemini:
       final cands = (json['candidates'] as List?) ?? const [];
       if (cands.isEmpty) {
-        throw ApiException(tr('المزوّد استرجاع رد فاضي (يمكن الحظر أو حد الاستخدام).'));
+        throw ApiException(tr('أعاد المزوّد ردًّا فارغًا (قد يكون حظرًا أو حدًّا للاستخدام).'));
       }
       final content = (cands.first as Map)['content'];
       final parts = (content is Map ? content['parts'] : null) as List? ?? const [];
@@ -356,16 +356,16 @@ String parseChatResponse(ProviderKind kind, int status, String body) {
           .map((m) => (m['text'] ?? '').toString())
           .join('\n')
           .trim();
-      if (text.isEmpty) throw ApiException(tr('المزوّد استرجاع رد فاضي.'));
+      if (text.isEmpty) throw ApiException(tr('أعاد المزوّد ردًّا فارغًا.'));
       return text;
     case ProviderKind.openai:
     case ProviderKind.deepseek:
     case ProviderKind.custom:
       final choices = (json['choices'] as List?) ?? const [];
-      if (choices.isEmpty) throw ApiException(tr('المزوّد استرجاع رد فاضي.'));
+      if (choices.isEmpty) throw ApiException(tr('أعاد المزوّد ردًّا فارغًا.'));
       final msg = (choices.first as Map)['message'];
       final text = (msg is Map ? (msg['content'] ?? '') : '').toString().trim();
-      if (text.isEmpty) throw ApiException(tr('المزوّد استرجاع رد فاضي.'));
+      if (text.isEmpty) throw ApiException(tr('أعاد المزوّد ردًّا فارغًا.'));
       return text;
   }
 }

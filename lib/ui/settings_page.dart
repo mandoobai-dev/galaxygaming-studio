@@ -256,7 +256,7 @@ class _SettingsPageState extends State<SettingsPage> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: Text(tr('سكّر'))),
+                child: Text(tr('اقفل'))),
           ],
         ),
       );
@@ -265,7 +265,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (!mounted) return;
       setState(() => _checking.remove(k));
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(tr('ما اشتغل: $e')),
+        content: Text(tr('فشل: $e')),
         duration: const Duration(seconds: 7),
       ));
     }
@@ -279,7 +279,7 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     setState(() {
       _ghChecking = true;
-      _ghStatus = tr('بجرّب…');
+      _ghStatus = tr('جارٍ الاختبار…');
     });
     final client = GitHubClient(IoTransport(), gh.token);
     try {
@@ -290,13 +290,13 @@ class _SettingsPageState extends State<SettingsPage> {
         _ghChecking = false;
         _ghStatus = exists
             ? tr('التوكن يعمل لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} موجود.')
-            : tr('التوكن يعمل لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} غير موجود. ' 'أنشئه مرة وحدة من المتصفح (فاضي، ومع README) وبعدها ارجع هون.');
+            : tr('التوكن يعمل لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} غير موجود. ' 'أنشئه مرة واحدة من المتصفح (فارغًا، ومع README)، ثم ارجع إلى هنا.');
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _ghChecking = false;
-        _ghStatus = tr('ما اشتغل: $e');
+        _ghStatus = tr('فشل: $e');
       });
     }
   }
@@ -306,7 +306,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: p.encode()));
     messenger.showSnackBar(SnackBar(
-      content: Text(tr('انتسخ مشروع «${p.title}» — ${p.encode().length} حرف. الصقه بأي مكان تريد.')),
+      content: Text(tr('نُسخ مشروع «${p.title}» — ${p.encode().length} حرفًا. الصقه في أي مكان تريد.')),
     ));
   }
 
@@ -346,7 +346,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (p.title.isEmpty) throw const FormatException('بدون اسم');
       await app.upsertProject(p);
       messenger.showSnackBar(
-          SnackBar(content: Text(tr('انستورد مشروع «${p.title}».'))));
+          SnackBar(content: Text(tr('استُورد مشروع «${p.title}».'))));
     } catch (_) {
       messenger.showSnackBar(SnackBar(
           content: Text(tr('هذا النص ليس مشروعًا صالحًا. تأكد من نسخ النص كاملًا.'))));
@@ -369,7 +369,7 @@ class _SettingsPageState extends State<SettingsPage> {
       final paths = await client.listProjectFiles(gh.workRepoEffective);
       if (paths.isEmpty) {
         messenger.showSnackBar(SnackBar(
-            content: Text(tr('ما لقيت مشاريع محفوظة بهذا المستودع.'))));
+            content: Text(tr('لم أجد مشاريع محفوظة في هذا المستودع.'))));
         return;
       }
       var added = 0;
@@ -388,10 +388,10 @@ class _SettingsPageState extends State<SettingsPage> {
       messenger.showSnackBar(SnackBar(
           content: Text(added == 0
               ? tr('الملفات موجودة، لكن تعذّر عليّ قراءتها كمشاريع.')
-              : tr('انسترجع $added مشروع.'))));
+              : tr('استُعيد $added مشروع.'))));
     } catch (e) {
       messenger.showSnackBar(
-          SnackBar(content: Text(tr('ما قدرت أقرأ من GitHub: $e'))));
+          SnackBar(content: Text(tr('تعذّر القراءة من GitHub: $e'))));
     }
   }
 
@@ -756,7 +756,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: Text(tr('التبديل بيغيّر عناوين الواجهة والأزرار. نصوص الأقسام ومطالباتها تبقى عربية، لأنها مكتوبة للعربي.'),
+            child: Text(tr('التبديل يغيّر عناوين الواجهة والأزرار. تبقى نصوص الأقسام ومطالباتها عربية، لأنها مكتوبة للعربي.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),
@@ -879,7 +879,7 @@ class _SettingsPageState extends State<SettingsPage> {
           Padding(
             padding: EdgeInsets.fromLTRB(14, 0, 14, 6),
             child: Text(
-              tr('كل نسخة من هذا التطبيق تُوقَّع بمفتاح واحد اسمه مفتاح التوقيع. ' 'المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. ' 'لو ضاع المفتاح أو كلمة سرّه: أندرويد يرفض تثبيت أي تحديث فوق النسخة المثبتة، ' 'وجوجل بلاي يرفض أي رفع جديد — النسخة القديمة تبقى كما هي إلى الأبد. ' 'الحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. ' 'وإذا نُشر التطبيق على جوجل بلاي مع «توقيع التطبيق من جوجل»، فجوجل تحتفظ بمفتاح التطبيق الأصلي ' 'والمفتاح عندك يصير مفتاح رفع فقط، وساعتها يمكن إعادة ضبطه من Play Console لو ضاع.'),
+              tr('كل نسخة من هذا التطبيق تُوقَّع بمفتاح واحد اسمه مفتاح التوقيع. ' 'المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. ' 'لو ضاع المفتاح أو كلمة سرّه: يرفض أندرويد تثبيت أي تحديث فوق النسخة المثبتة، ' 'ويرفض Google Play أي رفع جديد — النسخة القديمة تبقى كما هي إلى الأبد. ' 'الحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. ' 'وإذا نُشر التطبيق على جوجل بلاي مع «توقيع التطبيق من جوجل»، فجوجل تحتفظ بمفتاح التطبيق الأصلي ' 'والمفتاح عندك يصير مفتاح رفع فقط، وساعتها يمكن إعادة ضبطه من Play Console لو ضاع.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.65),
             ),
           ),
@@ -1213,7 +1213,7 @@ class _GitHubCard extends StatelessWidget {
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
               labelText: tr('مستودع أعمالك (خاص)'),
-              hintText: tr('اتركه فاضي وينشتق تلقائياً: owner/repo-work'),
+              hintText: tr('اتركه فارغًا ليُشتق تلقائيًا: owner/repo-work'),
             ),
           ),
           Padding(

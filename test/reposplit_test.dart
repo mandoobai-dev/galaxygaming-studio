@@ -74,7 +74,7 @@ void main() {
       ..postStatus = 403;
     expect(
       () => GitHubClient(t, 'tok').ensurePrivateRepo('me/games'),
-      throwsA(predicate((e) => e.toString().contains('ما قدرت أنشئ'))),
+      throwsA(predicate((e) => e.toString().contains('تعذّر إنشاء'))),
     );
   });
 

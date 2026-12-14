@@ -138,7 +138,7 @@ class HomePage extends StatelessWidget {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('ما قدرنا ننشئ المشروع: $e'))));
+          SnackBar(content: Text(tr('تعذّر إنشاء المشروع: $e'))));
     }
   }
 }
@@ -379,7 +379,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
                   await Clipboard.setData(ClipboardData(text: i.url));
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr('انتسخ الرابط'))));
+                      SnackBar(content: Text(tr('نُسخ الرابط'))));
                 },
               ),
             ],
