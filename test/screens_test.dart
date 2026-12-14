@@ -20,8 +20,18 @@ import 'package:game_studio/ui/project_page.dart';
 import 'package:game_studio/ui/settings_page.dart';
 
 const _fontPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
-const _iconPath =
-    '/tmp/feas/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+String get _iconPath {
+  final root = Platform.environment['FLUTTER_ROOT'];
+  if (root != null && root.isNotEmpty) {
+    return '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  }
+  return '/tmp/feas/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+}
+
+/// الصور المرجعية تُقارَن فقط إذا كان خط الأيقونات موجودًا؛ بدونه تختلف
+/// الأيقونات بين الأجهزة ويصير الفشل ضجيجًا لا عيبًا.
+bool get _canGolden =>
+    File(_iconPath).existsSync() && File(_fontPath).existsSync();
 const _boldPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
 
 Future<void> _loadFonts() async {
@@ -91,6 +101,10 @@ void main() {
   });
 
   testWidgets('الرئيسية', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -108,6 +122,10 @@ void main() {
   }, skip: !hasFont);
 
   testWidgets('المفاتيح', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -122,6 +140,10 @@ void main() {
   }, skip: !hasFont);
 
   testWidgets('المفاتيح — الصفحة كاملة', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     tester.view.physicalSize = const Size(1080, 4200);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -136,6 +158,10 @@ void main() {
   }, skip: !hasFont);
 
   testWidgets('المفاتيح — قسم GitHub', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -152,6 +178,10 @@ void main() {
   }, skip: !hasFont);
 
   testWidgets('مشروع بعد التشغيل التجريبي', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -185,6 +215,10 @@ void main() {
   }, skip: !hasFont);
 
   testWidgets('المكتبة', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     await tester.binding.setSurfaceSize(const Size(420, 1400));
     final app = AppState(StudioStore());
     await app.load();
@@ -197,6 +231,10 @@ void main() {
   });
 
   testWidgets('الإعدادات — اللغة والصوت والمشاريع والمسح وعن التطبيق', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     tester.view.physicalSize = const Size(1080, 5200);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -216,6 +254,10 @@ void main() {
   });
 
   testWidgets('البيان المشترك على صفحة المشروع', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     tester.view.physicalSize = const Size(1080, 2600);
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
@@ -242,6 +284,10 @@ void main() {
   });
 
   testWidgets('بطاقة النشر على صفحة المشروع', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     await tester.binding.setSurfaceSize(const Size(360, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -280,6 +326,10 @@ void main() {
   });
 
   testWidgets('شاشة القفل', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     await tester.binding.setSurfaceSize(const Size(360, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
@@ -298,6 +348,10 @@ void main() {
   });
 
   testWidgets('شاشة اسم المشروع', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
     await tester.binding.setSurfaceSize(const Size(360, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
