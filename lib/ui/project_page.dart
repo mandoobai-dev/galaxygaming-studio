@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +15,7 @@ import '../manifest.dart';
 import '../media.dart';
 import '../model.dart';
 import '../net.dart';
+import '../playpack.dart';
 import '../publish.dart';
 import '../report.dart';
 import '../store.dart';
@@ -88,6 +91,71 @@ class _ProjectPageState extends State<ProjectPage>
     return 'https://github.com/$repo/blob/main/play/README.md';
   }
 
+  /// حزمة الرفع بضغطة: تنزّل الحزمة والصور، وتكتب النصوص، وتضغط الكل في زيب
+  /// واحد، ثم تفتح المشاركة. لا ترفع إلى Play — لا يوجد تكامل مع Play API.
+  Future<void> _assemblePack() async {
+    final app = AppScope.of(context);
+    setState(() {
+      _packBusy = true;
+      _packMsg = '';
+    });
+    try {
+      final slug = slugFor(_p.title, _p.id);
+      final shots = <String, String>{
+        for (final e in _assets.entries)
+          if (e.key.toLowerCase().endsWith('.png')) e.key: e.value,
+      };
+      final aab = _assets.entries
+          .where((e) => e.key.toLowerCase().endsWith('.aab'))
+          .toList();
+      final pack = buildPublishPack(
+        _p,
+        privateRepo: app.settings.github.privateRepo,
+        releaseUrl: _releaseUrl,
+      );
+      final full = app.settings.github.workRepoEffective;
+      final parts = full.split('/');
+      final texts = playUploadFiles(
+        slug: slug,
+        name: _p.title,
+        storeTextAr: pack.summaryAr,
+        storeTextEn: pack.summaryEn,
+        screenshots: shots.keys.toList(),
+        aabUrl: aab.isEmpty ? '' : aab.first.value,
+        releaseUrl: _releaseUrl,
+        privacyUrl:
+            parts.length == 2 ? privacyUrlFor(parts[0], parts[1], slug) : '',
+      );
+      final wanted = <String, String>{
+        if (aab.isNotEmpty) aab.first.key: aab.first.value,
+        ...shots,
+      };
+      final docs = await getApplicationDocumentsDirectory();
+      final res = await assemblePlayPack(
+        outDir: Directory('${docs.path}/play/$slug'),
+        zipName: '$slug-play.zip',
+        textFiles: texts,
+        assetUrls: wanted,
+      );
+      if (!mounted) return;
+      setState(() {
+        _packMsg = res.failed.isEmpty
+            ? tr('الحزمة جاهزة — ${res.files.length} ملف.')
+            : tr('الحزمة جاهزة ناقصة — ما نزل: ${res.failed.join(' · ')}');
+      });
+      await SharePlus.instance.share(
+        ShareParams(files: [XFile(res.zipPath)], subject: _p.title),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _packMsg = tr('ما قدرت أجهّز الحزمة: $e');
+      });
+    } finally {
+      if (mounted) setState(() => _packBusy = false);
+    }
+  }
+
   /// تشخيص الفشل: يقرأ سجل البناء ويحدد ما انكسر بالعربية.
   Future<void> _analyseFailure() async {
     final app = AppScope.of(context);
@@ -146,6 +214,8 @@ class _ProjectPageState extends State<ProjectPage>
   String _releaseUrl = '';
   String _debugPlayPackUrl = '';
   bool _buildBusy = false;
+  bool _packBusy = false;
+  String _packMsg = '';
 
   bool get _canBuild {
     final code = _p.stages.where((s) => s.deptId == 'code');
@@ -925,6 +995,9 @@ class _ProjectPageState extends State<ProjectPage>
               releaseUrl: _releaseUrl,
               playPackUrl:
                   _debugPlayPackUrl.isNotEmpty ? _debugPlayPackUrl : _playPackUrl,
+              packBusy: _packBusy,
+              packMsg: _packMsg,
+              onPack: _assemblePack,
             ),
           ],
           if (!_p.manifest.isEmpty) ...[
@@ -1786,10 +1859,16 @@ class _FilesCard extends StatelessWidget {
   final Map<String, String> assets;
   final String releaseUrl;
   final String playPackUrl;
+  final bool packBusy;
+  final String packMsg;
+  final VoidCallback onPack;
   const _FilesCard({
     required this.assets,
     required this.releaseUrl,
     required this.playPackUrl,
+    required this.packBusy,
+    required this.packMsg,
+    required this.onPack,
   });
 
   Future<void> _open(BuildContext context, String url) async {
@@ -1814,6 +1893,10 @@ class _FilesCard extends StatelessWidget {
       } else if (name.endsWith('.zip')) {
         rows.add((tr('الكود المصدري'), tr('كل ملفات المشروع مضغوطة'), e.value));
       }
+    }
+    final shots = <(String, String)>[];
+    for (final e in assets.entries) {
+      if (e.key.toLowerCase().endsWith('.png')) shots.add((e.key, e.value));
     }
     if (releaseUrl.isNotEmpty) {
       rows.add((tr('صفحة الإصدار'), tr('كل الملفات مع سجل التغييرات'), releaseUrl));
@@ -1871,6 +1954,74 @@ class _FilesCard extends StatelessWidget {
                 ],
               ),
             ),
+          if (shots.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(tr('صور المتجر'),
+                      style: TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w700)),
+                ),
+                Text(tr('تُلتقط تلقائيًا مع كل بناء'),
+                    style: const TextStyle(fontSize: 10.5, color: kDim)),
+              ],
+            ),
+            const SizedBox(height: 4),
+            for (final s in shots)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(s.$1,
+                          style:
+                              const TextStyle(fontSize: 11.5, color: kText)),
+                    ),
+                    // نفس مشكلة الثيم: أقل عرض لا نهائي داخل Row يكسر الزر.
+                    ConstrainedBox(
+                      constraints:
+                          const BoxConstraints(minWidth: 74, maxWidth: 110),
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(74, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        onPressed: () => _open(context, s.$2),
+                        child:
+                            Text(tr('افتح'), style: TextStyle(fontSize: 12)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: packBusy ? null : onPack,
+              icon: packBusy
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 1.6))
+                  : const Icon(Icons.inventory_2_rounded, size: 18),
+              label: Text(packBusy
+                  ? tr('أجهّز الحزمة…')
+                  : tr('حزمة الرفع بضغطة')),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr('يجمع الحزمة والصور والنصوص في زيب واحد ويفتح المشاركة. لا يرفع إلى Play بنفسه.'),
+            style: const TextStyle(fontSize: 10.5, color: kDim, height: 1.5),
+          ),
+          if (packMsg.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(packMsg,
+                style: const TextStyle(fontSize: 11, color: kAccent, height: 1.5)),
+          ],
         ],
       ),
     );

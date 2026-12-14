@@ -159,6 +159,12 @@ const Map<String, String> enStrings = {
   'انسخ الرابط': 'Copy link',
   'انسخ السجل': 'Copy log',
   'ملفات هذا البناء': 'Files from this build',
+  'صور المتجر': 'Store screenshots',
+  'تُلتقط تلقائيًا مع كل بناء': 'captured automatically with every build',
+  'حزمة الرفع بضغطة': 'One-press upload pack',
+  'أجهّز الحزمة…': 'Preparing the pack…',
+  'يجمع الحزمة والصور والنصوص في زيب واحد ويفتح المشاركة. لا يرفع إلى Play بنفسه.':
+      'Collects the bundle, the screenshots and the texts into one zip and opens sharing. It does not upload to Play itself.',
   'كل ملف يُفتح على الهاتف مباشرة.': 'Each file opens on the phone directly.',
   'التطبيق (APK)': 'The app (APK)',
   'نزّله وثبّته على الهاتف': 'Download and install it on the phone',
@@ -489,7 +495,7 @@ const Map<String, String> enStrings = {
   'خط عربي هندسي واضح، أوزانه متعددة.': 'A clear geometric Arabic typeface with several weights.',
   'نسخ تقليدي، مناسب للنصوص الطويلة.': 'A traditional naskh, suited to long texts.',
   'محرّك ألعاب 2D لـFlutter؛ MIT بيطلب إبقاء نص الترخيص.': 'A 2D game engine for Flutter; MIT asks for the licence text to be kept.',
-  'بناء ٢٢ · ١٤ كانون الأول ٢٠٢٦': 'Build 22 · 14 December 2026',
+  'بناء ٢٣ · ١٤ كانون الأول ٢٠٢٦': 'Build 23 · 14 December 2026',
   'استخدام تجاري مسموح': 'commercial use allowed',
   'تجاري ممنوع': 'commercial use not allowed',
   'نسب المؤلف مطلوب': 'credit required',
@@ -548,6 +554,10 @@ const Map<String, String> enStrings = {
 
 /// الأنماط: نص فيه قيمة متغيّرة. «» موضع القيمة، و«1» ترتيبها في الإنجليزية.
 const Map<String, String> enPatterns = {
+  'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',
+  'الحزمة جاهزة ناقصة — ما نزل: «»':
+      'The pack is ready but incomplete — did not download: «1»',
+  'ما قدرت أجهّز الحزمة: «»': 'Could not prepare the pack: «1»',
   'ملف APK بحجم «» كيلوبايت — وهذا ليس تطبيقًا كاملًا، والأرجح أن البناء انقطع. لن يُعرض لك كنسخة صالحة.': 'The APK came out at «1» KB, which is not a complete app; the build most likely stopped partway. It will not be offered to you as a valid build.',
   'اسم مستودع العمل غير صالح: «»': 'Invalid work repository name: «1»',
   'المستودع «» موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — ': 'The repository «1» exists but is public. I do not write your projects into a public repository — ',
