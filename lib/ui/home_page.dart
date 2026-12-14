@@ -113,11 +113,17 @@ class HomePage extends StatelessWidget {
       ),
     );
     if (ok != true) return;
-    final project = Project.create(titleCtrl.text, ideaCtrl.text);
-    await app.upsertProject(project);
-    if (!context.mounted) return;
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ProjectPage(project: project)));
+    try {
+      final project = Project.create(titleCtrl.text, ideaCtrl.text);
+      await app.upsertProject(project);
+      if (!context.mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ProjectPage(project: project)));
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ما قدرنا ننشئ المشروع: $e')));
+    }
   }
 }
 

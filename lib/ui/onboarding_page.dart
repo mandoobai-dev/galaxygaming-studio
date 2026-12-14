@@ -36,14 +36,23 @@ class _OnboardingPageState extends State<OnboardingPage> {
       };
 
   Future<void> _finish() async {
+    if (_busy) return;
     final app = AppScope.of(context);
     setState(() => _busy = true);
-    final p = Project.create(_title.text, _idea.text);
-    await app.upsertProject(p);
-    await app.markOnboarded();
-    if (!mounted) return;
-    Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => ProjectPage(project: p)));
+    try {
+      final p = Project.create(_title.text, _idea.text);
+      await app.upsertProject(p);
+      await app.markOnboarded();
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => ProjectPage(project: p)));
+    } catch (e) {
+      // أي خطأ هنا ما يخلّي الشاشة معلّقة: نرجّع الزر ونقول السبب.
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('ما قدرنا ننشئ المشروع: $e')));
+    }
   }
 
   @override
@@ -51,7 +60,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          padding: EdgeInsets.fromLTRB(
+              20, 24, 20, 24 + MediaQuery.of(context).viewInsets.bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -74,6 +84,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 ],
               ),
               const SizedBox(height: 28),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
               if (_step == 0) ...[
                 Text(tr('ما اسم اللعبة؟'),
                     style:
@@ -84,7 +99,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 const SizedBox(height: 20),
                 TextField(
                   controller: _title,
-                  autofocus: true,
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                       hintText: 'مثال: برج الأرقام', isDense: true),
@@ -100,7 +114,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 const SizedBox(height: 20),
                 TextField(
                   controller: _idea,
-                  autofocus: true,
                   minLines: 4,
                   maxLines: 8,
                   onChanged: (_) => setState(() {}),
@@ -121,7 +134,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
                 ),
               ],
-              const Spacer(),
+                    ],
+                  ),
+                ),
+              ),
               Row(
                 children: [
                   if (_step > 0)
