@@ -1,4 +1,3 @@
-# يبني تطبيق الاستوديو نفسه (APK) من هذا المستودع.
 name: build-studio-apk
 on:
   push:
@@ -7,7 +6,7 @@ on:
       - 'lib/**'
       - 'pubspec.yaml'
       - 'android/**'
-      - '.github/workflows/build-studio.yml'
+      - '.github/workflows/build-studio-apk.yml'
   workflow_dispatch:
 
 permissions:
@@ -36,15 +35,21 @@ jobs:
         run: flutter test || true
       - name: Build release APK
         run: flutter build apk --release
+      - name: Build release AAB
+        run: flutter build appbundle --release
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: studio-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-      - name: Publish APK as a release
+      - name: Publish APK and AAB as a release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: studio-${{ github.run_number }}
           name: studio build ${{ github.run_number }}
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
