@@ -27,16 +27,39 @@ jobs:
           flutter-version: '3.50.3'
           channel: stable
           cache: true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Get packages
         run: flutter pub get
       - name: Analyze
         run: flutter analyze --no-fatal-infos || true
       - name: Test
         run: flutter test || true
+      # مستودعات Maven ترد أحيانًا 429 على عناوين GitHub المشتركة،
+      # فنعيد المحاولة بدل ما يفشل البناء لأمر لا علاقة له بالكود.
       - name: Build release APK
-        run: flutter build apk --release --build-number ${{ github.run_number }}
+        run: |
+          for i in 1 2 3; do
+            if flutter build apk --release --build-number ${{ github.run_number }}; then
+              exit 0
+            fi
+            echo "::warning::APK build attempt $i failed; retrying in 30s"
+            sleep 30
+          done
+          echo "::error::APK build failed three times"
+          exit 1
       - name: Build release AAB
-        run: flutter build appbundle --release --build-number ${{ github.run_number }}
+        run: |
+          for i in 1 2 3; do
+            if flutter build appbundle --release --build-number ${{ github.run_number }}; then
+              exit 0
+            fi
+            echo "::warning::AAB build attempt $i failed; retrying in 30s"
+            sleep 30
+          done
+          echo "::error::AAB build failed three times"
+          exit 1
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
