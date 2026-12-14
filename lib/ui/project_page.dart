@@ -778,7 +778,23 @@ class _ProjectPageState extends State<ProjectPage>
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_p.title, overflow: TextOverflow.ellipsis),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+                child: Text(_p.title, overflow: TextOverflow.ellipsis)),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: kAccent.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(_p.type.labelAr,
+                  style: const TextStyle(fontSize: 10, color: kAccent)),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'احفظ المشروع على GitHub',

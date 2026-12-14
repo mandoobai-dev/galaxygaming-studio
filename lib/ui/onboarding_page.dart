@@ -18,6 +18,7 @@ class OnboardingPage extends StatefulWidget {
 
 class _OnboardingPageState extends State<OnboardingPage> {
   int _step = 0;
+  ProjectType _type = ProjectType.game;
   final _title = TextEditingController();
   final _idea = TextEditingController();
   bool _busy = false;
@@ -56,7 +57,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final app = AppScope.of(context);
     setState(() => _busy = true);
     try {
-      final p = Project.create(_title.text, _idea.text);
+      final p = Project.create(_title.text, _idea.text, type: _type);
       await app.upsertProject(p);
       await app.markOnboarded();
       if (!mounted) return;
@@ -107,13 +108,43 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
               if (_step == 0) ...[
-                Text(tr('ما اسم اللعبة؟'),
-                    style:
-                        TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                Text(
+                    tr(switch (_type) {
+                      ProjectType.game => 'ما اسم اللعبة؟',
+                      ProjectType.app => 'ما اسم التطبيق؟',
+                      ProjectType.tool => 'ما اسم الأداة؟',
+                    }),
+                    style: const TextStyle(
+                        fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 Text(tr('اسم مؤقت، يمكنك تغييره لاحقًا.'),
                     style: TextStyle(fontSize: 12.5, color: kDim)),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final t in ProjectType.values)
+                      ChoiceChip(
+                        label: Text(t.labelAr,
+                            style: const TextStyle(fontSize: 12)),
+                        selected: _type == t,
+                        onSelected: (_) => setState(() => _type = t),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  switch (_type) {
+                    ProjectType.game =>
+                      'لعبة: الأقسام الخمسة تعمل، والفن والصوت جزء من التجربة.',
+                    ProjectType.app =>
+                      'تطبيق: التصميم والبرمجة والجودة. الفن والصوت اختياريان.',
+                    ProjectType.tool =>
+                      'أداة: التصميم والبرمجة والجودة. الفن والصوت اختياريان.',
+                  },
+                  style: const TextStyle(fontSize: 11, color: kDim, height: 1.5),
+                ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: _title,
                   decoration: const InputDecoration(
@@ -123,7 +154,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 ),
               ],
               if (_step == 1) ...[
-                Text(tr('اكتب الفكرة في جملتين'),
+                Text(tr(_type == ProjectType.game
+                    ? 'اكتب الفكرة في جملتين'
+                    : 'ما الذي يفعله هذا المنتج؟'),
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),

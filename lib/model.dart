@@ -130,6 +130,40 @@ class ProviderConfig {
 /// ترتيب الأقسام ثابت: التصميم، البرمجة، الفن، الصوت، الجودة والإنتاج.
 const List<String> departmentOrder = ['design', 'code', 'art', 'audio', 'quality'];
 
+/// نوع المشروع: يغيّر ما يُطلب من الأقسام، ويجعل الفن والصوت اختياريين لغير الألعاب.
+enum ProjectType { game, app, tool }
+
+extension ProjectTypeInfo on ProjectType {
+  String get labelAr => switch (this) {
+        ProjectType.game => 'لعبة',
+        ProjectType.app => 'تطبيق',
+        ProjectType.tool => 'أداة',
+      };
+  String get labelEn => switch (this) {
+        ProjectType.game => 'Game',
+        ProjectType.app => 'App',
+        ProjectType.tool => 'Tool',
+      };
+  /// الوصف اللي يدخل في مطالبة كل قسم.
+  String get promptLine => switch (this) {
+        ProjectType.game =>
+          'نوع المشروع: لعبة جوال. الحلقة الأساسية هي اللعب، والفن والصوت جزء من التجربة.',
+        ProjectType.app =>
+          'نوع المشروع: تطبيق جوال. الهدف خدمة وظيفة محددة للمستخدم، ولا يشترط فن ولا صوت.',
+        ProjectType.tool =>
+          'نوع المشروع: أداة جوال. الهدف إنجاز مهمة سريعة بدقة، والواجهة عملية لا استعراضية.',
+      };
+  /// الأقسام التي تعمل افتراضيًا لهذا النوع.
+  List<String> get defaultDepartments => switch (this) {
+        ProjectType.game => departmentOrder,
+        ProjectType.app || ProjectType.tool => const [
+            'design',
+            'code',
+            'quality'
+          ],
+      };
+}
+
 /// إعداد GitHub: التوكن واسم المستودع على تلفونه.
 class GitHubConfig {
   final String token;
@@ -678,6 +712,7 @@ class Project {
   final String id;
   final String title;
   final String idea;
+  final ProjectType type;
   final DateTime createdAt;
   final List<StageRun> stages;
 
@@ -703,6 +738,7 @@ class Project {
     required this.id,
     required this.title,
     required this.idea,
+    this.type = ProjectType.game,
     required this.createdAt,
     required this.stages,
     this.directions = const {},
@@ -713,12 +749,30 @@ class Project {
     this.manifest = const ProjectManifest(),
   });
 
-  factory Project.create(String title, String idea) => Project(
+  factory Project.create(String title, String idea,
+          {ProjectType type = ProjectType.game}) =>
+      Project(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         title: title.trim(),
         idea: idea.trim(),
+        type: type,
         createdAt: DateTime.now(),
         stages: [for (final d in departmentOrder) StageRun(deptId: d)],
+      );
+
+  Project withType(ProjectType t) => Project(
+        id: id,
+        title: title,
+        idea: idea,
+        type: t,
+        createdAt: createdAt,
+        stages: stages,
+        directions: directions,
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
+        reviews: reviews,
+        manifest: manifest,
       );
 
   int get doneCount => stages.where((s) => s.status == StageStatus.done).length;
@@ -910,6 +964,7 @@ class Project {
         'id': id,
         'title': title,
         'idea': idea,
+        'type': type.name,
         'created': createdAt.toIso8601String(),
         'stages': [for (final s in stages) s.toJson()],
         'directions': directions,
@@ -924,6 +979,10 @@ class Project {
         id: (j['id'] ?? '') as String,
         title: (j['title'] ?? '') as String,
         idea: (j['idea'] ?? '') as String,
+        type: ProjectType.values.firstWhere(
+          (t) => t.name == (j['type'] ?? 'game'),
+          orElse: () => ProjectType.game,
+        ),
         createdAt: DateTime.tryParse((j['created'] ?? '') as String) ??
             DateTime.fromMillisecondsSinceEpoch(0),
         stages: [

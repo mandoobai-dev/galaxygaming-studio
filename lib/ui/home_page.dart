@@ -73,14 +73,28 @@ class HomePage extends StatelessWidget {
   Future<void> _newProject(BuildContext context, AppState app) async {
     final titleCtrl = TextEditingController();
     final ideaCtrl = TextEditingController();
+    var type = ProjectType.game;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
         title: Text(tr('مشروع جديد')),
-        content: Column(
+        content: StatefulBuilder(
+          builder: (ctx, setLocal) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final t in ProjectType.values)
+                  ChoiceChip(
+                    label: Text(t.labelAr, style: const TextStyle(fontSize: 12)),
+                    selected: type == t,
+                    onSelected: (_) => setLocal(() => type = t),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
             TextField(
               controller: titleCtrl,
               decoration: const InputDecoration(
@@ -98,6 +112,7 @@ class HomePage extends StatelessWidget {
             ),
           ],
         ),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -114,7 +129,8 @@ class HomePage extends StatelessWidget {
     );
     if (ok != true) return;
     try {
-      final project = Project.create(titleCtrl.text, ideaCtrl.text);
+      final project =
+          Project.create(titleCtrl.text, ideaCtrl.text, type: type);
       await app.upsertProject(project);
       if (!context.mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(

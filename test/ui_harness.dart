@@ -7,8 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
 
-const String kFontPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
-const String kBoldPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
+// نستخدم خط التطبيق نفسه (Cairo) في الصور المرجعية، وإلا اختلفت أشكال الحروف
+// عن الشاشة الحقيقية وظهرت كلمات بمظهر خاطئ.
+const String kFontPath = 'assets/fonts/Cairo.ttf';
+const String kBoldPath = 'assets/fonts/Cairo.ttf';
 
 String get kIconPath {
   final root = Platform.environment['FLUTTER_ROOT'];

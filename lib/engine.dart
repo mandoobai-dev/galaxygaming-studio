@@ -112,12 +112,13 @@ Department? departmentById(String id) {
 String _clip(String s, int max) =>
     s.length <= max ? s : '${s.substring(0, max)}\n… (مختصر)';
 
-/// الأقسام اللي بتطلع واجهات أو شكل — هاي بتشوف ورقة الأسلوب والصورة المرجعية.
+/// الأقسام التي تُخرج واجهات أو شكلًا — هذه ترى ورقة الأسلوب والصورة المرجعية.
 const Set<String> uiDepartments = {'art', 'code', 'quality'};
 
 String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   final b = StringBuffer();
   b.writeln('المشروع: ${p.title}');
+  b.writeln(p.type.promptLine);
   b.writeln('الفكرة: ${p.idea}');
   if (prior.isNotEmpty) {
     b.writeln();
@@ -508,8 +509,10 @@ class StudioEngine {
     if (p.stages.any((s) => s.status == StageStatus.done)) {
       p = p.withVersion(p.snapshot(only ?? 'all'));
     }
+    // غير الألعاب: التصميم والبرمجة والجودة فقط. الفن والصوت يُشغَّلان عند الطلب.
+    final ids = p.type.defaultDepartments;
     final queue = only == null
-        ? departments
+        ? departments.where((d) => ids.contains(d.id)).toList()
         : departments.where((d) => d.id == only).toList();
     for (final dept in queue) {
       // الوقف بين الأقسام: ما نبدأ قسمًا جديدًا بعد ضغط «وقف».
