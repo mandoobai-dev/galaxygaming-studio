@@ -1,5 +1,6 @@
 package com.mandoobai.game_studio
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// FlutterFragmentActivity مطلوبة لشاشة البصمة (local_auth) على أندرويد.
+class MainActivity : FlutterFragmentActivity()

@@ -7,12 +7,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:game_studio/lock.dart';
 import 'package:game_studio/manifest.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
 import 'package:game_studio/ui/home_page.dart';
 import 'package:game_studio/ui/library_page.dart';
+import 'package:game_studio/ui/lock_page.dart';
 import 'package:game_studio/ui/project_page.dart';
 import 'package:game_studio/ui/settings_page.dart';
 
@@ -274,5 +276,23 @@ void main() {
     expect(find.text('النشر'), findsOneWidget);
     await expectLater(find.byType(ProjectPage),
         matchesGoldenFile('goldens/project-publish.png'));
+  });
+
+  testWidgets('شاشة القفل', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 760));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    SharedPreferences.setMockInitialValues({});
+    final store = LockStore();
+    await store.setPin('1234', biometric: true);
+    final state = AppState(StudioStore());
+    await state.load();
+    await tester.pumpWidget(
+        _wrap(state, LockPage(next: const SizedBox(), store: store)));
+    await tester.pumpAndSettle();
+    expect(find.text('استوديو الألعاب مقفول'), findsOneWidget);
+    await tester.tap(find.text('1'));
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(LockPage),
+        matchesGoldenFile('goldens/lock-screen.png'));
   });
 }

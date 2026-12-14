@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'l10n.dart';
+import 'lock.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'ui/home_page.dart';
 import 'ui/limits_page.dart';
+import 'ui/lock_page.dart';
 import 'ui/onboarding_page.dart';
 import 'ui/splash_page.dart';
 import 'ui/settings_page.dart';
@@ -43,12 +45,16 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState(StudioStore());
   await state.load();
-  runApp(StudioApp(state: state));
+  final lock = LockStore();
+  final locked = await lock.isEnabled();
+  runApp(StudioApp(state: state, lock: lock, locked: locked));
 }
 
 class StudioApp extends StatelessWidget {
   final AppState state;
-  const StudioApp({super.key, required this.state});
+  final LockStore? lock;
+  final bool locked;
+  const StudioApp({super.key, required this.state, this.lock, this.locked = false});
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +81,11 @@ class StudioApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         theme: studioTheme(),
-        home: const SplashPage(),
+        home: SplashPage(
+          next: locked && lock != null
+              ? LockPage(next: const Shell(), store: lock!)
+              : const Shell(),
+        ),
           );
         },
       ),

@@ -7,6 +7,8 @@ import '../model.dart';
 import '../net.dart';
 import '../github.dart';
 import '../library.dart';
+import '../lock.dart';
+import 'lock_page.dart';
 import '../net.dart';
 import '../main.dart';
 import '../store.dart';
@@ -38,6 +40,9 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _ghReveal = false;
   bool _voice = true;
   bool _muted = false;
+  final LockStore _lock = LockStore();
+  bool _lockOn = false;
+  bool _lockBio = false;
   String _lang = 'ar';
   List<CustomProvider> _customs = [];
   Map<String, String> _customAssign = {};
@@ -68,6 +73,120 @@ class _SettingsPageState extends State<SettingsPage> {
     _lang = s.language;
     _customs = List<CustomProvider>.from(s.customs);
     _customAssign = Map<String, String>.from(s.customAssignment);
+    _loadLock();
+  }
+
+  Future<void> _loadLock() async {
+    final on = await _lock.isEnabled();
+    final bio = await _lock.biometricEnabled();
+    if (!mounted) return;
+    setState(() {
+      _lockOn = on;
+      _lockBio = bio;
+    });
+  }
+
+  Future<void> _setPin() async {
+    final pin = await _askPin('اختر رمزًا من أربعة أرقام', confirm: true);
+    if (pin == null) return;
+    await _lock.setPin(pin, biometric: _lockBio);
+    await _loadLock();
+  }
+
+  Future<void> _askPinThenSet() async {
+    final current = await _askPin('أدخل الرمز الحالي');
+    if (current == null) return;
+    if (!await _lock.verifyPin(current)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('الرمز الحالي غير صحيح.')));
+      return;
+    }
+    await _setPin();
+  }
+
+  Future<void> _askPinThenDisable() async {
+    final current = await _askPin('أدخل الرمز الحالي لإطفاء القفل');
+    if (current == null) return;
+    if (!await _lock.verifyPin(current)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('الرمز الحالي غير صحيح.')));
+      return;
+    }
+    await _lock.disable();
+    await _loadLock();
+  }
+
+  /// نافذة رمز: أربعة أرقام، وتأكيد عند اختيار رمز جديد. تعيد null عند الإلغاء.
+  Future<String?> _askPin(String title, {bool confirm = false}) async {
+    final first = TextEditingController();
+    final second = TextEditingController();
+    var error = '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: kCard,
+          title: Text(title, style: const TextStyle(fontSize: 15)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: first,
+                autofocus: true,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                    labelText: 'الرمز', counterText: '', isDense: true),
+              ),
+              if (confirm) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: second,
+                  obscureText: true,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                      labelText: 'أعد الرمز', counterText: '', isDense: true),
+                ),
+              ],
+              if (error.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(error,
+                    style: const TextStyle(fontSize: 11.5, color: kRed)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: () {
+                final a = first.text.trim();
+                if (!isValidPin(a)) {
+                  setLocal(() => error = 'الرمز أربعة أرقام.');
+                  return;
+                }
+                if (confirm && a != second.text.trim()) {
+                  setLocal(() => error = 'الرمزان غير متطابقين.');
+                  return;
+                }
+                Navigator.of(ctx).pop(a);
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    first.dispose();
+    second.dispose();
+    return result;
   }
 
   @override
@@ -660,6 +779,43 @@ class _SettingsPageState extends State<SettingsPage> {
           onImport: _importProject,
           onRestore: _restoreFromGitHub,
         ),
+        const SizedBox(height: 18),
+        const _SectionHead('قفل التطبيق'),
+        _Card(children: [
+          SwitchListTile(
+            dense: true,
+            value: _lockOn,
+            onChanged: (v) => v ? _setPin() : _askPinThenDisable(),
+            title: const Text('قفل عند الفتح',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            subtitle: const Text(
+                'رمز من أربعة أرقام، وبصمة إن وُجدت. لا حساب ولا خادم — كل شيء على هذا الجهاز.',
+                style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5)),
+          ),
+          if (_lockOn) ...[
+            const Divider(height: 1),
+            SwitchListTile(
+              dense: true,
+              value: _lockBio,
+              onChanged: (v) async {
+                await _lock.setBiometric(v);
+                setState(() => _lockBio = v);
+              },
+              title: const Text('البصمة أيضًا',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              subtitle: const Text('إن كان التلفون فيه بصمة مسجّلة.',
+                  style: TextStyle(fontSize: 11.5, color: kDim)),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.pin_rounded, color: kDim),
+              title: const Text('تغيير الرمز',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              onTap: _askPinThenSet,
+            ),
+          ],
+        ]),
         const SizedBox(height: 18),
         const _SectionHead('مسح البيانات'),
         _Card(children: [
