@@ -32,9 +32,24 @@ class IoTransport implements Transport {
   HttpClient _open() =>
       HttpClient()..connectionTimeout = const Duration(seconds: 25);
 
+  /// حارس النقل: لا نرسل مفتاحًا أو محادثة على http غير مشفّر.
+  void _requireSecure(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.scheme != 'https') {
+      throw ApiException(
+          'الاتصال لازم يكون https. العنوان الحالي: ${uri?.scheme ?? '?'}:// — '
+          'والمفتاح ما بينرسل على اتصال غير مشفّر.');
+    }
+  }
+
   @override
   Future<HttpResult> post(
       String url, Map<String, String> headers, String body) async {
+    _requireSecure(url);
+    _requireSecure(url);
+    _requireSecure(url);
+    _requireSecure(url);
+    _requireSecure(url);
     final client = _open();
     try {
       final req = await client.postUrl(Uri.parse(url)).timeout(timeout);

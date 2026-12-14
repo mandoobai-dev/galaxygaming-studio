@@ -13,6 +13,7 @@ import '../media.dart';
 import '../model.dart';
 import '../net.dart';
 import '../publish.dart';
+import '../report.dart';
 import '../store.dart';
 import '../voice.dart';
 import 'onboarding_page.dart';
@@ -116,6 +117,77 @@ class _ProjectPageState extends State<ProjectPage>
   bool get _canBuild {
     final code = _p.stages.where((s) => s.deptId == 'code');
     return code.isNotEmpty && code.first.status == StageStatus.done;
+  }
+
+  /// بلاغ عن مخرج مولّد: ينحفظ على الجهاز، والتطبيق يقول بصراحة إنه ما بيرسله
+  /// لأي خادم — لأنه ما في خادم. ويقدر يمسح المخرج نفسه من نفس النافذة.
+  Future<void> _reportStage(StageRun stage) async {
+    final note = TextEditingController();
+    var reason = reportReasons.first;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: kCard,
+          title: const Text('بلّغ عن هذا المخرج',
+              style: TextStyle(fontSize: 15)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final r in reportReasons)
+                  RadioListTile<String>(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    value: r,
+                    groupValue: reason,
+                    onChanged: (v) => setLocal(() => reason = v ?? reason),
+                    title: Text(r, style: const TextStyle(fontSize: 12.5)),
+                  ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: note,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                      labelText: 'تفاصيل (اختياري)', isDense: true),
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  'البلاغ ينحفظ على هذا التلفون بس. التطبيق ما يرسله لأي جهة — ما في خادم ولا مستقبل للبلاغات. '
+                  'لو المخرج نفسه غير لائق، امسحه من نفس المشروع.',
+                  style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('إلغاء')),
+            FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('سجّل البلاغ')),
+          ],
+        ),
+      ),
+    );
+    if (result != true) return;
+    final record = ReportRecord(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      projectId: _p.id,
+      projectTitle: _p.title,
+      deptId: stage.deptId,
+      reason: reason,
+      note: note.text.trim(),
+      excerpt: ReportStore.excerptOf(stage.output),
+      at: DateTime.now(),
+    );
+    await ReportStore().add(record);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('انحفظ البلاغ على هذا التلفون. ما انرسل لأي جهة.')));
   }
 
   Future<void> _runBuild() async {
@@ -761,6 +833,7 @@ class _ProjectPageState extends State<ProjectPage>
               files: _p.filesOwnedBy(stage.deptId),
               onAddFile: () => _addFiles(stage.deptId),
               onRemoveFile: _removeFile,
+              onReport: () => _reportStage(stage),
             ),
             const SizedBox(height: 10),
           ],
@@ -899,6 +972,7 @@ class _StageCard extends StatelessWidget {
   final VoidCallback onPlay;
   final VoidCallback onAddFile;
   final ValueChanged<String> onRemoveFile;
+  final VoidCallback? onReport;
   const _StageCard({
     required this.stage,
     required this.dept,
@@ -914,6 +988,7 @@ class _StageCard extends StatelessWidget {
     required this.onPlay,
     required this.onAddFile,
     required this.onRemoveFile,
+    this.onReport,
   });
 
   @override
@@ -997,6 +1072,18 @@ class _StageCard extends StatelessWidget {
                           fontSize: 10,
                           color: _changeColor(change!),
                           fontWeight: FontWeight.w600)),
+                ),
+              ],
+              if (onReport != null && stage.output.trim().isNotEmpty) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints:
+                      const BoxConstraints(minWidth: 30, minHeight: 30),
+                  tooltip: 'بلّغ عن هذا المخرج',
+                  onPressed: onReport,
+                  icon: const Icon(Icons.flag_outlined, size: 16, color: kDim),
                 ),
               ],
             ],

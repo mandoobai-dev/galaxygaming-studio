@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../engine.dart';
 import '../github.dart';
@@ -8,6 +9,7 @@ import '../net.dart';
 import '../github.dart';
 import '../library.dart';
 import '../lock.dart';
+import '../security.dart';
 import 'lock_page.dart';
 import '../net.dart';
 import '../main.dart';
@@ -488,6 +490,12 @@ class _SettingsPageState extends State<SettingsPage> {
           content: Text('الاسم ومعرّف الموديل مطلوبين.')));
       return;
     }
+    final baseProblem = baseUrlProblem(base.text);
+    if (baseProblem != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(baseProblem)));
+      return;
+    }
     setState(() {
       _customs = [
         ..._customs,
@@ -504,6 +512,26 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Future<void> _save() async {
     final app = AppScope.of(context);
+    for (final c in _customs) {
+      final problem = baseUrlProblem(c.baseUrl);
+      if (problem != null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('«${c.name}»: $problem')));
+        return;
+      }
+    }
+    for (final k in ProviderKind.values) {
+      final custom = _base[k]!.text.trim();
+      if (custom.isEmpty) continue;
+      final problem = baseUrlProblem(custom);
+      if (problem != null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('عنوان ${providerShort(k)}: $problem')));
+        return;
+      }
+    }
     final providers = <ProviderKind, ProviderConfig>{
       for (final k in ProviderKind.values) k: _config(k),
     };
@@ -838,6 +866,21 @@ class _SettingsPageState extends State<SettingsPage> {
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             trailing: Text('$kVersion · $kBuildLine',
                 style: TextStyle(fontSize: 11.5, color: kDim)),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            dense: true,
+            leading: const Icon(Icons.privacy_tip_outlined, color: kDim),
+            title: const Text('سياسة الخصوصية',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            subtitle: const Text('بالعربية والإنجليزية — تفتح في المتصفح.',
+                style: TextStyle(fontSize: 11.5, color: kDim)),
+            trailing: const Icon(Icons.open_in_new_rounded, size: 16),
+            onTap: () => launchUrl(
+              Uri.parse(
+                  'https://github.com/mandoobai-dev/galaxygaming-studio/blob/main/privacy/studio.html'),
+              mode: LaunchMode.externalApplication,
+            ),
           ),
           const Divider(height: 1),
           const Padding(
