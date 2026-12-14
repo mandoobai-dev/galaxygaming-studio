@@ -209,6 +209,90 @@ ChangeKind changeBetween(String before, String after) {
   return ChangeKind.changed;
 }
 
+
+/// مطالبة الجودة: ملاحظات لكل قسم على حدة، بصيغة تنقرأ آلياً.
+String reviewNotesPrompt(Project p) {
+  final b = StringBuffer();
+  b.writeln('المشروع: ${p.title}');
+  b.writeln('الفكرة: ${p.idea}');
+  if (p.styleSheet.trim().isNotEmpty) {
+    b.writeln();
+    b.writeln('الستايل شيت المشترك:');
+    b.writeln(p.styleSheet.trim());
+  }
+  b.writeln();
+  b.writeln('شغل الأقسام الحالي:');
+  for (final st in p.stages) {
+    if (st.output.trim().isEmpty) continue;
+    final d = departmentById(st.deptId);
+    b.writeln('— ${d?.name ?? st.deptId} [${st.deptId}]:');
+    b.writeln(_clip(st.output, 3000));
+    b.writeln();
+  }
+  b.writeln('اكتب ملاحظاتك بصيغة ثابتة، لكل قسم على حدة:');
+  b.writeln('سطر فيه [design] أو [code] أو [art] أو [audio] أو [quality]، وبعده ٢-٤ نقاط،');
+  b.writeln('كل نقطة محددة وقابلة للتنفيذ (شنو بالضبط يتغيّر، ووين).');
+  b.writeln('ما تكتب ملاحظة عامة، وما تكتب ملاحظة بلا قسم. إذا قسم ما عنده ملاحظة، اتركه.');
+  return b.toString();
+}
+
+/// مطالبة القسم: يراجع شغله هو، على ملاحظاته هو بس.
+String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
+  final b = StringBuffer();
+  b.writeln('المشروع: ${p.title}');
+  b.writeln('الفكرة: ${p.idea}');
+  if (uiDepartments.contains(d.id) && p.styleSheet.trim().isNotEmpty) {
+    b.writeln();
+    b.writeln('الستايل شيت المشترك (إلزامي):');
+    b.writeln(p.styleSheet.trim());
+  }
+  final dir = p.directionFor(d.id).trim();
+  if (dir.isNotEmpty) {
+    b.writeln();
+    b.writeln('توجيه صاحب المشروع لهذا القسم:');
+    b.writeln(dir);
+  }
+  b.writeln();
+  b.writeln('شغلك الحالي:');
+  b.writeln(_clip(ownOutput, 5000));
+  b.writeln();
+  b.writeln('ملاحظات الجودة على شغلك انت بس:');
+  b.writeln(notes.trim());
+  b.writeln();
+  b.writeln('أعد كتابة مخرجك كامل بعد ما تعالج كل نقطة. لا تعلّق على ملاحظات، ولا تكتب مقدمة — المخرج النهائي بس.');
+  return b.toString();
+}
+
+/// بيقرأ الملاحظات من رد الجودة: معرّف القسم بين قوسين، وبعده نقاطه.
+Map<String, String> parseDeptNotes(String text) {
+  final out = <String, String>{};
+  final re = RegExp(r'\[\s*(design|code|art|audio|quality)\s*\]', caseSensitive: false);
+  final matches = re.allMatches(text).toList();
+  for (var i = 0; i < matches.length; i++) {
+    final id = matches[i].group(1)!.toLowerCase();
+    final start = matches[i].end;
+    final end = i + 1 < matches.length ? matches[i + 1].start : text.length;
+    final body = text.substring(start, end).trim();
+    if (body.isEmpty) continue;
+    out[id] = out.containsKey(id) ? '${out[id]}\n$body' : body;
+  }
+  return out;
+}
+
+/// ملاحظات تجريبية بلا مفتاح — عشان الواحد يشوف شكل الجولة.
+String demoReviewNotes(Project p) {
+  final b = StringBuffer();
+  b.writeln('[design]');
+  b.writeln('- حدّد حلقة اللعب في ٣ خطوات مكتوبة.');
+  b.writeln('[code]');
+  b.writeln('- اختصر main.dart وأضف تعليق عند كل قسم.');
+  b.writeln('[art]');
+  b.writeln('- اذكر مصدر كل أصل بترخيصه.');
+  b.writeln('[audio]');
+  b.writeln('- اربط كل مؤثر بحدث واضح.');
+  return b.toString();
+}
+
 /// المحرّك: يمشي على الأقسام بالترتيب، وكل قسم بياخذ مخرجات اللي قبله.
 class StudioEngine {
   final Transport transport;
@@ -235,6 +319,86 @@ class StudioEngine {
       }
     }
     return media;
+  }
+
+
+  /// جولة مراجعة كاملة: الجودة بتكتب ملاحظات لكل قسم، وكل قسم بيعدّل على ملاحظاته.
+  /// الميزانية: طلب واحد للمراجعة + طلب لكل قسم عنده ملاحظات (٥ كحد أقصى).
+  Future<Project> runReview(
+    Project project,
+    StudioSettings settings, {
+    void Function(Project)? onUpdate,
+    void Function(ProviderKind kind, String? error)? onCall,
+  }) async {
+    var p = project;
+    final before = {for (final s in p.stages) s.deptId: s.output};
+    if (p.stages.any((s) => s.status == StageStatus.done)) {
+      p = p.withVersion(p.snapshot('review'));
+    }
+
+    final qCfg = settings.providerFor('quality');
+    String notesText;
+    if (qCfg.ready) {
+      try {
+        notesText = await complete(
+            transport, qCfg, departmentById('quality')!.systemPrompt,
+            reviewNotesPrompt(p));
+        onCall?.call(qCfg.kind, null);
+      } catch (e) {
+        onCall?.call(qCfg.kind, e.toString());
+        notesText = '';
+      }
+    } else {
+      notesText = demoReviewNotes(p);
+    }
+    final notes = parseDeptNotes(notesText);
+
+    for (final dept in departments) {
+      if (dept.id == 'quality') continue;
+      final own = notes[dept.id] ?? '';
+      if (own.trim().isEmpty) continue; // بلا ملاحظات = بلا طلب
+      final existing = p.stages.firstWhere((s) => s.deptId == dept.id);
+      if (existing.output.trim().isEmpty) continue;
+      final cfg = settings.providerFor(dept.id);
+      p = p.withStage(existing.copyWith(status: StageStatus.running, error: ''));
+      onUpdate?.call(p);
+      final sw = Stopwatch()..start();
+      try {
+        final text = cfg.ready
+            ? await complete(transport, cfg, dept.systemPrompt,
+                revisionPrompt(dept, p, existing.output, own))
+            : demoOutput(dept, p);
+        if (cfg.ready) onCall?.call(cfg.kind, null);
+        sw.stop();
+        p = p.withStage(StageRun(
+          deptId: dept.id,
+          status: StageStatus.done,
+          output: text,
+          providerName: providerShort(cfg.kind),
+          demo: !cfg.ready,
+          ms: sw.elapsedMilliseconds,
+        ));
+        onUpdate?.call(p);
+      } catch (e) {
+        onCall?.call(cfg.kind, e.toString());
+        sw.stop();
+        p = p.withStage(existing.copyWith(
+          status: StageStatus.failed,
+          error: e.toString(),
+        ));
+        onUpdate?.call(p);
+        break;
+      }
+    }
+
+    final after = {for (final s in p.stages) s.deptId: s.output};
+    return p.withReview(ReviewRound(
+      n: p.reviews.length + 1,
+      at: DateTime.now(),
+      notes: notes,
+      before: before,
+      after: after,
+    ));
   }
 
   Future<Project> run(

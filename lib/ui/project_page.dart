@@ -334,6 +334,37 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() => _p = next);
   }
 
+  /// جولة مراجعة: الجودة تكتب ملاحظات لكل قسم، وكل قسم يعدّل على ملاحظاته.
+  Future<void> _runReview() async {
+    final app = AppScope.of(context);
+    if (_running) return;
+    setState(() {
+      _running = true;
+      _runningDept = 'quality';
+      _changes = {};
+    });
+    final engine = StudioEngine(IoTransport());
+    final out = await engine.runReview(_p, app.settings, onUpdate: (p) {
+      if (mounted) setState(() => _p = p);
+    }, onCall: (kind, error) {
+      app.recordCall(kind, error: error);
+    });
+    await app.upsertProject(out);
+    if (!mounted) return;
+    final round = out.reviews.isEmpty ? null : out.reviews.last;
+    setState(() {
+      _p = out;
+      _running = false;
+      _runningDept = null;
+      if (round != null) {
+        _changes = {
+          for (final e in round.before.entries)
+            e.key: changeBetween(e.value, round.after[e.key] ?? ''),
+        };
+      }
+    });
+  }
+
   Future<void> _persist() async {
     final app = AppScope.of(context);
     await app.upsertProject(_p);
@@ -434,6 +465,17 @@ class _ProjectPageState extends State<ProjectPage>
             ),
           ),
           const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _running || _p.doneCount < 2 ? null : _runReview,
+            icon: const Icon(Icons.fact_check_outlined, size: 18),
+            label: Text(
+              _running && _runningDept == 'quality'
+                  ? 'المراجعة شغّالة…'
+                  : 'مراجعة الأقسام (٥ طلبات كحد أقصى)',
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 6),
           Text(
             'الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة. كل قسم بياخذ مخرجات اللي قبله.',
             style: TextStyle(fontSize: 11, color: kDim.withValues(alpha: 0.9), height: 1.6),
@@ -473,6 +515,85 @@ class _ProjectPageState extends State<ProjectPage>
               onRemoveFile: _removeFile,
             ),
             const SizedBox(height: 10),
+          ],
+          if (_p.reviews.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            const Text('جولات المراجعة',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            const Text(
+              'الجودة تكتب ملاحظات لكل قسم، وكل قسم يعدّل على ملاحظاته هو بس. تحت كل جولة: قبل وبعد كل قسم.',
+              style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
+            ),
+            const SizedBox(height: 8),
+            for (final r in _p.reviews.reversed) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: kCard,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: kLine),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(r.label,
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    for (final d in departments) ...[
+                      Builder(builder: (context) {
+                        final notes = r.notes[d.id] ?? '';
+                        final change = changeBetween(
+                            r.before[d.id] ?? '', r.after[d.id] ?? '');
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(d.name,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: _changeColor(change)
+                                          .withValues(alpha: 0.15),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(changeLabel(change),
+                                        style: TextStyle(
+                                            fontSize: 10,
+                                            color: _changeColor(change))),
+                                  ),
+                                ],
+                              ),
+                              if (notes.isNotEmpty)
+                                Text(notes,
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        color: kDim,
+                                        height: 1.5)),
+                              if (notes.isEmpty)
+                                const Text('ما وصلتها ملاحظات — ما انلمست',
+                                    style: TextStyle(
+                                        fontSize: 11, color: Color(0xFF5B6673))),
+                            ],
+                          ),
+                        );
+                      }),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
           ],
           if (_p.versions.isNotEmpty) ...[
             const SizedBox(height: 18),

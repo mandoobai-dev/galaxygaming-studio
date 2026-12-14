@@ -339,6 +339,55 @@ class StageRun {
       );
 }
 
+/// جولة مراجعة: الجودة بتقرأ شغل كل الأقسام، وكل قسم بيعدّل على ملاحظاته هو بس.
+class ReviewRound {
+  final int n;
+  final DateTime at;
+  final Map<String, String> notes; // deptId -> ملاحظات موجهة له
+  final Map<String, String> before;
+  final Map<String, String> after;
+
+  ReviewRound({
+    required this.n,
+    required this.at,
+    required this.notes,
+    required this.before,
+    required this.after,
+  });
+
+  String get label {
+    final hh = at.hour.toString().padLeft(2, '0');
+    final mm = at.minute.toString().padLeft(2, '0');
+    return 'مراجعة $n · $hh:$mm';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'n': n,
+        'at': at.toIso8601String(),
+        'notes': notes,
+        'before': before,
+        'after': after,
+      };
+
+  factory ReviewRound.fromJson(Map<String, dynamic> j) => ReviewRound(
+        n: (j['n'] ?? 0) as int,
+        at: DateTime.tryParse((j['at'] ?? '') as String) ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+        notes: {
+          for (final e in ((j['notes'] ?? const {}) as Map).entries)
+            e.key.toString(): e.value.toString(),
+        },
+        before: {
+          for (final e in ((j['before'] ?? const {}) as Map).entries)
+            e.key.toString(): e.value.toString(),
+        },
+        after: {
+          for (final e in ((j['after'] ?? const {}) as Map).entries)
+            e.key.toString(): e.value.toString(),
+        },
+      );
+}
+
 /// ملف رفعه صاحب المشروع من جواله، مربوط بقسم معيّن (أو مشترك).
 class DeptFile {
   final String id;
@@ -455,6 +504,9 @@ class Project {
   /// الستايل شيت المشترك — بيوصل لكل قسم بيطلع واجهات.
   final String styleSheet;
 
+  /// جولات المراجعة، الأحدث بالآخر (بنسيح آخر ٥).
+  final List<ReviewRound> reviews;
+
   Project({
     required this.id,
     required this.title,
@@ -465,6 +517,7 @@ class Project {
     this.versions = const [],
     this.files = const [],
     this.styleSheet = '',
+    this.reviews = const [],
   });
 
   factory Project.create(String title, String idea) => Project(
@@ -491,6 +544,7 @@ class Project {
         versions: versions,
         files: files,
         styleSheet: styleSheet,
+        reviews: reviews,
       );
 
   String directionFor(String deptId) => directions[deptId] ?? '';
@@ -513,6 +567,7 @@ class Project {
         versions: versions,
         files: [...files, f],
         styleSheet: styleSheet,
+        reviews: reviews,
       );
 
   Project withoutFile(String fileId) => Project(
@@ -525,7 +580,24 @@ class Project {
         versions: versions,
         files: [for (final f in files) if (f.id != fileId) f],
         styleSheet: styleSheet,
+        reviews: reviews,
       );
+
+  Project withReview(ReviewRound r) {
+    final list = [...reviews, r];
+    return Project(
+      id: id,
+      title: title,
+      idea: idea,
+      createdAt: createdAt,
+      stages: stages,
+      directions: directions,
+      versions: versions,
+      files: files,
+      styleSheet: styleSheet,
+      reviews: list.length > 5 ? list.sublist(list.length - 5) : list,
+    );
+  }
 
   Project withStyleSheet(String text) => Project(
         id: id,
@@ -549,6 +621,7 @@ class Project {
         versions: versions,
         files: files,
         styleSheet: styleSheet,
+        reviews: reviews,
       );
 
   /// لقطة من الحالة الحالية قبل ما نلمسها.
@@ -576,6 +649,7 @@ class Project {
       versions: list.length > 20 ? list.sublist(list.length - 20) : list,
       files: files,
       styleSheet: styleSheet,
+      reviews: reviews,
     );
   }
 
@@ -589,6 +663,7 @@ class Project {
         versions: versions,
         files: files,
         styleSheet: styleSheet,
+        reviews: reviews,
         stages: [
           for (final s in stages)
             (v.outputs[s.deptId] ?? '').isEmpty
@@ -614,6 +689,7 @@ class Project {
         versions: versions,
         files: files,
         styleSheet: styleSheet,
+        reviews: reviews,
       );
 
   Map<String, dynamic> toJson() => {
@@ -626,6 +702,7 @@ class Project {
         'versions': [for (final v in versions) v.toJson()],
         'files': [for (final f in files) f.toJson()],
         'styleSheet': styleSheet,
+        'reviews': [for (final r in reviews) r.toJson()],
       };
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -652,6 +729,11 @@ class Project {
             if (raw is Map) DeptFile.fromJson(Map<String, dynamic>.from(raw)),
         ],
         styleSheet: (j['styleSheet'] ?? '') as String,
+        reviews: [
+          for (final raw in (j['reviews'] as List? ?? const []))
+            if (raw is Map)
+              ReviewRound.fromJson(Map<String, dynamic>.from(raw)),
+        ],
       );
 
   String encode() => jsonEncode(toJson());
