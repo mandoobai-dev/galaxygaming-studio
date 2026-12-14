@@ -1,3 +1,5 @@
+import 'library.dart';
+import 'media.dart';
 import 'model.dart';
 import 'net.dart';
 
@@ -109,6 +111,9 @@ Department? departmentById(String id) {
 String _clip(String s, int max) =>
     s.length <= max ? s : '${s.substring(0, max)}\n… (مختصر)';
 
+/// الأقسام اللي بتطلع واجهات أو شكل — هاي بتشوف الستايل شيت والصورة المرجعية.
+const Set<String> uiDepartments = {'art', 'code', 'quality'};
+
 String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   final b = StringBuffer();
   b.writeln('المشروع: ${p.title}');
@@ -123,8 +128,85 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
       b.writeln();
     }
   }
+  // الستايل شيت والصورة المرجعية: للأقسام اللي بتطلع شكل بس.
+  if (uiDepartments.contains(d.id)) {
+    final style = p.styleSheet.trim();
+    final hasRef = p.files.any((f) => f.deptId == 'shared' && f.isImage);
+    if (style.isNotEmpty) {
+      b.writeln();
+      b.writeln('الستايل شيت المشترك (إلزامي، التزم فيه حرفياً):');
+      b.writeln(style);
+    }
+    if (hasRef) {
+      b.writeln();
+      b.writeln('في صورة مرجعية مرفقة معك — طابق أسلوبها وألوانها وإحساسها.');
+    }
+    if (style.isEmpty && !hasRef) {
+      b.writeln();
+      b.writeln('تنبيه: ما في ستايل شيت ولا صورة مرجعية لهذا المشروع، فالمخرج بيكون عام '
+          'وما بيشبه لعبة محددة. اكتب مخرجك على هذا الأساس ولا تدّعي إنه يطابق أسلوب لعبة معيّنة.');
+    }
+  }
+
+  // ملفات القسم نفسه بس — ملفات قسم ثاني ما بتوصل هنا.
+  final own = p.filesOwnedBy(d.id);
+  final shared = uiDepartments.contains(d.id)
+      ? [for (final f in p.files) if (f.deptId == 'shared') f]
+      : const <DeptFile>[];
+  final attached = [...own, ...shared];
+  if (attached.isNotEmpty) {
+    b.writeln();
+    b.writeln('ملفات مرفقة من صاحب المشروع:');
+    for (final f in attached) {
+      final where = f.deptId == 'shared' ? 'مشترك' : 'هذا القسم';
+      b.writeln('- ${f.name} (${f.kind == 'image' ? 'صورة' : f.kind == 'audio' ? 'صوت' : f.kind == 'zip' ? 'مشروع مضغوط' : 'ملف'}) — $where');
+      if (f.text.trim().isNotEmpty) {
+        b.writeln(_clip(f.text, 6000));
+      }
+    }
+  }
+
+  final dir = p.directionFor(d.id).trim();
+  if (dir.isNotEmpty) {
+    b.writeln();
+    b.writeln('توجيه صاحب المشروع لهذا القسم (التزم فيه):');
+    b.writeln(dir);
+  }
+  final cats = switch (d.id) {
+    'art' => [
+        AssetCategory.models3d,
+        AssetCategory.art2d,
+        AssetCategory.fonts,
+      ],
+    'audio' => [AssetCategory.audio],
+    'code' => [AssetCategory.templates],
+    _ => <AssetCategory>[],
+  };
+  if (cats.isNotEmpty) {
+    b.writeln();
+    b.writeln(libraryPrompt(cats));
+  }
   b.writeln(d.task);
   return b.toString();
+}
+
+enum ChangeKind { fresh, same, changed, failed }
+
+String changeLabel(ChangeKind k) => switch (k) {
+      ChangeKind.fresh => 'جديد',
+      ChangeKind.same => 'بلا تغيير',
+      ChangeKind.changed => 'تغيّر',
+      ChangeKind.failed => 'فشل',
+    };
+
+String _norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+/// شنو صار بمخرجات القسم بعد آخر تشغيل — أساس المقارنة بين إعادة البناء واللي قبلها.
+ChangeKind changeBetween(String before, String after) {
+  if (after.trim().isEmpty) return ChangeKind.failed;
+  if (before.trim().isEmpty) return ChangeKind.fresh;
+  if (_norm(before) == _norm(after)) return ChangeKind.same;
+  return ChangeKind.changed;
 }
 
 /// المحرّك: يمشي على الأقسام بالترتيب، وكل قسم بياخذ مخرجات اللي قبله.
@@ -132,16 +214,51 @@ class StudioEngine {
   final Transport transport;
   StudioEngine(this.transport);
 
+  /// المرفقات اللي بينبعث بهاي الطلب: صور للمزوّدين اللي بيقروها، وصوت لجيميني.
+  Future<List<MediaPart>> _mediaFor(
+      ProviderConfig cfg, Project p, String deptId) async {
+    final files = p.filesFor(deptId);
+    final media = <MediaPart>[];
+    var images = 0;
+    var audios = 0;
+    for (final f in files) {
+      if (f.isImage && providerReadsImages(cfg.kind) && images < 3) {
+        final bytes = await readBytes(f.path);
+        if (bytes == null) continue;
+        media.add(MediaPart(mimeOf(f.name), base64Of(bytes), f.name));
+        images++;
+      } else if (f.isAudio && providerReadsAudio(cfg.kind) && audios < 1) {
+        final bytes = await readBytes(f.path);
+        if (bytes == null) continue;
+        media.add(MediaPart(mimeOf(f.name), base64Of(bytes), f.name));
+        audios++;
+      }
+    }
+    return media;
+  }
+
   Future<Project> run(
     Project project,
     StudioSettings settings, {
+    String? only,
+    bool force = false,
     void Function(Project)? onUpdate,
     void Function(ProviderKind kind, String? error)? onCall,
   }) async {
     var p = project;
-    for (final dept in departments) {
+    // كل تشغيل بينحفظ كنسخة قبل ما نلمس أي مخرج.
+    if (p.stages.any((s) => s.status == StageStatus.done)) {
+      p = p.withVersion(p.snapshot(only ?? 'all'));
+    }
+    final queue = only == null
+        ? departments
+        : departments.where((d) => d.id == only).toList();
+    for (final dept in queue) {
       final existing = p.stages.firstWhere((s) => s.deptId == dept.id);
-      if (existing.status == StageStatus.done) continue;
+      // بتشغيل قسم لحاله بنعيد حتى لو منجز؛ بالبناء الكامل بنكمّل الناقص بس.
+      if (only == null && !force && existing.status == StageStatus.done) {
+        continue;
+      }
 
       final cfg = settings.providerFor(dept.id);
       p = p.withStage(existing.copyWith(
@@ -154,13 +271,16 @@ class StudioEngine {
 
       final sw = Stopwatch()..start();
       try {
-        final prior =
-            p.stages.where((s) => s.status == StageStatus.done).toList();
+        final prior = p.stages
+            .where((s) => s.status == StageStatus.done && s.deptId != dept.id)
+            .toList();
         String text;
         bool demo;
         if (cfg.ready) {
-          text = await complete(
-              transport, cfg, dept.systemPrompt, buildUserPrompt(dept, p, prior));
+          final media = await _mediaFor(cfg, p, dept.id);
+          text = await complete(transport, cfg, dept.systemPrompt,
+              buildUserPrompt(dept, p, prior),
+              media: media);
           onCall?.call(cfg.kind, null);
           demo = false;
         } else {

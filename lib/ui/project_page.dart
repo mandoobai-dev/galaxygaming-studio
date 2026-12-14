@@ -1,13 +1,16 @@
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../engine.dart';
 import '../github.dart';
+import '../media.dart';
 import '../model.dart';
 import '../net.dart';
 import '../store.dart';
+import '../voice.dart';
 import '../theme.dart';
 
 class ProjectPage extends StatefulWidget {
@@ -18,9 +21,46 @@ class ProjectPage extends StatefulWidget {
   State<ProjectPage> createState() => _ProjectPageState();
 }
 
-class _ProjectPageState extends State<ProjectPage> {
+class _ProjectPageState extends State<ProjectPage>
+    with WidgetsBindingObserver {
   late Project _p = widget.project;
   bool _running = false;
+  String? _runningDept;
+  Map<String, ChangeKind> _changes = {};
+  final Map<String, TextEditingController> _dirCtrls = {};
+  late final TextEditingController _styleCtrl =
+      TextEditingController(text: widget.project.styleSheet);
+  final VoiceOutput _tts = VoiceOutput();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// وقف الكلام إذا التطبيق راح للخلف أو وصل اتصال.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _tts.stop();
+  }
+
+  Future<void> _speak(String text) async {
+    final app = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!app.settings.voiceEnabled) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('الصوت مكتوم. شغّله من صفحة المفاتيح ← الصوت.')));
+      return;
+    }
+    if (_tts.speaking) {
+      await _tts.stop();
+      return;
+    }
+    final err = await _tts.speak(text, isCode: looksLikeCode(text));
+    if (err != null) {
+      messenger.showSnackBar(SnackBar(content: Text(err)));
+    }
+  }
 
   // حالة البناء على GitHub
   String _buildPhase = 'idle'; // idle | commit | queued | building | done | failed | norun
@@ -198,14 +238,31 @@ class _ProjectPageState extends State<ProjectPage> {
 
   @override
   void dispose() {
+    for (final c in _dirCtrls.values) {
+      c.dispose();
+    }
+    _styleCtrl.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _tts.stop();
     super.dispose();
   }
 
-  Future<void> _run() async {
+  TextEditingController _dirCtrl(String deptId) => _dirCtrls.putIfAbsent(
+      deptId, () => TextEditingController(text: _p.directionFor(deptId)));
+
+  /// تشغيل: كل الأقسام من البداية (force)، أو قسم واحد بس.
+  Future<void> _run({String? only, bool force = false}) async {
     final app = AppScope.of(context);
-    setState(() => _running = true);
+    if (_running) return;
+    final before = {for (final s in _p.stages) s.deptId: s.output};
+    setState(() {
+      _running = true;
+      _runningDept = only;
+      if (only == null) _changes = {};
+    });
     final engine = StudioEngine(IoTransport());
-    final out = await engine.run(_p, app.settings, onUpdate: (p) {
+    final out = await engine.run(_p, app.settings, only: only, force: force,
+        onUpdate: (p) {
       if (mounted) setState(() => _p = p);
     }, onCall: (kind, error) {
       app.recordCall(kind, error: error);
@@ -215,6 +272,83 @@ class _ProjectPageState extends State<ProjectPage> {
     setState(() {
       _p = out;
       _running = false;
+      _runningDept = null;
+      _changes = {
+        for (final s in out.stages)
+          if (only == null || s.deptId == only)
+            s.deptId: changeBetween(before[s.deptId] ?? '', s.output),
+      };
+    });
+  }
+
+  /// يرفع ملفات من الجوال لقسم معيّن (أو 'shared' للمشترك).
+  Future<void> _addFiles(String deptId) async {
+    final messenger = ScaffoldMessenger.of(context);
+    List<PlatformFile> picked;
+    try {
+      picked = await FilePicker.pickFiles();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('ما قدرت أفتح الملفات: $e')));
+      return;
+    }
+    if (picked.isEmpty) return;
+    var added = 0;
+    var refused = 0;
+    var next = _p;
+    for (final f in picked) {
+      final bytes = await f.readAsBytes();
+      if (bytes.isEmpty) continue;
+      final kind = kindOf(f.name);
+      if (!deptAcceptsKind(deptId, kind)) {
+        refused++;
+        continue;
+      }
+      final df = await importFile(
+        projectId: _p.id,
+        deptId: deptId,
+        name: f.name,
+        bytes: bytes,
+      );
+      next = next.withFile(df);
+      added++;
+    }
+    if (mounted) setState(() => _p = next);
+    await _persist();
+    if (!mounted) return;
+    final msg = added == 0
+        ? 'ما انضاف شي. هذا القسم بياخذ: ${deptAccepts[deptId] ?? 'ملفات'}'
+        : (refused > 0
+            ? 'انضاف $added، وانرفض $refused لأن نوعه ما يناسب هذا القسم.'
+            : 'انضاف $added ملف.');
+    messenger.showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _removeFile(String fileId) async {
+    final next = _p.withoutFile(fileId);
+    if (mounted) setState(() => _p = next);
+    await _persist();
+  }
+
+  void _setDirection(String deptId, String text) {
+    final next = _p.withDirection(deptId, text);
+    setState(() => _p = next);
+  }
+
+  Future<void> _persist() async {
+    final app = AppScope.of(context);
+    await app.upsertProject(_p);
+  }
+
+  Future<void> _restore(ProjectVersion v) async {
+    final app = AppScope.of(context);
+    final next = _p.restore(v);
+    await app.upsertProject(next);
+    if (!mounted) return;
+    setState(() {
+      _p = next;
+      _changes = {
+        for (final s in next.stages) s.deptId: ChangeKind.same,
+      };
     });
   }
 
@@ -267,21 +401,36 @@ class _ProjectPageState extends State<ProjectPage> {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          _SharedCard(
+            styleCtrl: _styleCtrl,
+            files: [
+              for (final f in _p.files)
+                if (f.deptId == 'shared') f
+            ],
+            busy: _running,
+            onStyle: (t) {
+              setState(() => _p = _p.withStyleSheet(t));
+            },
+            onStyleDone: _persist,
+            onAdd: () => _addFiles('shared'),
+            onRemove: _removeFile,
+          ),
           const SizedBox(height: 14),
           FilledButton.icon(
-            onPressed: _running || _p.finished ? null : _run,
-            icon: _running
+            onPressed: _running ? null : () => _run(force: true),
+            icon: _running && _runningDept == null
                 ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.play_arrow_rounded),
+                : const Icon(Icons.refresh_rounded),
             label: Text(
-              _running
+              _running && _runningDept == null
                   ? (currentName == null ? 'شغّال…' : 'شغّال: $currentName')
-                  : (_p.finished
-                      ? 'خلصت الخمسة'
-                      : (_p.doneCount > 0 ? 'أكمل من حيث توقف' : 'شغّل الأقسام')),
+                  : (_p.doneCount > 0
+                      ? 'أعد بناء الكل من البداية'
+                      : 'شغّل الأقسام الخمسة'),
             ),
           ),
           const SizedBox(height: 8),
@@ -309,8 +458,58 @@ class _ProjectPageState extends State<ProjectPage> {
               providerName: stage.providerName.isEmpty
                   ? providerShort(app.settings.providerFor(stage.deptId).kind)
                   : stage.providerName,
+              change: _changes[stage.deptId],
+              directionCtrl: _dirCtrl(stage.deptId),
+              busy: _running,
+              onDirection: (t) {
+                _setDirection(stage.deptId, t);
+              },
+              onDirectionDone: _persist,
+              onRunAlone: () => _run(only: stage.deptId),
+              onRebuild: () => _run(force: true),
+              onPlay: () => _speak(stage.output),
+              files: _p.filesOwnedBy(stage.deptId),
+              onAddFile: () => _addFiles(stage.deptId),
+              onRemoveFile: _removeFile,
             ),
             const SizedBox(height: 10),
+          ],
+          if (_p.versions.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            const Text('النسخ المحفوظة',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            const Text(
+              'كل إعادة بناء بتنحفظ هنا قبل ما تتغيّر — ارجع لأي وحدة إذا طلع اللي بعدها أحسن.',
+              style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
+            ),
+            const SizedBox(height: 8),
+            for (final v in _p.versions.reversed) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: kCard,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: kLine),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${v.label} · ${v.outputs.length}/٥ أقسام',
+                        style:
+                            const TextStyle(fontSize: 12, color: kDim),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _running ? null : () => _restore(v),
+                      child: const Text('رجّع'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
           ],
         ],
       ),
@@ -322,8 +521,33 @@ class _StageCard extends StatelessWidget {
   final StageRun stage;
   final Department? dept;
   final String providerName;
-  const _StageCard(
-      {required this.stage, required this.dept, required this.providerName});
+  final ChangeKind? change;
+  final TextEditingController directionCtrl;
+  final bool busy;
+  final ValueChanged<String> onDirection;
+  final VoidCallback onDirectionDone;
+  final VoidCallback onRunAlone;
+  final VoidCallback onRebuild;
+  final List<DeptFile> files;
+  final VoidCallback onPlay;
+  final VoidCallback onAddFile;
+  final ValueChanged<String> onRemoveFile;
+  const _StageCard({
+    required this.stage,
+    required this.dept,
+    required this.providerName,
+    required this.change,
+    required this.directionCtrl,
+    required this.busy,
+    required this.onDirection,
+    required this.onDirectionDone,
+    required this.onRunAlone,
+    required this.onRebuild,
+    required this.files,
+    required this.onPlay,
+    required this.onAddFile,
+    required this.onRemoveFile,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -392,6 +616,22 @@ class _StageCard extends StatelessWidget {
                           fontWeight: FontWeight.w600)),
                 ]),
               ),
+              if (change != null) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _changeColor(change!).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(changeLabel(change!),
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: _changeColor(change!),
+                          fontWeight: FontWeight.w600)),
+                ),
+              ],
             ],
           ),
           if (stage.status != StageStatus.pending) ...[
@@ -413,6 +653,43 @@ class _StageCard extends StatelessWidget {
             Text(stage.error,
                 style: const TextStyle(fontSize: 12, color: kRed, height: 1.6)),
           ],
+          const SizedBox(height: 10),
+          _DirectionField(
+            controller: directionCtrl,
+            onChanged: onDirection,
+            onDone: onDirectionDone,
+            busy: busy,
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : onRunAlone,
+                  icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                  label: const Text('شغّل هالقسم لحاله',
+                      style: TextStyle(fontSize: 12)),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: busy ? null : onRebuild,
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('أعد بناء الكل',
+                      style: TextStyle(fontSize: 12)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _FilesBlock(
+            deptId: stage.deptId,
+            files: files,
+            busy: busy,
+            onAdd: onAddFile,
+            onRemove: onRemoveFile,
+          ),
           if (stage.output.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
@@ -429,19 +706,26 @@ class _StageCard extends StatelessWidget {
                   SelectableText(stage.output,
                       style: const TextStyle(fontSize: 12.5, height: 1.75)),
                   const SizedBox(height: 6),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      onPressed: () async {
-                        await Clipboard.setData(
-                            ClipboardData(text: stage.output));
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('اننسخ')));
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('انسخ'),
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: onPlay,
+                        icon: const Icon(Icons.volume_up_rounded, size: 16),
+                        label: const Text('اقرأ'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () async {
+                          await Clipboard.setData(
+                              ClipboardData(text: stage.output));
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('اننسخ')));
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('انسخ'),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -452,6 +736,13 @@ class _StageCard extends StatelessWidget {
     );
   }
 }
+
+Color _changeColor(ChangeKind k) => switch (k) {
+      ChangeKind.fresh => kAccent,
+      ChangeKind.same => const Color(0xFF5B6673),
+      ChangeKind.changed => kGreen,
+      ChangeKind.failed => kRed,
+    };
 
 class _Meta extends StatelessWidget {
   final String text;
@@ -625,6 +916,254 @@ class _BuildCard extends StatelessWidget {
             label: Text(canBuild ? 'ابنِ على GitHub' : 'لازم يخلص قسم البرمجة أولاً'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// ملفات قسم واحد: شنو بينقبل، وشنو مرفوع فعلاً.
+class _FilesBlock extends StatelessWidget {
+  final String deptId;
+  final List<DeptFile> files;
+  final bool busy;
+  final VoidCallback onAdd;
+  final ValueChanged<String> onRemove;
+  const _FilesBlock({
+    required this.deptId,
+    required this.files,
+    required this.busy,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accepts = deptAccepts[deptId] ?? 'ملفات';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.attach_file_rounded, size: 15, color: kDim),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                files.isEmpty ? 'ما في ملفات — بيقبل: $accepts' : 'ملفات هذا القسم',
+                style: const TextStyle(fontSize: 11.5, color: kDim),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: busy ? null : onAdd,
+              icon: const Icon(Icons.add_rounded, size: 16),
+              label: const Text('أضف ملف', style: TextStyle(fontSize: 12)),
+            ),
+          ],
+        ),
+        for (final f in files)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F151C),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kLine),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    switch (f.kind) {
+                      'image' => Icons.image_outlined,
+                      'audio' => Icons.graphic_eq_rounded,
+                      'zip' => Icons.folder_zip_outlined,
+                      'text' => Icons.description_outlined,
+                      _ => Icons.insert_drive_file_outlined,
+                    },
+                    size: 15,
+                    color: kAccent,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(f.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12)),
+                  ),
+                  Text(f.sizeLabel,
+                      style: const TextStyle(fontSize: 10, color: kDim)),
+                  IconButton(
+                    onPressed: busy ? null : () => onRemove(f.id),
+                    icon: const Icon(Icons.close_rounded, size: 15),
+                    tooltip: 'شيل',
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// الستايل شيت والصورة المرجعية — مشتركين بين الأقسام اللي بتطلع شكل.
+class _SharedCard extends StatelessWidget {
+  final TextEditingController styleCtrl;
+  final List<DeptFile> files;
+  final bool busy;
+  final ValueChanged<String> onStyle;
+  final VoidCallback onStyleDone;
+  final VoidCallback onAdd;
+  final ValueChanged<String> onRemove;
+  const _SharedCard({
+    required this.styleCtrl,
+    required this.files,
+    required this.busy,
+    required this.onStyle,
+    required this.onStyleDone,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = styleCtrl.text.trim().isEmpty && files.isEmpty;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('الستايل شيت والصورة المرجعية (مشترك)',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          const Text(
+            'هذولا بيروحون لكل قسم بيطلع واجهات أو شكل (الفن، البرمجة، الجودة). '
+            'كل قسم ثاني ما بيشوفهم.',
+            style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: styleCtrl,
+            minLines: 2,
+            maxLines: 6,
+            onChanged: onStyle,
+            onTapOutside: (_) => onStyleDone(),
+            style: const TextStyle(fontSize: 12.5, height: 1.6),
+            decoration: const InputDecoration(
+              labelText: 'الستايل شيت',
+              hintText: 'ألوان، إحساس، مراجع بصرية، حجم الشخصيات…',
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 6),
+          _FilesBlock(
+            deptId: 'shared',
+            files: files,
+            busy: busy,
+            onAdd: onAdd,
+            onRemove: onRemove,
+          ),
+          if (empty) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: kRed.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kRed.withValues(alpha: 0.3)),
+              ),
+              child: const Text(
+                'بلا ستايل شيت ولا صورة مرجعية، المخرج بيكون عام وما بيشبه لعبة محددة. '
+                'إذا تريد شكل معيّن، ارفع صورة أو اكتب الستايل.',
+                style: TextStyle(fontSize: 11, color: kRed, height: 1.6),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// خانة التوجيه + زر المايك: الكلام بينتحول نص على الجهاز، وبيبقى قابل للتعديل قبل الإرسال.
+class _DirectionField extends StatefulWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onDone;
+  final bool busy;
+  const _DirectionField({
+    required this.controller,
+    required this.onChanged,
+    required this.onDone,
+    required this.busy,
+  });
+
+  @override
+  State<_DirectionField> createState() => _DirectionFieldState();
+}
+
+class _DirectionFieldState extends State<_DirectionField> {
+  final VoiceInput _voice = VoiceInput();
+  bool _listening = false;
+
+  Future<void> _toggle() async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (_listening) {
+      await _voice.stop();
+      if (mounted) setState(() => _listening = false);
+      widget.onDone();
+      return;
+    }
+    final ok = await _voice.init();
+    if (!ok) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('الجهاز ما عنده محرّك تعرّف كلام مثبّت.')));
+      return;
+    }
+    setState(() => _listening = true);
+    await _voice.listen(
+      onText: (text, finalResult) {
+        if (!mounted) return;
+        widget.controller.text = text;
+        widget.onChanged(text);
+        if (finalResult) {
+          setState(() => _listening = false);
+          widget.onDone();
+        }
+      },
+      onError: (e) {
+        if (!mounted) return;
+        setState(() => _listening = false);
+        messenger.showSnackBar(SnackBar(content: Text(e)));
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: widget.controller,
+      minLines: 1,
+      maxLines: 4,
+      onChanged: widget.onChanged,
+      onTapOutside: (_) => widget.onDone(),
+      style: const TextStyle(fontSize: 12.5, height: 1.6),
+      decoration: InputDecoration(
+        labelText: 'توجيهك لهذا القسم',
+        hintText: 'اكتب أو تكلم — بينحفظ وبينتقل مع كل إعادة بناء',
+        isDense: true,
+        suffixIcon: IconButton(
+          onPressed: widget.busy ? null : _toggle,
+          tooltip: _listening ? 'وقّف التسجيل' : 'تكلم',
+          icon: Icon(
+            _listening ? Icons.stop_circle_outlined : Icons.mic_none_rounded,
+            color: _listening ? kRed : kDim,
+          ),
+        ),
       ),
     );
   }

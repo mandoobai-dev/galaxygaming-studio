@@ -111,8 +111,26 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// مرفق بينبعت مع الطلب: صورة أو مقطع صوتي، بصيغة base64.
+class MediaPart {
+  final String mimeType;
+  final String base64;
+  final String label;
+  const MediaPart(this.mimeType, this.base64, this.label);
+}
+
+/// المزوّدين اللي بيقرو صورة مرفقة.
+bool providerReadsImages(ProviderKind k) =>
+    k == ProviderKind.anthropic ||
+    k == ProviderKind.gemini ||
+    k == ProviderKind.openai;
+
+/// المزوّدين اللي بيقرو صوت مرفق.
+bool providerReadsAudio(ProviderKind k) => k == ProviderKind.gemini;
+
 /// الطلب اللي بيبعت رسالة لقسم واحد عند مزوّد معيّن.
-ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user) {
+ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user,
+    {List<MediaPart> media = const []}) {
   final base = cfg.baseOrDefault;
   final model = cfg.modelOrDefault;
   final key = cfg.apiKey.trim();
@@ -131,7 +149,21 @@ ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user) {
           'max_tokens': 3000,
           'system': system,
           'messages': [
-            {'role': 'user', 'content': user},
+            {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': user},
+                for (final m in media)
+                  {
+                    'type': 'image',
+                    'source': {
+                      'type': 'base64',
+                      'media_type': m.mimeType,
+                      'data': m.base64,
+                    },
+                  },
+              ],
+            },
           ],
         }),
       );
@@ -149,7 +181,14 @@ ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user) {
             {
               'role': 'user',
               'parts': [
-                {'text': user}
+                {'text': user},
+                for (final m in media)
+                  {
+                    'inline_data': {
+                      'mime_type': m.mimeType,
+                      'data': m.base64,
+                    }
+                  },
               ]
             }
           ],
@@ -170,7 +209,17 @@ ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user) {
           'temperature': 0.7,
           'messages': [
             {'role': 'system', 'content': system},
-            {'role': 'user', 'content': user},
+            {
+              'role': 'user',
+              'content': [
+                {'type': 'text', 'text': user},
+                for (final m in media)
+                  {
+                    'type': 'image_url',
+                    'image_url': {'url': 'data:${m.mimeType};base64,${m.base64}'},
+                  },
+              ],
+            },
           ],
         }),
       );
@@ -306,8 +355,9 @@ Future<List<String>> fetchModels(Transport t, ProviderConfig cfg) async {
 }
 
 Future<String> complete(
-    Transport t, ProviderConfig cfg, String system, String user) async {
-  final req = buildChatRequest(cfg, system, user);
+    Transport t, ProviderConfig cfg, String system, String user,
+    {List<MediaPart> media = const []}) async {
+  final req = buildChatRequest(cfg, system, user, media: media);
   final res = await t.post(req.url, req.headers, req.body);
   return parseChatResponse(cfg.kind, res.status, res.body);
 }

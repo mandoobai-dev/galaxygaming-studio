@@ -11,6 +11,7 @@ import 'package:game_studio/model.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
 import 'package:game_studio/ui/home_page.dart';
+import 'package:game_studio/ui/library_page.dart';
 import 'package:game_studio/ui/project_page.dart';
 import 'package:game_studio/ui/settings_page.dart';
 
@@ -169,4 +170,16 @@ void main() {
     await expectLater(
         find.byType(ProjectPage), matchesGoldenFile('goldens/project.png'));
   }, skip: !hasFont);
+
+  testWidgets('المكتبة', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(420, 1400));
+    final app = AppState(StudioStore());
+    await app.load();
+    await tester.pumpWidget(_wrap(app, const LibraryPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('مكتبة الأصول'), findsWidgets);
+    expect(find.text('KayKit — حزم شخصيات وبيئات'), findsOneWidget);
+    expect(find.byType(LibraryPage),
+        matchesGoldenFile('goldens/library.png'));
+  });
 }

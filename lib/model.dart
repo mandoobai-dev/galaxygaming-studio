@@ -158,10 +158,14 @@ class StudioSettings {
   final Map<String, ProviderKind> assignment;
   final GitHubConfig github;
 
+  /// قراءة الأجوبة بصوت — بيحترم اختياره، والافتراضي شغّال.
+  final bool voiceEnabled;
+
   StudioSettings({
     required this.providers,
     required this.assignment,
     this.github = const GitHubConfig(),
+    this.voiceEnabled = true,
   });
 
   factory StudioSettings.defaults() => StudioSettings(
@@ -185,11 +189,13 @@ class StudioSettings {
     Map<ProviderKind, ProviderConfig>? providers,
     Map<String, ProviderKind>? assignment,
     GitHubConfig? github,
+    bool? voiceEnabled,
   }) =>
       StudioSettings(
         providers: providers ?? this.providers,
         assignment: assignment ?? this.assignment,
         github: github ?? this.github,
+        voiceEnabled: voiceEnabled ?? this.voiceEnabled,
       );
 
   Map<String, dynamic> toJson() => {
@@ -200,6 +206,7 @@ class StudioSettings {
           for (final e in assignment.entries) e.key: e.value.name,
         },
         'github': github.toJson(),
+        'voice': voiceEnabled,
       };
 
   factory StudioSettings.fromJson(Map<String, dynamic> j) {
@@ -228,6 +235,7 @@ class StudioSettings {
       github: gh is Map
           ? GitHubConfig.fromJson(Map<String, dynamic>.from(gh))
           : const GitHubConfig(),
+      voiceEnabled: (j['voice'] is bool) ? j['voice'] as bool : true,
     );
   }
 }
@@ -331,6 +339,103 @@ class StageRun {
       );
 }
 
+/// ملف رفعه صاحب المشروع من جواله، مربوط بقسم معيّن (أو مشترك).
+class DeptFile {
+  final String id;
+  final String deptId; // معرّف القسم، أو 'shared' للمشترك
+  final String name;
+  final String kind; // image | audio | text | zip | other
+  final String path; // مكانه داخل مجلد التطبيق
+  final int bytes;
+  final String text; // النص المستخرج من الملفات النصية والزيب
+
+  const DeptFile({
+    required this.id,
+    required this.deptId,
+    required this.name,
+    required this.kind,
+    required this.path,
+    required this.bytes,
+    this.text = '',
+  });
+
+  bool get isImage => kind == 'image';
+  bool get isAudio => kind == 'audio';
+
+  String get sizeLabel {
+    if (bytes < 1024) return '$bytes بايت';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} ك.ب';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} م.ب';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'dept': deptId,
+        'name': name,
+        'kind': kind,
+        'path': path,
+        'bytes': bytes,
+        'text': text,
+      };
+
+  factory DeptFile.fromJson(Map<String, dynamic> j) => DeptFile(
+        id: (j['id'] ?? '') as String,
+        deptId: (j['dept'] ?? '') as String,
+        name: (j['name'] ?? '') as String,
+        kind: (j['kind'] ?? 'other') as String,
+        path: (j['path'] ?? '') as String,
+        bytes: (j['bytes'] ?? 0) as int,
+        text: (j['text'] ?? '') as String,
+      );
+}
+
+/// نسخة محفوظة من المشروع — كل إعادة بناء بتنحفظ عشان يرجع لأي وحدة.
+class ProjectVersion {
+  final int n;
+  final DateTime at;
+  final String trigger; // 'all' لإعادة بناء كاملة، أو معرّف القسم
+  final Map<String, String> outputs;
+  final Map<String, String> directions;
+
+  ProjectVersion({
+    required this.n,
+    required this.at,
+    required this.trigger,
+    required this.outputs,
+    required this.directions,
+  });
+
+  String get label {
+    final who = trigger == 'all' ? 'إعادة بناء كاملة' : 'قسم ${trigger}';
+    final hh = at.hour.toString().padLeft(2, '0');
+    final mm = at.minute.toString().padLeft(2, '0');
+    return 'نسخة $n · $who · $hh:$mm';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'n': n,
+        'at': at.toIso8601String(),
+        'trigger': trigger,
+        'outputs': outputs,
+        'directions': directions,
+      };
+
+  factory ProjectVersion.fromJson(Map<String, dynamic> j) => ProjectVersion(
+        n: (j['n'] ?? 0) as int,
+        at: DateTime.tryParse((j['at'] ?? '') as String) ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+        trigger: (j['trigger'] ?? 'all') as String,
+        outputs: {
+          for (final e in ((j['outputs'] ?? const {}) as Map).entries)
+            e.key.toString(): e.value.toString(),
+        },
+        directions: {
+          for (final e in ((j['directions'] ?? const {}) as Map).entries)
+            e.key.toString(): e.value.toString(),
+        },
+      );
+}
+
 class Project {
   final String id;
   final String title;
@@ -338,12 +443,28 @@ class Project {
   final DateTime createdAt;
   final List<StageRun> stages;
 
+  /// توجيه صاحب المشروع لكل قسم — بينحفظ وبينتقل مع كل إعادة بناء.
+  final Map<String, String> directions;
+
+  /// آخر النسخ المحفوظة، الأحدث بالآخر.
+  final List<ProjectVersion> versions;
+
+  /// ملفات الأقسام + الملفات المشتركة (الستايل شيت والصورة المرجعية).
+  final List<DeptFile> files;
+
+  /// الستايل شيت المشترك — بيوصل لكل قسم بيطلع واجهات.
+  final String styleSheet;
+
   Project({
     required this.id,
     required this.title,
     required this.idea,
     required this.createdAt,
     required this.stages,
+    this.directions = const {},
+    this.versions = const [],
+    this.files = const [],
+    this.styleSheet = '',
   });
 
   factory Project.create(String title, String idea) => Project(
@@ -366,6 +487,120 @@ class Project {
         stages: [
           for (final s in stages) s.deptId == run.deptId ? run : s,
         ],
+        directions: directions,
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
+      );
+
+  String directionFor(String deptId) => directions[deptId] ?? '';
+
+  List<DeptFile> filesFor(String deptId) => [
+        for (final f in files)
+          if (f.deptId == deptId || f.deptId == 'shared') f,
+      ];
+
+  List<DeptFile> filesOwnedBy(String deptId) =>
+      [for (final f in files) if (f.deptId == deptId) f];
+
+  Project withFile(DeptFile f) => Project(
+        id: id,
+        title: title,
+        idea: idea,
+        createdAt: createdAt,
+        stages: stages,
+        directions: directions,
+        versions: versions,
+        files: [...files, f],
+        styleSheet: styleSheet,
+      );
+
+  Project withoutFile(String fileId) => Project(
+        id: id,
+        title: title,
+        idea: idea,
+        createdAt: createdAt,
+        stages: stages,
+        directions: directions,
+        versions: versions,
+        files: [for (final f in files) if (f.id != fileId) f],
+        styleSheet: styleSheet,
+      );
+
+  Project withStyleSheet(String text) => Project(
+        id: id,
+        title: title,
+        idea: idea,
+        createdAt: createdAt,
+        stages: stages,
+        directions: directions,
+        versions: versions,
+        files: files,
+        styleSheet: text,
+      );
+
+  Project withDirection(String deptId, String text) => Project(
+        id: id,
+        title: title,
+        idea: idea,
+        createdAt: createdAt,
+        stages: stages,
+        directions: {...directions, deptId: text},
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
+      );
+
+  /// لقطة من الحالة الحالية قبل ما نلمسها.
+  ProjectVersion snapshot(String trigger) => ProjectVersion(
+        n: versions.length + 1,
+        at: DateTime.now(),
+        trigger: trigger,
+        outputs: {
+          for (final s in stages)
+            if (s.status == StageStatus.done && s.output.trim().isNotEmpty)
+              s.deptId: s.output,
+        },
+        directions: {...directions},
+      );
+
+  Project withVersion(ProjectVersion v) {
+    final list = [...versions, v];
+    return Project(
+      id: id,
+      title: title,
+      idea: idea,
+      createdAt: createdAt,
+      stages: stages,
+      directions: directions,
+      versions: list.length > 20 ? list.sublist(list.length - 20) : list,
+      files: files,
+      styleSheet: styleSheet,
+    );
+  }
+
+  /// رجوع لنسخة محفوظة: مخرجاتها بترجع، وأي قسم ما كان منجز فيها بيرجع فاضي.
+  Project restore(ProjectVersion v) => Project(
+        id: id,
+        title: title,
+        idea: idea,
+        createdAt: createdAt,
+        directions: {...directions, ...v.directions},
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
+        stages: [
+          for (final s in stages)
+            (v.outputs[s.deptId] ?? '').isEmpty
+                ? StageRun(deptId: s.deptId)
+                : StageRun(
+                    deptId: s.deptId,
+                    status: StageStatus.done,
+                    output: v.outputs[s.deptId]!,
+                    providerName: s.providerName,
+                    ms: s.ms,
+                  ),
+        ],
       );
 
   /// يرجّع المشروع لكل الأقسام بالانتظار وبيمسح المخرجات.
@@ -375,6 +610,10 @@ class Project {
         idea: idea,
         createdAt: createdAt,
         stages: [for (final s in stages) StageRun(deptId: s.deptId)],
+        directions: directions,
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
       );
 
   Map<String, dynamic> toJson() => {
@@ -383,6 +622,10 @@ class Project {
         'idea': idea,
         'created': createdAt.toIso8601String(),
         'stages': [for (final s in stages) s.toJson()],
+        'directions': directions,
+        'versions': [for (final v in versions) v.toJson()],
+        'files': [for (final f in files) f.toJson()],
+        'styleSheet': styleSheet,
       };
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -395,6 +638,20 @@ class Project {
           for (final raw in (j['stages'] as List? ?? const []))
             if (raw is Map) StageRun.fromJson(Map<String, dynamic>.from(raw)),
         ],
+        directions: {
+          for (final e in ((j['directions'] ?? const {}) as Map).entries)
+            e.key.toString(): e.value.toString(),
+        },
+        versions: [
+          for (final raw in (j['versions'] as List? ?? const []))
+            if (raw is Map)
+              ProjectVersion.fromJson(Map<String, dynamic>.from(raw)),
+        ],
+        files: [
+          for (final raw in (j['files'] as List? ?? const []))
+            if (raw is Map) DeptFile.fromJson(Map<String, dynamic>.from(raw)),
+        ],
+        styleSheet: (j['styleSheet'] ?? '') as String,
       );
 
   String encode() => jsonEncode(toJson());

@@ -19,7 +19,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: games/$slug
@@ -39,26 +39,55 @@ jobs:
       - name: Scaffold platform files if missing
         run: |
           if [ ! -d android ]; then
-            tmp=\$(mktemp -d)
-            flutter create --platforms=android --project-name "\$(basename "\$PWD")" "\$tmp/scaffold" >/dev/null
-            cp -r "\$tmp/scaffold/android" ./android
+            cp lib/main.dart /tmp/main.dart.bak
+            flutter create --platforms=android --project-name game .
+            cp /tmp/main.dart.bak lib/main.dart
           fi
       - name: Get packages
         run: flutter pub get
       - name: Build release APK
         run: flutter build apk --release
+      - name: Build release AAB
+        run: flutter build appbundle --release
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: $slug-apk
-          path: games/$slug/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            games/$slug/build/app/outputs/flutter-apk/app-release.apk
+            games/$slug/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-      - name: Publish APK as a release
+      - name: Package the source
+        run: |
+          zip -r "\$RUNNER_TEMP/$slug-source.zip" . -x 'build/*' '.dart_tool/*' '.git/*'
+      - name: Publish APK, AAB, source and Play pack as a release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: game-$slug-\${{ github.run_number }}
           name: game-$slug-\${{ github.run_number }}
-          files: games/$slug/build/app/outputs/flutter-apk/app-release.apk
+          files: |
+            games/$slug/build/app/outputs/flutter-apk/app-release.apk
+            games/$slug/build/app/outputs/bundle/release/app-release.aab
+            \${{ runner.temp }}/$slug-source.zip
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: privacy
+      - id: deployment
+        uses: actions/deploy-pages@v4
 ''';
 
 /// سير عمل تطبيق الاستوديو نفسه — بيتحط مرة وحدة بجذر المستودع.
@@ -100,18 +129,24 @@ jobs:
         run: flutter test || true
       - name: Build release APK
         run: flutter build apk --release
+      - name: Build release AAB
+        run: flutter build appbundle --release
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: studio-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
-      - name: Publish APK as a release
+      - name: Publish APK and AAB as a release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: studio-\${{ github.run_number }}
           name: studio build \${{ github.run_number }}
-          files: build/app/outputs/flutter-apk/app-release.apk
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
 ''';
 
 class GitHubUser {
@@ -427,6 +462,132 @@ String slugFor(String title, String id) {
   return 'game-$tail';
 }
 
+/// سياسة خصوصية للعبة، مبنية على الأذونات اللي اللعبة بتطلبها فعلاً.
+/// بلا اسم، بلا إيميل، بلا أي بيانات شخصية — صفحة عامة تُلصق في Play Console.
+String privacyPolicyHtml(String gameName, List<String> permissions) {
+  final safeName = gameName.replaceAll('<', '').replaceAll('>', '');
+  final hasPerms = permissions.isNotEmpty;
+  final permList = permissions.map((p) => '<li>$p</li>').join();
+  return '''
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سياسة الخصوصية — $safeName</title>
+<style>
+ body{background:#0B0F14;color:#E6EDF3;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.8;margin:0}
+ main{max-width:720px;margin:0 auto;padding:32px 20px 64px}
+ h1{font-size:24px;margin:0 0 4px} h2{font-size:17px;margin:28px 0 8px;color:#E3B341}
+ p,li{font-size:15px;color:#C9D1D9} .dim{color:#8B98A5;font-size:13px}
+ ul{padding-inline-start:20px} .en{direction:ltr;text-align:left;border-top:1px solid #202934;margin-top:36px;padding-top:20px}
+</style>
+</head>
+<body>
+<main>
+<h1>سياسة الخصوصية — $safeName</h1>
+<p class="dim">آخر تحديث: 2026</p>
+
+<h2>شنو بنجمع</h2>
+<p>ولا شي. اللعبة ما بتجمع بيانات شخصية، وما بتطلب حساب، وما فيها إعلانات ولا تحليلات ولا تتبّع.</p>
+
+<h2>الأذونات</h2>
+${hasPerms ? '<p>اللعبة بتطلب الأذونات التالية فقط:</p><ul>$permList</ul>' : '<p>اللعبة ما بتطلب أي إذن من الجهاز: لا كاميرا، ولا موقع، ولا جهات اتصال، ولا تخزين خارجي، ولا إنترنت.</p>'}
+
+<h2>البيانات على جهازك</h2>
+<p>أي تقدّم أو إعدادات بتنحفظ على جهازك بس. ما بتطلع لأي سيرفر، وما منقدر نوصلها.</p>
+
+<h2>الأطفال</h2>
+<p>اللعبة ما بتجمع بيانات من أي شخص، فما بتجمع بيانات من الأطفال.</p>
+
+<h2>التغييرات</h2>
+<p>إذا تغيّر شي بهالسياسة، بينحدّث نفس الرابط.</p>
+
+<h2>التواصل</h2>
+<p>للأسئلة عن الخصوصية، استخدم صفحة اللعبة على Google Play.</p>
+
+<div class="en">
+<h1>Privacy Policy — $safeName</h1>
+<p>This game collects no personal data. There are no accounts, no ads, no analytics and no tracking.</p>
+<p>${hasPerms ? 'The game requests only these device permissions: ' + permissions.join(', ') + '.' : 'The game requests no device permissions at all: no camera, no location, no contacts, no external storage and no internet access.'}</p>
+<p>Any progress or settings stay on your device. Nothing is sent to a server.</p>
+<p>No data is collected from anyone, including children.</p>
+<p>Questions: use the game's page on Google Play.</p>
+</div>
+</main>
+</body>
+</html>
+''';
+}
+
+/// حزمة رفع Play لكل لعبة. كل سطر مبني على مستند Google، ومكتوب جنبه
+/// إذا كان شرطياً أو قراره له هو.
+/// المصادر: support.google.com/googleplay/android-developer/answer/9859152 (حدود النصوص)
+/// و 9866151 (الأصول) و 9859455 (صفحة App content).
+String playPackReadme(String slug, String title, String privacyUrl) {
+  final name = title.trim().isEmpty ? slug : title.trim();
+  final short = '$name — جولة قصيرة، هدف واضح، بلا تعقيد.';
+  final full = '''
+$name لعبة قصيرة على الجوال: جولة ورا جولة، هدف واحد واضح، وتقدّم بتحسّه من أول دقيقة.
+
+شنو جواها:
+• حلقة لعب بسيطة: اضغط، اجمع، رقّي.
+• تقدّم محفوظ على جهازك.
+• بلا حساب، بلا إعلانات، بلا تتبّع.
+
+اللعبة ما بتجمع أي بيانات، وما بتطلب أي إذن من جهازك.''';
+
+  final shortCut = short.length > 80 ? short.substring(0, 80) : short;
+  final fullCut = full.length > 4000 ? full.substring(0, 4000) : full;
+
+  return '''
+# حزمة رفع Google Play — $name
+
+هاي الحزمة بتجهّز كل شي Google بتطلبه عند الرفع. اللي بينكتب «قرارك» ما في حد بيقدر يقرره عنك.
+
+## ١) صفحة المتجر (Store listing)
+حدود الحروف من مستند Google «Create and set up your app» (answer/9859152): الاسم ٣٠، الوصف القصير ٨٠، الكامل ٤٠٠٠.
+
+- **اسم التطبيق (٣٠ حرفاً):** $name
+- **الوصف القصير (٨٠ حرفاً):** $shortCut
+- **الوصف الكامل (٤٠٠٠ حرف):**
+\`\`\`
+$fullCut
+\`\`\`
+- **التصنيف:** قرارك — ألعاب (Games) أو أي تصنيف تختاره.
+- **الوسوم:** قرارك.
+- **بريد التواصل:** قرارك — لازم بريد عام، مش بريدك الشخصي إذا ما بدك.
+- **الدول والتسعير:** قرارك — مجاني أو مدفوع، وأي دول.
+
+## ٢) الأصول (Assets) — من مستند Google «Add preview assets» (answer/9866151)
+- **الأيقونة:** 512×512، PNG 32-bit بخلفية شفافة، أقل من ١٠٢٤ كيلوبايت. — يحتاج توليد
+- **الرسم البارز (Feature graphic):** 1024×500، JPEG أو PNG 24-bit بلا شفافية. — يحتاج توليد
+- **لقطات الشاشة:** من ٢ إلى ٨ لقطات للجوال، PNG أو JPEG، كل ضلع بين ٣٢٠ و٣٨٤٠ بكسل، بنسبة 9:16 عمودي. — تحتاج تصوير من اللعبة نفسها
+- **حساب Play (اختياري):** ٧٦٨×١٠٢٤ (شرطي، بس إذا بدك اللعبة على الأجهزة اللوحية).
+
+## ٣) صفحة App content (من مستند Google «Prepare your app for review» — answer/9859455)
+- **سياسة الخصوصية:** $privacyUrl — إلزامية حتى لو اللعبة ما بتجمع بيانات.
+- **إعلانات:** لا، اللعبة ما فيها إعلانات.
+- **وصول التطبيق (App access):** ما في تسجيل دخول — كل المحتوى متاح بلا حساب.
+- **تصنيف المحتوى (IARC):** استبيان، قرارك في كل سؤال؛ اللعبة بلا عنف ولا محتوى حساس.
+- **الجمهور المستهدف:** قرارك — ١٣+ أنسب إذا ما بدك سياسات الأطفال.
+- **أمان البيانات (Data safety):** لا جمع، لا مشاركة، لا حذف مطلوب — لأنه ما في بيانات.
+- **الأذونات الحساسة:** ولا واحد. اللعبة ما بتطلب أي إذن.
+
+## ٤) الملفات
+- **اسم الحزمة:** com.example.game (من سقالة Flutter — بدّله قبل أول رفع إذا بدك اسم دائم).
+- **versionCode / versionName:** 1 / 1.0.0 من pubspec.yaml.
+- **AAB:** app-release.aab من نفس الإصدار على GitHub.
+- **مفتاح التوقيع:** مفتاح تجريبي من سير البناء. لأول نشر على Play لازم مفتاح توقيع دائم، ويُحفظ عندك — Google بترفض فقدانه.
+
+## ٥) شو لازم تعمله انت
+1. ولّد الأيقونة والرسم البارز بالمقاسات فوق.
+2. صوّر اللعبة من تلفونك (لقطتين على الأقل).
+3. قرّر التصنيف والوسوم والبريد والدول والسعر.
+4. ارفع الـAAB أول، بعدين عبّي الصفحات.
+''';
+}
+
 const String _defaultPubspec = '''
 name: studio_game
 description: Built by the studio.
@@ -482,8 +643,23 @@ BuildPlan planRepoFiles(String codeOutput, String slug) {
           '# $slug\n\nهاي اللعبة انبنت من مخرجات قسم البرمجة، وبتنبني تلقائياً على GitHub Actions.\n',
       '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\n',
       workflowPath: gameWorkflow(slug),
+      'privacy/$slug.html': privacyPolicyHtml(slug, const []),
+      'play/README.md': playPackReadme(
+          slug,
+          slug,
+          'https://github.com/OWNER/REPO/blob/main/privacy/$slug.html'),
     },
     slug: slug,
     workflowPath: workflowPath,
   );
 }
+
+/// رابط سياسة الخصوصية المتوقع بعد ما ينشرها سير العمل على GitHub Pages.
+/// رابط سياسة الخصوصية: صفحة الملف داخل المستودع — بتفتح بلا إعدادات إضافية.
+/// (GitHub Pages بيحتاج تفعيل من إعدادات المستودع مرة وحدة، فما بنعتمد عليه.)
+String privacyUrlFor(String owner, String repo, String slug) =>
+    'https://github.com/$owner/$repo/blob/main/privacy/$slug.html';
+
+/// رابط ملف المصدر داخل الإصدار.
+String sourceZipUrl(String owner, String repo, String tag, String slug) =>
+    'https://github.com/$owner/$repo/releases/download/$tag/$slug-source.zip';

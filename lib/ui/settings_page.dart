@@ -30,6 +30,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _ghChecking = false;
   String _ghStatus = '';
   bool _ghReveal = false;
+  bool _voice = true;
 
   @override
   void didChangeDependencies() {
@@ -51,6 +52,7 @@ class _SettingsPageState extends State<SettingsPage> {
         ? 'mandoobai-dev/galaxygaming-studio'
         : s.github.repo;
     _ghPrivate = s.github.privateRepo;
+    _voice = s.voiceEnabled;
   }
 
   @override
@@ -170,6 +172,7 @@ class _SettingsPageState extends State<SettingsPage> {
       providers: providers,
       assignment: _assign,
       github: _github(),
+      voiceEnabled: _voice,
     ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -284,6 +287,27 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 8),
         ],
+        const SizedBox(height: 18),
+        const Text('الصوت',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Material(
+          color: kCard,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(color: kLine),
+          ),
+          child: SwitchListTile(
+            value: _voice,
+            onChanged: (v) => setState(() => _voice = v),
+            title: const Text('اقرأ الأجوبة بصوت',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+            subtitle: const Text(
+              'بصوت الجهاز العربي. الكود ما بينقرأ — بينقرأ ملخص قصير وبيقول إنه ملخص.',
+              style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _save,

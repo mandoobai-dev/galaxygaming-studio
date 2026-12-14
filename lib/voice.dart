@@ -1,0 +1,138 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+/// كلام بيتحوّل نص على الجهاز نفسه — بلا خدمة سحابية وبلا مفتاح.
+class VoiceInput {
+  final SpeechToText _stt = SpeechToText();
+  bool _ready = false;
+  String? lastError;
+
+  bool get listening => _stt.isListening;
+
+  /// بيرجّع false إذا الجهاز ما عنده محرّك تعرّف كلام.
+  Future<bool> init() async {
+    if (_ready) return true;
+    try {
+      _ready = await _stt.initialize(
+        onError: (e) => lastError = e.errorMsg,
+      );
+    } catch (e) {
+      lastError = '$e';
+      _ready = false;
+    }
+    return _ready;
+  }
+
+  /// بيسمع بالعربي ويرجّع النص مع كل تحديث عشان المستخدم يشوفه ويعدّله.
+  Future<void> listen({
+    required void Function(String text, bool finalResult) onText,
+    void Function(String error)? onError,
+  }) async {
+    final ok = await init();
+    if (!ok) {
+      onError?.call('الجهاز ما عنده محرّك تعرّف كلام مثبّت.');
+      return;
+    }
+    await _stt.listen(
+      localeId: 'ar_EG',
+      listenOptions: SpeechListenOptions(
+        partialResults: true,
+        cancelOnError: true,
+        listenMode: ListenMode.dictation,
+      ),
+      onResult: (r) => onText(r.recognizedWords, r.finalResult),
+    );
+  }
+
+  Future<void> stop() async {
+    try {
+      await _stt.stop();
+    } catch (_) {}
+  }
+}
+
+/// كلام من الجهاز — بيقرو الجواب، وبيمنع قراءة الكود.
+class VoiceOutput {
+  final FlutterTts _tts = FlutterTts();
+  bool _hasArabic = false;
+  bool _checked = false;
+  bool speaking = false;
+
+  Future<bool> hasArabicVoice() async {
+    if (_checked) return _hasArabic;
+    _checked = true;
+    try {
+      final langs = await _tts.getLanguages;
+      if (langs is List) {
+        _hasArabic = langs.any((l) => l.toString().toLowerCase().startsWith('ar'));
+      }
+    } catch (_) {
+      _hasArabic = false;
+    }
+    return _hasArabic;
+  }
+
+  Future<String?> speak(String text, {required bool isCode}) async {
+    if (!await hasArabicVoice()) {
+      return 'الجهاز ما عنده صوت عربي مثبّت. ثبّت صوت عربي من إعدادات النظام، '
+          'وإلا القراءة بتطلع بصوت إنجليزي يقرأ العربي غلط.';
+    }
+    try {
+      await _tts.stop();
+      await _tts.setLanguage('ar');
+      await _tts.setSpeechRate(0.45);
+      speaking = true;
+      await _tts.speak(isCode ? codeSummary(text) : cleanForSpeech(text));
+      return null;
+    } catch (e) {
+      return 'ما قدرت أقرأ: $e';
+    }
+  }
+
+  Future<void> stop() async {
+    speaking = false;
+    try {
+      await _tts.stop();
+    } catch (_) {}
+  }
+}
+
+/// إذا الجواب كود، ما بينقرأ — بينقرأ ملخص قصير وبيقول إنه ملخص.
+String codeSummary(String text) {
+  final lines = text.split('\n').where((l) => l.trim().isNotEmpty).length;
+  final firstFile = RegExp(r'[\w/\-]+\.(dart|kt|java|py|js|ts|yaml|json)')
+      .allMatches(text)
+      .map((m) => m.group(0)!)
+      .toSet()
+      .take(4)
+      .join('، ');
+  final b = StringBuffer('هذا الجواب كود، فبقول ملخص صوتي بدل ما أقراه كامل. ');
+  b.write('فيه حوالي $lines سطر. ');
+  if (firstFile.isNotEmpty) b.write('الملفات المذكورة: $firstFile. ');
+  b.write('افتح النص وراجعه.');
+  return b.toString();
+}
+
+/// يجهّز النص للقراءة: يشيل الرموز اللي بتخرب النطق.
+String cleanForSpeech(String text) {
+  var t = text.replaceAll(RegExp(r'[#*_`>|-]{1,}'), ' ');
+  t = t.replaceAll(RegExp(r'https?://\S+'), 'رابط');
+  t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return t.length > 1200 ? '${t.substring(0, 1200)}…' : t;
+}
+
+/// الجواب كود ولا نص عادي؟
+bool looksLikeCode(String text) {
+  final signals = [
+    RegExp(r'```'),
+    RegExp(r'\bvoid main\s*\('),
+    RegExp(r'\bclass\s+\w+'),
+    RegExp('import\\s+package:'),
+    RegExp(r';\s*$', multiLine: true),
+  ];
+  return signals.where((r) => r.hasMatch(text)).length >= 2;
+}
+
+@visibleForTesting
+String codeSummaryForTest(String t) => codeSummary(t);

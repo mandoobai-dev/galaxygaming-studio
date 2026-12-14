@@ -5,6 +5,7 @@ import '../main.dart';
 import '../model.dart';
 import '../store.dart';
 import '../theme.dart';
+import 'library_page.dart';
 import 'project_page.dart';
 
 class HomePage extends StatelessWidget {
@@ -32,6 +33,13 @@ class HomePage extends StatelessWidget {
           onPressed: () => _newProject(context, app),
           icon: const Icon(Icons.add_rounded),
           label: const Text('مشروع جديد'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const LibraryPage())),
+          icon: const Icon(Icons.inventory_2_outlined),
+          label: const Text('مكتبة الأصول وتراخيصها'),
         ),
         const SizedBox(height: 26),
         const _SectionTitle('الأقسام الخمسة'),

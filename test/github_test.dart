@@ -210,6 +210,9 @@ void main() {
       final plan = planRepoFiles(out, 'my-game');
       expect(plan.ok, isTrue);
       expect(plan.files['games/my-game/lib/main.dart'], contains('runApp'));
+      expect(plan.files['privacy/my-game.html'], contains('سياسة الخصوصية'));
+      expect(plan.files['play/README.md'], contains('Google Play'));
+      expect(plan.files['play/README.md'], contains('٨٠'));
       expect(plan.files['games/my-game/pubspec.yaml'], contains('flutter'));
       expect(plan.workflowPath, '.github/workflows/build-game-my-game.yml');
       final wf = plan.files[plan.workflowPath]!;
