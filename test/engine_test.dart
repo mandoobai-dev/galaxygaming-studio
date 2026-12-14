@@ -39,6 +39,10 @@ class FakeTransport implements Transport {
   Future<HttpResult> patch(
           String url, Map<String, String> headers, String body) async =>
       HttpResult(status, reply);
+
+  @override
+  Future<HttpResult> getOnce(String url, Map<String, String> headers) async =>
+      HttpResult(status, reply);
 }
 
 StudioSettings keyedAll(String key) => StudioSettings(
@@ -117,6 +121,17 @@ void main() {
       final cleared = p.cleared();
       expect(cleared.doneCount, 0);
       expect(cleared.stages.every((s) => s.output.isEmpty), isTrue);
+    });
+
+    test('كود العرض التجريبي ما فيه متغيرات خام', () async {
+      final engine = StudioEngine(FakeTransport());
+      final p = await engine.run(
+          Project.create('برج الأرقام', 'لعبة قصيرة'), StudioSettings.defaults());
+      final code = p.stages.firstWhere((s) => s.deptId == 'code').output;
+      expect(code.contains(r'$title'), isFalse);
+      expect(code.contains(r'$idea'), isFalse);
+      expect(code.contains('برج الأرقام'), isTrue);
+      expect(code.contains(r'$score'), isTrue);
     });
 
     test('المزوّد المخصص بلا عنوان يشتغل تجريبي', () async {

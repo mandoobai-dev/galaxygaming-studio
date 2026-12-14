@@ -36,6 +36,13 @@ jobs:
           cache: true
       - name: Flutter version
         run: flutter --version
+      - name: Scaffold platform files if missing
+        run: |
+          if [ ! -d android ]; then
+            tmp=\$(mktemp -d)
+            flutter create --platforms=android --project-name "\$(basename "\$PWD")" "\$tmp/scaffold" >/dev/null
+            cp -r "\$tmp/scaffold/android" ./android
+          fi
       - name: Get packages
         run: flutter pub get
       - name: Build release APK
@@ -349,13 +356,22 @@ class GitHubClient {
   }
 
   /// آخر أسطر سجل الوظيفة — نص عادي من GitHub.
+  /// GitHub بيرد بتحويل لرابط موقّع، والرابط الموقّع بيرفض هيدر التوكن،
+  /// فبنطلب مرة بلا متابعة، وبعدين ننزّل الرابط بلا هيدرز.
   Future<String> jobLog(String repo, int jobId) async {
-    final r =
-        await transport.get('$apiBase/repos/$repo/actions/jobs/$jobId/logs', _headers);
-    if (r.status < 200 || r.status >= 300) {
-      throw ApiException('سجل البناء مش متاح (HTTP ${r.status}).');
+    final first =
+        await transport.getOnce('$apiBase/repos/$repo/actions/jobs/$jobId/logs', _headers);
+    if (first.status >= 300 && first.status < 400 && first.location.isNotEmpty) {
+      final file = await transport.get(first.location, const {});
+      if (file.status < 200 || file.status >= 300) {
+        throw ApiException('سجل البناء مش متاح (HTTP ${file.status}).');
+      }
+      return file.body;
     }
-    return r.body;
+    if (first.status < 200 || first.status >= 300) {
+      throw ApiException('سجل البناء مش متاح (HTTP ${first.status}).');
+    }
+    return first.body;
   }
 
   /// رابط تحميل الـAPK من إصدار معيّن.

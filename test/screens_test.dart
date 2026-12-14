@@ -91,7 +91,7 @@ void main() {
 
     await expectLater(
         find.byType(HomePage), matchesGoldenFile('goldens/home.png'));
-  });
+  }, skip: !hasFont);
 
   testWidgets('المفاتيح', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
@@ -105,7 +105,7 @@ void main() {
 
     await expectLater(
         find.byType(SettingsPage), matchesGoldenFile('goldens/settings.png'));
-  });
+  }, skip: !hasFont);
 
   testWidgets('المفاتيح — الصفحة كاملة', (tester) async {
     tester.view.physicalSize = const Size(1080, 4200);

@@ -7,7 +7,8 @@ import 'model.dart';
 class HttpResult {
   final int status;
   final String body;
-  const HttpResult(this.status, this.body);
+  final String location;
+  const HttpResult(this.status, this.body, {this.location = ''});
 }
 
 /// أي شيء بيوصل الشبكة. الاختبارات بتحط نسخة وهمية مكانه.
@@ -15,6 +16,10 @@ abstract class Transport {
   Future<HttpResult> post(String url, Map<String, String> headers, String body);
   Future<HttpResult> get(String url, Map<String, String> headers);
   Future<HttpResult> patch(String url, Map<String, String> headers, String body);
+
+  /// طلب واحد بلا متابعة تحويلات — لازم عشان روابط GitHub الموقّعة،
+  /// اللي بترفض الهيدرز لو انبعتت مع التحويل.
+  Future<HttpResult> getOnce(String url, Map<String, String> headers);
 }
 
 class IoTransport implements Transport {
@@ -37,6 +42,23 @@ class IoTransport implements Transport {
       final res = await req.close().timeout(timeout);
       final text = await res.transform(utf8.decoder).join().timeout(timeout);
       return HttpResult(res.statusCode, text);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  @override
+  Future<HttpResult> getOnce(String url, Map<String, String> headers) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 25);
+    try {
+      final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
+      req.followRedirects = false;
+      headers.forEach((k, v) => req.headers.set(k, v));
+      final res = await req.close().timeout(timeout);
+      final text = await res.transform(utf8.decoder).join().timeout(timeout);
+      final loc = res.headers.value('location') ?? '';
+      return HttpResult(res.statusCode, text, location: loc);
     } finally {
       client.close(force: true);
     }

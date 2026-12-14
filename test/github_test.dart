@@ -27,7 +27,7 @@ class RoutedTransport implements Transport {
 
   @override
   Future<HttpResult> get(String url, Map<String, String> headers) async {
-    calls.add({'m': 'GET', 'u': url});
+    calls.add({'m': 'GET', 'u': url, 'auth': headers.containsKey('authorization') ? 'yes' : 'no'});
     return _respond('GET', url);
   }
 
@@ -43,6 +43,15 @@ class RoutedTransport implements Transport {
       String url, Map<String, String> headers, String body) async {
     calls.add({'m': 'PATCH', 'u': url, 'b': body});
     return _respond('PATCH', url);
+  }
+
+  @override
+  Future<HttpResult> getOnce(String url, Map<String, String> headers) async {
+    calls.add({'m': 'GET1', 'u': url, 'auth': headers.containsKey('authorization') ? 'yes' : 'no'});
+    if (url.contains('/logs')) {
+      return const HttpResult(302, '', location: 'https://blob.example/log.txt');
+    }
+    return _respond('GET', url);
   }
 }
 
@@ -154,12 +163,20 @@ void main() {
     test('jobs و jobLog بيرجّعوا سجل الفشل', () async {
       t.replies['/actions/runs/7/jobs'] =
           '{"jobs":[{"id":3,"name":"build","conclusion":"failure"}]}';
-      t.replies['/actions/jobs/3/logs'] = 'line1\nline2\nError: gradle failed';
+      t.replies['https://blob.example/log.txt'] = 'line1\nline2\nError: gradle failed';
       final jobs = await gh.jobs('a/b', 7);
       expect(jobs.single.id, 3);
       expect(jobs.single.conclusion, 'failure');
       final log = await gh.jobLog('a/b', 3);
       expect(log.contains('gradle failed'), isTrue);
+    });
+
+    test('jobLog بيتبع التحويل بلا توكن للرابط الموقّع', () async {
+      t.replies['https://blob.example/log.txt'] = 'line1\nERROR: gradle failed';
+      final log = await gh.jobLog('a/b', 3);
+      expect(log.contains('gradle failed'), isTrue);
+      final blobCall = t.calls.firstWhere((c) => c['u'] == 'https://blob.example/log.txt');
+      expect(blobCall['auth'], 'no', reason: 'التوكن ما بينبعت للرابط الموقّع');
     });
 
     test('releaseApkUrl بيلاقي ملف APK', () async {
