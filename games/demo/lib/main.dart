@@ -16,7 +16,7 @@ class _PlayPageState extends State<PlayPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('$title')),
+      appBar: AppBar(title: const Text('لعبة تجريبية')),
       body: Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('$score', style: const TextStyle(fontSize: 64)),
