@@ -93,7 +93,7 @@ void main() {
       final engine = StudioEngine(t);
       final p = await engine.run(Project.create('لعبة', 'فكرة'), keyedAll('k'));
       expect(p.stages.first.status, StageStatus.failed);
-      expect(p.stages.first.error.contains('المفتاح غلط'), isTrue);
+      expect(p.stages.first.error.contains('المفتاح غير صحيح'), isTrue);
       expect(p.stages.first.errorRaw.contains('bad key'), isTrue);
       expect(p.doneCount, 0);
       expect(t.urls.length, 1, reason: 'ما بيكمّل بعد الفشل');

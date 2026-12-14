@@ -68,7 +68,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('ما قدرنا ننشئ المشروع: $e'))));
+          SnackBar(content: Text(tr('تعذّر إنشاء المشروع: $e'))));
     }
   }
 

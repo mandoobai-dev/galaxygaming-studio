@@ -277,7 +277,7 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _buildBusy = true;
       _buildPhase = 'commit';
-      _buildMsg = tr('بكتب الكود على $workRepo (خاص)…');
+      _buildMsg = tr('يُكتب الكود على $workRepo (خاص)…');
       _buildLog = '';
       _apkUrl = '';
     });
@@ -297,14 +297,14 @@ class _ProjectPageState extends State<ProjectPage>
       setState(() {
         _buildBusy = false;
         _buildPhase = 'failed';
-        _buildMsg = tr('الكتابة على GitHub وقفت: $e');
+        _buildMsg = tr('توقّفت الكتابة على GitHub: $e');
       });
       return;
     }
     if (!mounted) return;
     setState(() {
       _buildPhase = 'queued';
-      _buildMsg = tr('انكتب الكوميت. بستنى التشغيل يطلع…');
+      _buildMsg = tr('كُتب الكوميت. في انتظار ظهور التشغيل…');
     });
 
     // ننتظر تشغيل مرتبط بالكوميت نفسه
@@ -325,7 +325,7 @@ class _ProjectPageState extends State<ProjectPage>
             _buildBusy = false;
             _buildPhase = 'norun';
             _buildMsg =
-                tr('GitHub ما استرجاع أي تشغيل، وردّ بـ403/404 — غالباً Actions مقفولة على الحساب أو المستودع. افتح Settings → Actions عند GitHub وشغّلها.');
+                tr('لم يُرجع GitHub أي تشغيل، وردّ بـ403/404 — غالبًا Actions معطّلة على الحساب أو المستودع. افتح Settings → Actions في GitHub وفعّلها.');
           });
           return;
         }
@@ -413,7 +413,7 @@ class _ProjectPageState extends State<ProjectPage>
         final job = failed.isNotEmpty ? failed.first : (jobs.isNotEmpty ? jobs.first : null);
         if (job != null) log = await client.jobLog(repo, job.id);
       } catch (e) {
-        log = tr('ما قدرت أقرأ السجل: $e');
+        log = tr('تعذّر قراءة السجل: $e');
       }
       if (!mounted) return;
       setState(() {
@@ -429,7 +429,7 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _buildBusy = false;
       _buildPhase = 'building';
-      _buildMsg = tr('ما زال يبني بعد ١٢ دقيقة. ارجع افتح التشغيل على GitHub وشوف وين واقف.');
+      _buildMsg = tr('ما زال يبني بعد ١٢ دقيقة. افتح التشغيل على GitHub وانظر أين توقّف.');
     });
   }
 
@@ -464,7 +464,7 @@ class _ProjectPageState extends State<ProjectPage>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(tr('في نواقص بتخلي مخرج الجودة عام:'),
+                Text(tr('في نواقص تجعل مخرج الجودة عامًّا:'),
                     style: TextStyle(fontSize: 12.5, color: kDim)),
                 const SizedBox(height: 8),
                 for (final i in issues)
@@ -531,7 +531,7 @@ class _ProjectPageState extends State<ProjectPage>
     try {
       picked = await FilePicker.pickFiles();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('ما قدرت أفتح الملفات: $e'))));
+      messenger.showSnackBar(SnackBar(content: Text(tr('تعذّر فتح الملفات: $e'))));
       return;
     }
     if (picked.isEmpty) return;
@@ -561,8 +561,8 @@ class _ProjectPageState extends State<ProjectPage>
     final msg = added == 0
         ? tr('لم يُضَف شيء. هذا القسم يقبل: ${tr(deptAccepts[deptId] ?? 'ملفات')}')
         : (refused > 0
-            ? tr('انضاف $added، وانرفض $refused لأن نوعه ما يناسب هذا القسم.')
-            : tr('انضاف $added ملف.'));
+            ? tr('أُضيف $added، ورُفض $refused لأن نوعه لا يناسب هذا القسم.')
+            : tr('أُضيف $added ملف.'));
     messenger.showSnackBar(SnackBar(content: Text(msg)));
   }
 
@@ -724,7 +724,7 @@ class _ProjectPageState extends State<ProjectPage>
     final gh = app.settings.github;
     if (!gh.ready) {
       messenger.showSnackBar(SnackBar(
-          content: Text(tr('لازم توكن ومستودع في المفاتيح أولاً.'))));
+          content: Text(tr('يلزم توكن ومستودع في «المفاتيح» أولًا.'))));
       return;
     }
     final slug = slugFor(_p.title, _p.id);
@@ -739,7 +739,7 @@ class _ProjectPageState extends State<ProjectPage>
           SnackBar(content: Text(tr('تم الحفظ على GitHub: projects/$slug.json'))));
     } catch (e) {
       messenger.showSnackBar(
-          SnackBar(content: Text(tr('ما قدرت أحفظ على GitHub: $e'))));
+          SnackBar(content: Text(tr('تعذّر الحفظ على GitHub: $e'))));
     }
   }
 
@@ -1052,7 +1052,7 @@ class _ProjectPageState extends State<ProjectPage>
             Text(tr('النسخ المحفوظة'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text(tr('كل إعادة بناء بتنحفظ هنا قبل ما تتغيّر — ارجع لأي وحدة إذا طلع اللي بعدها أحسن.'),
+            Text(tr('كل إعادة بناء تُحفظ هنا قبل أن تتغيّر — ارجع إلى أي نسخة إذا كان ما بعدها أفضل.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
             const SizedBox(height: 8),
@@ -1732,7 +1732,7 @@ class _DirectionFieldState extends State<_DirectionField> {
     final ok = await _voice.init();
     if (!ok) {
       messenger.showSnackBar(SnackBar(
-          content: Text(tr('الجهاز ما عنده محرّك تعرّف كلام مثبّت.'))));
+          content: Text(tr('الجهاز لا يحتوي على محرّك تعرّف كلام مثبّت.'))));
       return;
     }
     setState(() => _listening = true);
@@ -1798,7 +1798,7 @@ class _FilesCard extends StatelessWidget {
     final ok = await launchUrl(Uri.parse(url),
         mode: LaunchMode.externalApplication);
     if (!ok) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('ما قدرت أفتح الرابط: $url'))));
+      messenger.showSnackBar(SnackBar(content: Text(tr('تعذّر فتح الرابط: $url'))));
     }
   }
 

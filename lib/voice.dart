@@ -32,7 +32,7 @@ class VoiceInput {
   }) async {
     final ok = await init();
     if (!ok) {
-      onError?.call(tr('الجهاز ما عنده محرّك تعرّف كلام مثبّت.'));
+      onError?.call(tr('الجهاز لا يحتوي على محرّك تعرّف كلام مثبّت.'));
       return;
     }
     await _stt.listen(
@@ -76,7 +76,7 @@ class VoiceOutput {
 
   Future<String?> speak(String text, {required bool isCode}) async {
     if (!await hasArabicVoice()) {
-      return tr('الجهاز ما عنده صوت عربي مثبّت. ثبّت صوت عربي من إعدادات النظام، ' 'وإلا خرجت القراءة بصوت إنجليزي يقرأ العربية خطأً.');
+      return tr('الجهاز لا يحتوي على صوت عربي مثبّت. ثبّت صوتًا عربيًّا من إعدادات النظام، ' 'وإلا خرجت القراءة بصوت إنجليزي يقرأ العربية خطأً.');
     }
     try {
       await _tts.stop();
@@ -86,7 +86,7 @@ class VoiceOutput {
       await _tts.speak(isCode ? codeSummary(text) : cleanForSpeech(text));
       return null;
     } catch (e) {
-      return tr('ما قدرت أقرأ: $e');
+      return tr('تعذّر القراءة: $e');
     }
   }
 
@@ -107,7 +107,7 @@ String codeSummary(String text) {
       .toSet()
       .take(4)
       .join(tr('، '));
-  final b = StringBuffer(tr('هذا الجواب كود، فبقول ملخص صوتي بدل ما أقراه كامل. '));
+  final b = StringBuffer(tr('هذا الجواب كود، فسأقول ملخّصًا صوتيًّا بدل قراءته كاملًا. '));
   b.write(tr('فيه حوالي $lines سطر. '));
   if (firstFile.isNotEmpty) b.write(tr('الملفات المذكورة: $firstFile. '));
   b.write(tr('افتح النص وراجعه.'));

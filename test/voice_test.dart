@@ -21,7 +21,7 @@ class MyApp extends StatelessWidget {}
   test('ملخص الكود بيقول إنه ملخص وما بيقرأ الكود', () {
     final s = codeSummary('void main() {\n  runApp(1);\n}\n// lib/main.dart');
     expect(s, contains('كود'));
-    expect(s, contains('ملخص') , skip: false);
+    expect(s, contains('ملخّص') , skip: false);
     expect(s, contains('lib/main.dart'));
     expect(s.length, lessThan(400));
   });

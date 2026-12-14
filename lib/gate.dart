@@ -15,7 +15,7 @@ String? buildGateProblem(Map<String, int> assets) {
   }
   final biggest = apk.map((e) => e.value).reduce((a, b) => a > b ? a : b);
   if (biggest < 1024 * 1024) {
-    return tr('ملف الـAPK اللي طلع حجمه ${(biggest / 1024).round()} كيلوبايت — وهذا ليس تطبيقًا كاملًا، والأرجح أن البناء انقطع. لن يُعرض لك كنسخة صالحة.');
+    return tr('ملف APK بحجم ${(biggest / 1024).round()} كيلوبايت — وهذا ليس تطبيقًا كاملًا، والأرجح أن البناء انقطع. لن يُعرض لك كنسخة صالحة.');
   }
   return null;
 }
@@ -34,16 +34,16 @@ List<String> qualityPreflight(Project p, {bool isGame = true}) {
   }
 
   if (outOf('design').isEmpty) {
-    issues.add(tr('وثيقة التصميم ناقصة — الجودة بتكتب خطة إنتاج بلا أساس.'));
+    issues.add(tr('وثيقة التصميم ناقصة — ستكتب الجودة خطة إنتاج بلا أساس.'));
   }
   if (outOf('code').isEmpty) {
     issues.add(tr('مخرج البرمجة ناقص — لا يوجد ما تُفحص جودته.'));
   }
   if (isGame && outOf('art').isEmpty) {
-    issues.add(tr('الاتجاه الفني ناقص — نص المتجر راح يطلع بلا وصف بصري.'));
+    issues.add(tr('الاتجاه الفني ناقص — سيخرج نص المتجر بلا وصف بصري.'));
   }
   if (p.manifest['idea'].isEmpty) {
-    issues.add(tr('خانة «الفكرة» في البيان المشترك فاضية.'));
+    issues.add(tr('خانة «الفكرة» في البيان المشترك فارغة.'));
   }
   if (p.manifest['loop'].isEmpty) {
     issues.add(tr('خانة «الحلقة الأساسية» فارغة — ولا تعرف الجودة ما يفعله اللاعب.'));
