@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../engine.dart';
+import '../gate.dart';
 import '../github.dart';
 import '../manifest.dart';
 import '../media.dart';
@@ -104,7 +105,7 @@ class _ProjectPageState extends State<ProjectPage>
   }
 
   // حالة البناء على GitHub
-  String _buildPhase = 'idle'; // idle | commit | queued | building | done | failed | norun
+  String _buildPhase = 'idle'; // idle | commit | queued | building | done | broken | failed | norun
   String _buildMsg = '';
   String _buildLog = '';
   String _apkUrl = '';
@@ -205,6 +206,15 @@ class _ProjectPageState extends State<ProjectPage>
       setState(() {
         _buildPhase = 'failed';
         _buildMsg = 'لا يوجد مستودع عمل. أدخل اسم المستودع في «المفاتيح».';
+      });
+      return;
+    }
+    final pre = buildPreflight(_p);
+    if (pre.isNotEmpty) {
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = pre.join(' ');
+        _buildLog = '';
       });
       return;
     }
@@ -343,15 +353,24 @@ class _ProjectPageState extends State<ProjectPage>
           assets = {};
         }
         if (!mounted) return;
+        final sizes = <String, int>{
+          for (final e in assets.entries) e.key: 0,
+        };
+        // الحجم الحقيقي: نقرأه من الإصدار قبل ما نسلّم أي رابط.
+        try {
+          final real = await client.releaseAssetsWithSize(repo, tag);
+          sizes.addAll(real);
+        } catch (_) {}
+        final gate = buildGateProblem(sizes);
         setState(() {
           _buildBusy = false;
-          _buildPhase = 'done';
-          _apkUrl = url ?? '';
+          _buildPhase = gate == null ? 'done' : 'broken';
+          _apkUrl = gate == null ? (url ?? '') : '';
           _assets = assets;
           _releaseUrl = releasePageUrl(repo, tag);
-          _buildMsg = url == null
+          _buildMsg = gate ?? (url == null
               ? 'البناء نجح، بس ما لقيت ملف APK بالإصدار. افتح التشغيل على GitHub.'
-              : 'خلص — الـAPK جاهز.';
+              : 'خلص — الـAPK جاهز.');
         });
         return;
       }
@@ -401,6 +420,47 @@ class _ProjectPageState extends State<ProjectPage>
   Future<void> _run({String? only, bool force = false}) async {
     final app = AppScope.of(context);
     if (_running) return;
+    final runsQuality = only == null || only == 'quality';
+    if (runsQuality) {
+      final issues = qualityPreflight(_p);
+      if (issues.isNotEmpty) {
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: kCard,
+            title: const Text('قبل قسم الجودة', style: TextStyle(fontSize: 15)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('في نواقص بتخلي مخرج الجودة عام:',
+                    style: TextStyle(fontSize: 12.5, color: kDim)),
+                const SizedBox(height: 8),
+                for (final i in issues)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text('• $i',
+                        style: const TextStyle(fontSize: 12.5, height: 1.5)),
+                  ),
+                const SizedBox(height: 6),
+                const Text('تقدر تكمّل، بس اعرف إن الخطة راح تطلع بلا أساس كامل.',
+                    style: TextStyle(fontSize: 11, color: kAmber, height: 1.5)),
+              ],
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: const Text('رجّعني')),
+              FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: const Text('كمّل')),
+            ],
+          ),
+        );
+        if (go != true) return;
+        if (!mounted) return;
+      }
+    }
     final before = {for (final s in _p.stages) s.deptId: s.output};
     setState(() {
       _running = true;
@@ -1276,7 +1336,7 @@ class _BuildCard extends StatelessWidget {
         color: kCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-            color: phase == 'failed' || phase == 'norun'
+            color: phase == 'failed' || phase == 'norun' || phase == 'broken'
                 ? kRed.withValues(alpha: 0.5)
                 : kLine),
       ),
@@ -1325,7 +1385,9 @@ class _BuildCard extends StatelessWidget {
             Text(message,
                 style: TextStyle(
                     fontSize: 12,
-                    color: phase == 'failed' || phase == 'norun' ? kRed : kText,
+                    color: phase == 'failed' || phase == 'norun' || phase == 'broken'
+                        ? kRed
+                        : kText,
                     height: 1.6)),
           ],
           if (log.isNotEmpty) ...[

@@ -529,6 +529,25 @@ class GitHubClient {
     return out;
   }
 
+  /// ملفات الإصدار مع أحجامها بالبايت — بوابة البناء تحتاج الحجم لا الاسم.
+  Future<Map<String, int>> releaseAssetsWithSize(String repo, String tag) async {
+    final r = await transport
+        .get('$apiBase/repos/$repo/releases/tags/$tag', _headers);
+    if (r.status < 200 || r.status >= 300) return {};
+    final j = _json(r);
+    final out = <String, int>{};
+    if (j is Map && j['assets'] is List) {
+      for (final a in (j['assets'] as List)) {
+        if (a is Map) {
+          final name = (a['name'] ?? '').toString();
+          final size = (a['size'] is num) ? (a['size'] as num).toInt() : 0;
+          if (name.isNotEmpty) out[name] = size;
+        }
+      }
+    }
+    return out;
+  }
+
   /// رابط تحميل الـAPK من إصدار معيّن.
   Future<String?> releaseApkUrl(String repo, String tag) async {
     final r = await transport.get('$apiBase/repos/$repo/releases/tags/$tag', _headers);
