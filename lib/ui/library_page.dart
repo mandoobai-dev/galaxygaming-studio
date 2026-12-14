@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../library.dart';
 import '../theme.dart';
+import '../l10n.dart';
 
 class LibraryPage extends StatelessWidget {
   const LibraryPage({super.key});
@@ -9,7 +10,7 @@ class LibraryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('مكتبة الأصول')),
+      appBar: AppBar(title: Text(tr('مكتبة الأصول'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
@@ -20,9 +21,7 @@ class LibraryPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: kLine),
             ),
-            child: Text('كل أصل هنا انقرأ ترخيصه من صفحة مصدره: هل التجاري مسموح، وهل النسب مطلوب. '
-              'أي أصل لم يُقرأ ترخيصه لا يُدرَج في المكتبة — النقص أهون من الخطأ. '
-              'تطّلع أقسام الفن والصوت على هذه اللائحة وتسمّي منها أصولًا حقيقية.',
+            child: Text(tr('كل أصل هنا انقرأ ترخيصه من صفحة مصدره: هل التجاري مسموح، وهل النسب مطلوب. ' 'أي أصل لم يُقرأ ترخيصه لا يُدرَج في المكتبة — النقص أهون من الخطأ. ' 'تطّلع أقسام الفن والصوت على هذه اللائحة وتسمّي منها أصولًا حقيقية.'),
               style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
             ),
           ),
@@ -63,7 +62,7 @@ class _AssetCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(entry.name,
+                child: Text(tr(entry.name),
                     style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w700)),
               ),
@@ -74,17 +73,17 @@ class _AssetCard extends StatelessWidget {
                   color: kAccent.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text(entry.licence,
+                child: Text(tr(entry.licence),
                     style: const TextStyle(fontSize: 10, color: kAccent)),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(entry.licenceLine,
+          Text(entry.licenceLineUi,
               style: const TextStyle(fontSize: 11, color: kDim, height: 1.5)),
           if (entry.note.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text(entry.note,
+            Text(tr(entry.note),
                 style: const TextStyle(
                     fontSize: 11, color: Color(0xFF8A96A3), height: 1.5)),
           ],

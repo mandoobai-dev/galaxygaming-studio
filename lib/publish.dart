@@ -1,4 +1,5 @@
 import 'model.dart';
+import 'l10n.dart';
 
 /// حزمة النشر: ملخّص بالعربية، ملخّص بالإنجليزية، ونص جاهز للنسخ إلى فيسبوك.
 ///
@@ -59,6 +60,7 @@ PublishPack buildPublishPack(
   ];
 
   final idea = _firstLine(p.idea);
+  // l10n:content
   final title = p.title.trim().isEmpty ? 'مشروع بلا عنوان' : p.title.trim();
 
   final storeAr = _storeText(p, english: false);
@@ -68,12 +70,15 @@ PublishPack buildPublishPack(
     ..writeln(title)
     ..writeln(idea)
     ..writeln()
+    // l10n:content
     ..writeln('ما أُنجز فعلًا في هذا المشروع: ${builtItems.isEmpty ? 'لا شيء بعد' : builtItems.join('، ')}.');
   if (missingItems.isNotEmpty) {
+    // l10n:content
     b.writeln('ما لم يُنجز بعد: ${missingItems.join('، ')}.');
   }
   if (storeAr.isNotEmpty) {
     b.writeln();
+    // l10n:content
     b.writeln('نص المتجر كما كتبه قسم الجودة:');
     b.writeln(storeAr);
   }
@@ -102,30 +107,39 @@ PublishPack buildPublishPack(
   final summaryEn = en.toString().trim();
 
   final links = StringBuffer();
+  // l10n:content
   if (repoUrl.trim().isNotEmpty) links.writeln('المستودع: ${repoUrl.trim()}');
+  // l10n:content
   if (releaseUrl.trim().isNotEmpty) links.writeln('نسخة APK: ${releaseUrl.trim()}');
   final linksBlock = links.toString().trim();
 
   final accessNote = privateRepo
+      // l10n:content
       ? 'المستودع خاص: الرابط يعمل فقط لمن أعطيته صلاحية عليه. من لا صلاحية له لن يفتح عنده شيء.'
+      // l10n:content
       : 'المستودع عام: الرابط يفتح لأي شخص.';
 
   final post = StringBuffer()
     ..writeln('$title — $idea')
     ..writeln();
   if (builtItems.isNotEmpty) {
+    // l10n:content
     post.writeln('أنجزت حتى الآن: ${builtItems.join('، ')}.');
   }
   if (releaseUrl.trim().isNotEmpty) {
+    // l10n:content
     post.writeln('نسخة تجريبية (APK) من هنا: ${releaseUrl.trim()}');
   } else if (repoUrl.trim().isNotEmpty) {
+    // l10n:content
     post.writeln('المشروع على GitHub: ${repoUrl.trim()}');
   }
   if (privateRepo) {
+    // l10n:content
     post.writeln('الرابط لمشاركة داخلية فقط — يعمل لمن عنده صلاحية على المستودع.');
   }
   post
     ..writeln()
+    // l10n:content
     ..writeln('#لعبة #أندرويد #تطوير_ألعاب');
 
   return PublishPack(
@@ -150,11 +164,11 @@ String _deptNameEn(String id) => switch (id) {
     };
 
 String _deptName(String id) => switch (id) {
-      'design' => 'وثيقة التصميم',
-      'code' => 'هيكل البرمجة',
-      'art' => 'الاتجاه الفني',
-      'audio' => 'خطة الصوت',
-      'quality' => 'خطة الإنتاج ونص المتجر',
+      'design' => tr('وثيقة التصميم'),
+      'code' => tr('هيكل البرمجة'),
+      'art' => tr('الاتجاه الفني'),
+      'audio' => tr('خطة الصوت'),
+      'quality' => tr('خطة الإنتاج ونص المتجر'),
       _ => id,
     };
 

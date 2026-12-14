@@ -18,15 +18,25 @@ class ProjectManifest {
   ];
 
   static const Map<String, String> slotLabels = {
+    // l10n:data
     'idea': 'الفكرة',
+    // l10n:data
     'loop': 'الحلقة الأساسية',
+    // l10n:data
     'controls': 'التحكم',
+    // l10n:data
     'tech': 'قرارات تقنية',
+    // l10n:data
     'style': 'الاتجاه البصري',
+    // l10n:data
     'palette': 'الألوان',
+    // l10n:data
     'assets': 'الأصول',
+    // l10n:data
     'audio': 'الصوت',
+    // l10n:data
     'screens': 'الشاشات',
+    // l10n:data
     'risks': 'المخاطر',
   };
 
@@ -93,6 +103,7 @@ class ProjectManifest {
         if (this[s].isNotEmpty) '- ${slotLabels[s] ?? s}: ${this[s]}'
     ];
     if (filled.isNotEmpty) {
+      // l10n:content
       b.writeln('البيان المشترك للمشروع (خانات ثابتة، هذا اللي وصل له المشروع):');
       for (final line in filled) {
         b.writeln(line);
@@ -101,14 +112,17 @@ class ProjectManifest {
     final mine = writes[deptId] ?? const <String>[];
     if (mine.isNotEmpty) {
       b.writeln();
+      // l10n:content
       b.writeln('في آخر ردّك اكتب بلوك واحد بهذا الشكل بالضبط، وبعده خلاص:');
       b.writeln('<<<MANIFEST');
       b.writeln('{');
       for (var i = 0; i < mine.length; i++) {
+        // l10n:content
         b.writeln('  "${mine[i]}": "قيمة قصيرة"${i == mine.length - 1 ? '' : ','}');
       }
       b.writeln('}');
       b.writeln('MANIFEST>>>');
+      // l10n:content
       b.writeln('القيم قصيرة (سطر أو سطرين لكل خانة)، وبالعربية. البلوك ما بينكتب للمستخدم.');
     }
     return b.toString();

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'l10n.dart';
 
 /// كلام بيتحوّل نص على الجهاز نفسه — بلا خدمة سحابية وبلا مفتاح.
 class VoiceInput {
@@ -31,7 +32,7 @@ class VoiceInput {
   }) async {
     final ok = await init();
     if (!ok) {
-      onError?.call('الجهاز ما عنده محرّك تعرّف كلام مثبّت.');
+      onError?.call(tr('الجهاز ما عنده محرّك تعرّف كلام مثبّت.'));
       return;
     }
     await _stt.listen(
@@ -75,8 +76,7 @@ class VoiceOutput {
 
   Future<String?> speak(String text, {required bool isCode}) async {
     if (!await hasArabicVoice()) {
-      return 'الجهاز ما عنده صوت عربي مثبّت. ثبّت صوت عربي من إعدادات النظام، '
-          'وإلا خرجت القراءة بصوت إنجليزي يقرأ العربية خطأً.';
+      return tr('الجهاز ما عنده صوت عربي مثبّت. ثبّت صوت عربي من إعدادات النظام، ' 'وإلا خرجت القراءة بصوت إنجليزي يقرأ العربية خطأً.');
     }
     try {
       await _tts.stop();
@@ -86,7 +86,7 @@ class VoiceOutput {
       await _tts.speak(isCode ? codeSummary(text) : cleanForSpeech(text));
       return null;
     } catch (e) {
-      return 'ما قدرت أقرأ: $e';
+      return tr('ما قدرت أقرأ: $e');
     }
   }
 
@@ -106,18 +106,18 @@ String codeSummary(String text) {
       .map((m) => m.group(0)!)
       .toSet()
       .take(4)
-      .join('، ');
-  final b = StringBuffer('هذا الجواب كود، فبقول ملخص صوتي بدل ما أقراه كامل. ');
-  b.write('فيه حوالي $lines سطر. ');
-  if (firstFile.isNotEmpty) b.write('الملفات المذكورة: $firstFile. ');
-  b.write('افتح النص وراجعه.');
+      .join(tr('، '));
+  final b = StringBuffer(tr('هذا الجواب كود، فبقول ملخص صوتي بدل ما أقراه كامل. '));
+  b.write(tr('فيه حوالي $lines سطر. '));
+  if (firstFile.isNotEmpty) b.write(tr('الملفات المذكورة: $firstFile. '));
+  b.write(tr('افتح النص وراجعه.'));
   return b.toString();
 }
 
 /// يجهّز النص للقراءة: يإزالة الرموز اللي بتخرب النطق.
 String cleanForSpeech(String text) {
   var t = text.replaceAll(RegExp(r'[#*_`>|-]{1,}'), ' ');
-  t = t.replaceAll(RegExp(r'https?://\S+'), 'رابط');
+  t = t.replaceAll(RegExp(r'https?://\S+'), tr('رابط'));
   t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
   return t.length > 1200 ? '${t.substring(0, 1200)}…' : t;
 }

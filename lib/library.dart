@@ -1,13 +1,14 @@
+import 'l10n.dart';
 /// مكتبة أصول مختارة. كل سطر هنا انقرأ ترخيصه من صفحة المصدر نفسها،
 /// وأي أصل ما انقرأ ترخيصه ما بينحط بالمكتبة.
 enum AssetCategory { models3d, audio, art2d, fonts, templates }
 
 String assetCategoryLabel(AssetCategory c) => switch (c) {
-      AssetCategory.models3d => 'موديلات وبيئات 3D',
-      AssetCategory.audio => 'مؤثرات وموسيقى',
-      AssetCategory.art2d => 'فن 2D وأيقونات وواجهات',
-      AssetCategory.fonts => 'خطوط، ومنها عربية',
-      AssetCategory.templates => 'قوالب ومحرّكات',
+      AssetCategory.models3d => tr('موديلات وبيئات 3D'),
+      AssetCategory.audio => tr('مؤثرات وموسيقى'),
+      AssetCategory.art2d => tr('فن 2D وأيقونات وواجهات'),
+      AssetCategory.fonts => tr('خطوط، ومنها عربية'),
+      AssetCategory.templates => tr('قوالب ومحرّكات'),
     };
 
 class AssetEntry {
@@ -32,12 +33,18 @@ class AssetEntry {
   });
 
   String get licenceLine =>
-      '$licence · ${commercial ? 'استخدام تجاري مسموح' : 'تجاري ممنوع'} · ${attribution ? 'نسب المؤلف مطلوب' : 'بلا نسب'}';
+      '$licence · ${commercial ? 'استخدام تجاري مسموح' : 'تجاري ممنوع'} · ${attribution ? 'نسب المؤلف مطلوب' : 'بلا نسب'}'; // l10n:content
+
+  /// نفس السطر للواجهة: يُترجم إلى الإنجليزية عند اختيارها.
+  String get licenceLineUi =>
+      '$licence · ${tr(commercial ? 'استخدام تجاري مسموح' : 'تجاري ممنوع')} · '
+      '${tr(attribution ? 'نسب المؤلف مطلوب' : 'بلا نسب')}';
 }
 
 const List<AssetEntry> assetLibrary = [
   // ── 3D ─────────────────────────────────────────────────────────────
   AssetEntry(
+    // l10n:data
     name: 'KayKit — حزم شخصيات وبيئات',
     provider: 'KayKit',
     url: 'https://kaylousberg.itch.io/kaykit-adventurers',
@@ -45,9 +52,11 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.models3d,
+    // l10n:data
     note: 'الصفحة تقول بالحرف: مجاني للاستخدام الشخصي والتجاري، بلا نسب، CC0. صيغ FBX و GLTF.',
   ),
   AssetEntry(
+    // l10n:data
     name: 'Kenney — أصول 3D',
     provider: 'Kenney',
     url: 'https://kenney.nl/assets?q=3d',
@@ -55,10 +64,12 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.models3d,
+    // l10n:data
     note: 'صفحة الدعم: كل أصول kenney.nl ملك عام CC0، والنسب غير مطلوب.',
   ),
   // ── 2D / واجهات ────────────────────────────────────────────────────
   AssetEntry(
+    // l10n:data
     name: 'Kenney UI Pack (٤٣٠ أصلاً)',
     provider: 'Kenney',
     url: 'https://kenney.nl/assets/ui-pack',
@@ -66,6 +77,7 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.art2d,
+    // l10n:data
     note: 'أزرار ولوحات وشرائح جاهزة؛ صفحة الأصل مكتوب عليها CC0 License.',
   ),
   AssetEntry(
@@ -76,6 +88,7 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: true,
     category: AssetCategory.art2d,
+    // l10n:data
     note: 'آلاف الأيقونات؛ النسب مطلوب بصيغة «Icons made by …».',
   ),
   AssetEntry(
@@ -86,6 +99,7 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: true,
     category: AssetCategory.art2d,
+    // l10n:data
     note: 'أيقونات خطية نظيفة؛ ISC بيطلب إبقاء نص الترخيص.',
   ),
   AssetEntry(
@@ -96,10 +110,12 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.art2d,
+    // l10n:data
     note: 'مدمجة أصلاً في Flutter؛ الترخيص Apache 2.0.',
   ),
   // ── صوت ────────────────────────────────────────────────────────────
   AssetEntry(
+    // l10n:data
     name: 'Kenney — مؤثرات صوتية',
     provider: 'Kenney',
     url: 'https://kenney.nl/assets?q=audio',
@@ -107,26 +123,33 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.audio,
+    // l10n:data
     note: 'مؤثرات قصيرة جاهزة؛ نفس سياسة الموقع CC0.',
   ),
   AssetEntry(
+    // l10n:data
     name: 'OpenGameArt — مجموعة CC0',
     provider: 'OpenGameArt',
     url: 'https://opengameart.org/content/cc0-music-0',
+    // l10n:data
     licence: 'CC0 (لكل أصل رخصته)',
     commercial: true,
     attribution: false,
     category: AssetCategory.audio,
+    // l10n:data
     note: 'الترخيص لكل أصل على صفحته — يجب التأكد منه قبل الاستخدام؛ وهناك أصناف CC-BY كذلك.',
   ),
   AssetEntry(
+    // l10n:data
     name: 'Freesound — أصوات CC0',
     provider: 'Freesound',
     url: 'https://freesound.org/help/faq/',
+    // l10n:data
     licence: 'CC0 (مع فلتر CC-BY)',
     commercial: true,
     attribution: false,
     category: AssetCategory.audio,
+    // l10n:data
     note: 'فلتر الرخصة موجود بالبحث؛ CC0 بلا نسب، CC-BY بنسب.',
   ),
   // ── خطوط ───────────────────────────────────────────────────────────
@@ -138,6 +161,7 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.fonts,
+    // l10n:data
     note: 'خط عربي حديث بلا أسنان، مناسب للواجهات والأرقام.',
   ),
   AssetEntry(
@@ -148,6 +172,7 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.fonts,
+    // l10n:data
     note: 'خط عربي هندسي واضح، أوزانه متعددة.',
   ),
   AssetEntry(
@@ -158,6 +183,7 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.fonts,
+    // l10n:data
     note: 'نسخ تقليدي، مناسب للنصوص الطويلة.',
   ),
   // ── قوالب ──────────────────────────────────────────────────────────
@@ -169,6 +195,7 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: true,
     category: AssetCategory.templates,
+    // l10n:data
     note: 'محرّك ألعاب 2D لـFlutter؛ MIT بيطلب إبقاء نص الترخيص.',
   ),
 ];
@@ -179,6 +206,7 @@ List<AssetEntry> libraryFor(AssetCategory c) =>
 /// نص بينحط بمطالبة القسم، بلائحة الأصول المسموحة وترخيصها.
 String libraryPrompt(List<AssetCategory> cats) {
   final b = StringBuffer();
+  // l10n:content
   b.writeln('مكتبة الأصول المتاحة (استخدم أسماء من هذه القائمة فقط):');
   for (final c in cats) {
     for (final e in libraryFor(c)) {
@@ -186,6 +214,7 @@ String libraryPrompt(List<AssetCategory> cats) {
     }
   }
   b.writeln(
+      // l10n:content
       'إن احتجت أصلًا غير موجود في القائمة، قل صراحة «غير موجود في المكتبة»، ولا تخترع مصدرًا ولا رابطًا.');
   return b.toString();
 }

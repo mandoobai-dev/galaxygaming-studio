@@ -26,11 +26,17 @@ String kindOf(String name) {
 
 /// ما يقبله كل قسم — تُعرض في المكان الفارغ ليعرف المستخدم ما يرفعه.
 const Map<String, String> deptAccepts = {
+  // l10n:data
   'design': 'نص أو مستند تصميم',
+  // l10n:data
   'code': 'ملفات كود، مشروع مضغوط، أو مقتطف',
+  // l10n:data
   'art': 'صور مرجعية',
+  // l10n:data
   'audio': 'ملفات صوت',
+  // l10n:data
   'quality': 'لقطات شاشة أو ملاحظات',
+  // l10n:data
   'shared': 'ورقة الأسلوب والصورة المرجعية',
 };
 
@@ -47,6 +53,7 @@ bool deptAcceptsKind(String deptId, String kind) =>
     (_deptKinds[deptId] ?? const []).contains(kind);
 
 String _clip(String s, [int max = 20000]) =>
+    // l10n:content
     s.length <= max ? s : '${s.substring(0, max)}\n… (الباقي مختصر)';
 
 /// نص من ملفات الزيب — بس الملفات النصية، وبحد أقصى معقول.

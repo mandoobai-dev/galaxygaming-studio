@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'net.dart';
+import 'l10n.dart';
 
 /// سير عمل اللعبة: بيتحط لمستودع المشروع، وبيبني المجلد اللي فيه اللعبة.
 /// النسخة العامة من المستودع بتخلي دقائق Actions مجانية بلا حد.
@@ -57,6 +58,29 @@ jobs:
             games/$slug/build/app/outputs/flutter-apk/app-release.apk
             games/$slug/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+      - name: Build web for screenshots
+        run: |
+          if [ ! -d web ]; then
+            cp lib/main.dart /tmp/main.dart.web.bak
+            flutter create --platforms=web --project-name game .
+            cp /tmp/main.dart.web.bak lib/main.dart
+          fi
+          flutter build web --release
+      - name: Capture real screenshots from the running app
+        run: |
+          mkdir -p screenshots
+          python3 -m http.server 8080 --directory build/web > /tmp/http.log 2>&1 &
+          sleep 2
+          npm init -y > /dev/null 2>&1
+          npm i --no-save puppeteer-core@23 > /dev/null 2>&1
+          node tool/screenshot.mjs http://localhost:8080 screenshots
+      - name: Keep the screenshots with the project
+        run: |
+          git config user.name "studio-bot"
+          git config user.email "studio-bot@users.noreply.github.com"
+          git add screenshots
+          git commit -m "screenshots: run \${{ github.run_number }}" || echo "no screenshot changes"
+          git push || echo "screenshots not pushed"
       - name: Package the source
         run: |
           zip -r "\$RUNNER_TEMP/$slug-source.zip" . -x 'build/*' '.dart_tool/*' '.git/*'
@@ -68,6 +92,7 @@ jobs:
           files: |
             games/$slug/build/app/outputs/flutter-apk/app-release.apk
             games/$slug/build/app/outputs/bundle/release/app-release.aab
+            games/$slug/screenshots/*.png
             \${{ runner.temp }}/$slug-source.zip
 
   pages:
@@ -234,7 +259,7 @@ class GitHubClient {
     final r = await transport.get('$apiBase/user', _headers);
     final j = _json(r);
     if (j is! Map || j['login'] is! String) {
-      throw ApiException('رد غير مفهوم من GitHub.');
+      throw ApiException(tr('رد غير مفهوم من GitHub.'));
     }
     return GitHubUser(j['login'] as String);
   }
@@ -250,27 +275,26 @@ class GitHubClient {
   /// بيرمي استثناء واضح إذا ما قدر — ما في كتابة صامتة على المستودع العام.
   Future<void> ensurePrivateRepo(String repo) async {
     if (!repo.contains('/')) {
-      throw ApiException('اسم مستودع العمل غير صالح: $repo');
+      throw ApiException(tr('اسم مستودع العمل غير صالح: $repo'));
     }
     final r = await transport.get('$apiBase/repos/$repo', _headers);
     if (r.status == 200) {
       final j = _json(r);
       if (j is Map && j['private'] == false) {
         throw ApiException(
-            'المستودع $repo موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — '
-            'غيّره لخاص أو امسحه وبينشئ التطبيق واحد خاص.');
+            tr('المستودع $repo موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — ' 'غيّره لخاص أو امسحه وبينشئ التطبيق واحد خاص.'));
       }
       return;
     }
     if (r.status != 404) {
-      throw ApiException('ما قدرت أتحقق من مستودع العمل (HTTP ${r.status}).');
+      throw ApiException(tr('ما قدرت أتحقق من مستودع العمل (HTTP ${r.status}).'));
     }
     final name = repo.split('/').last;
     final created = await transport.post('$apiBase/user/repos', _headers,
         jsonEncode({'name': name, 'private': true, 'auto_init': true}));
     if (created.status < 200 || created.status >= 300) {
       throw ApiException(
-          'ما قدرت أنشئ مستودع العمل الخاص $repo (HTTP ${created.status}).');
+          tr('ما قدرت أنشئ مستودع العمل الخاص $repo (HTTP ${created.status}).'));
     }
   }
 
@@ -290,7 +314,7 @@ class GitHubClient {
     if (j is Map && j['object'] is Map && (j['object'] as Map)['sha'] is String) {
       return (j['object'] as Map)['sha'] as String;
     }
-    throw ApiException('ما لقيت الفرع $branch — المستودع لازم يكون فيه ملف واحد على الأقل.');
+    throw ApiException(tr('ما لقيت الفرع $branch — المستودع لازم يكون فيه ملف واحد على الأقل.'));
   }
 
   Future<String> _headTree(String repo, String commitSha) async {
@@ -300,7 +324,7 @@ class GitHubClient {
     if (j is Map && j['tree'] is Map && (j['tree'] as Map)['sha'] is String) {
       return (j['tree'] as Map)['sha'] as String;
     }
-    throw ApiException('ما قدرت أقرأ شجرة الكوميت.');
+    throw ApiException(tr('ما قدرت أقرأ شجرة الكوميت.'));
   }
 
   /// يكتب كل الملفات بكوميت واحد على الفرع.
@@ -355,7 +379,7 @@ class GitHubClient {
       );
       final bj = _json(blob);
       if (bj is! Map || bj['sha'] is! String) {
-        throw ApiException('ما قدرت أكتب ملف ${e.key}.');
+        throw ApiException(tr('ما قدرت أكتب ملف ${e.key}.'));
       }
       entries.add({
         'path': e.key,
@@ -375,7 +399,7 @@ class GitHubClient {
     );
     final tj = _json(treeRes);
     if (tj is! Map || tj['sha'] is! String) {
-      throw ApiException('ما قدرت أبني الشجرة.');
+      throw ApiException(tr('ما قدرت أبني الشجرة.'));
     }
 
     final commitRes = await transport.post(
@@ -389,7 +413,7 @@ class GitHubClient {
     );
     final cj = _json(commitRes);
     if (cj is! Map || cj['sha'] is! String) {
-      throw ApiException('ما قدرت أسجّل الكوميت.');
+      throw ApiException(tr('ما قدرت أسجّل الكوميت.'));
     }
 
     if (parent == null) {
@@ -470,12 +494,12 @@ class GitHubClient {
     if (first.status >= 300 && first.status < 400 && first.location.isNotEmpty) {
       final file = await transport.get(first.location, const {});
       if (file.status < 200 || file.status >= 300) {
-        throw ApiException('سجل البناء غير متاح (HTTP ${file.status}).');
+        throw ApiException(tr('سجل البناء غير متاح (HTTP ${file.status}).'));
       }
       return file.body;
     }
     if (first.status < 200 || first.status >= 300) {
-      throw ApiException('سجل البناء غير متاح (HTTP ${first.status}).');
+      throw ApiException(tr('سجل البناء غير متاح (HTTP ${first.status}).'));
     }
     return first.body;
   }
@@ -568,13 +592,13 @@ class GitHubClient {
 String githubError(int status, dynamic json, String body) {
   if (json is Map && json['message'] is String) {
     final m = json['message'] as String;
-    if (status == 401) return 'التوكن مرفوض (401) — تأكد إنه صحيح وما انتهت صلاحيته.';
-    if (status == 403) return 'GitHub رفض الطلب (403): $m';
-    if (status == 404) return 'ما لقيت المستودع (404) — تأكد من الاسم والملكية.';
-    if (status == 422) return 'GitHub ما قبل الطلب (422): $m';
+    if (status == 401) return tr('التوكن مرفوض (401) — تأكد إنه صحيح وما انتهت صلاحيته.');
+    if (status == 403) return tr('GitHub رفض الطلب (403): $m');
+    if (status == 404) return tr('ما لقيت المستودع (404) — تأكد من الاسم والملكية.');
+    if (status == 422) return tr('GitHub ما قبل الطلب (422): $m');
     return 'HTTP $status — $m';
   }
-  return 'HTTP $status من GitHub.';
+  return tr('HTTP $status من GitHub.');
 }
 
 /// يطلّع أكبر بلوك كود بلغة معيّنة من نص القسم.
@@ -607,6 +631,7 @@ String privacyPolicyHtml(String gameName, List<String> permissions) {
   final safeName = gameName.replaceAll('<', '').replaceAll('>', '');
   final hasPerms = permissions.isNotEmpty;
   final permList = permissions.map((p) => '<li>$p</li>').join();
+  // l10n:content
   return '''
 <!doctype html>
 <html lang="ar" dir="rtl">
@@ -663,9 +688,101 @@ ${hasPerms ? '<p>اللعبة بتطلب الأذونات التالية فقط:
 /// إذا كان شرطياً أو قراره له هو.
 /// المصادر: support.google.com/googleplay/android-developer/answer/9859152 (حدود النصوص)
 /// و 9866151 (الأصول) و 9859455 (صفحة App content).
+// l10n:content — نصوص تُكتب في ملفات المستودع، ليست نصوص واجهة.
+// l10n:content
+/// حزمة الرفع بضغطة: كل ما يحتاجه رفع واحد على Play في مجلد واحد، بلا وعود.
+///
+// l10n:content
+/// التطبيق لا يرفع إلى Play Console بنفسه — لا يوجد تكامل مع Play Developer API.
+// l10n:content
+/// ما يفعله: يجمع الحزمة (AAB) والنصوص والصور في مكان واحد، ويفتح صفحة الرفع.
+Map<String, String> playUploadFiles({
+  required String slug,
+  required String name,
+  required String storeTextAr,
+  required String storeTextEn,
+  required List<String> screenshots,
+  required String aabUrl,
+  required String releaseUrl,
+  String privacyUrl = '',
+}) {
+  final shots = screenshots.isEmpty
+      // l10n:content
+      ? '- لا توجد صور بعد. تُصوَّر تلقائيًا مع كل بناء وتُرفع في مجلد screenshots.'
+      : screenshots.map((s) => '- $s').join('\n');
+
+  final listing = StringBuffer()
+    // l10n:content
+    ..writeln('# نص صفحة المتجر — $name')
+    ..writeln()
+    // l10n:content
+    ..writeln('## بالعربية')
+    ..writeln()
+    ..writeln(storeTextAr.trim().isEmpty
+        // l10n:content
+        ? 'لم يكتب قسم الجودة نص المتجر بعد. شغّل القسم الخامس ثم أعد تجهيز الحزمة.'
+        : storeTextAr.trim())
+    ..writeln()
+    ..writeln('## In English')
+    ..writeln()
+    ..writeln(storeTextEn.trim().isEmpty
+        ? 'The quality department has not written the store text yet. Run it, then rebuild the pack.'
+        : storeTextEn.trim());
+
+  final readme = StringBuffer();
+  // l10n:content
+  readme.writeln('# رفع $name على Google Play — حزمة واحدة');
+  readme.writeln();
+  readme.writeln(
+      // l10n:content
+      'كل ما تحتاجه للرفع هنا. التطبيق لا يرفع إلى Play بنفسه؛ يجهّز الملفات ويفتح صفحة الرفع.');
+  readme.writeln();
+  // l10n:content
+  readme.writeln('## ١) الملفات');
+  readme.writeln(
+      // l10n:content
+      '- حزمة التطبيق (AAB): ${aabUrl.isEmpty ? 'لسه ما انبنى — ابنِ من صفحة المشروع أولًا.' : aabUrl}');
+  readme.writeln(
+      // l10n:content
+      '- صفحة الإصدار: ${releaseUrl.isEmpty ? 'لا يوجد إصدار بعد.' : releaseUrl}');
+  // l10n:content
+  readme.writeln('- نص المتجر: listing.md في هذا المجلد');
+  readme.writeln(
+      // l10n:content
+      '- الصور: ${screenshots.isEmpty ? 'لا توجد' : '${screenshots.length} صورة، بأسماء ملفاتها أدناه'}');
+  if (privacyUrl.isNotEmpty) {
+    // l10n:content
+    readme.writeln('- سياسة الخصوصية: $privacyUrl');
+  }
+  readme.writeln();
+  // l10n:content
+  readme.writeln('## ٢) الصور');
+  readme.writeln(shots);
+  readme.writeln();
+  // l10n:content
+  readme.writeln('## ٣) خطوات الرفع');
+  // l10n:content
+  readme.writeln('1. افتح Play Console ← تطبيقك ← Production ← Create new release.');
+  // l10n:content
+  readme.writeln('2. ارفع ملف AAB من الرابط أعلاه.');
+  // l10n:content
+  readme.writeln('3. الصق نص المتجر من listing.md.');
+  // l10n:content
+  readme.writeln('4. ارفع الصور من مجلد screenshots في المستودع.');
+  // l10n:content
+  readme.writeln('5. أكمل Data safety وContent rating، ثم أرسل للمراجعة.');
+
+  return {
+    'play/$slug/README.md': readme.toString(),
+    'play/$slug/listing.md': listing.toString(),
+  };
+}
+
 String playPackReadme(String slug, String title, String privacyUrl) {
   final name = title.trim().isEmpty ? slug : title.trim();
+  // l10n:content
   final short = '$name — جولة قصيرة، وهدف واضح، بلا تعقيد.';
+  // l10n:content
   final full = '''
 $name لعبة قصيرة على الجوال: جولة ورا جولة، هدف واحد واضح، وتقدّم بتحسّه من أول دقيقة.
 
@@ -679,6 +796,7 @@ $name لعبة قصيرة على الجوال: جولة ورا جولة، هدف
   final shortCut = short.length > 80 ? short.substring(0, 80) : short;
   final fullCut = full.length > 4000 ? full.substring(0, 4000) : full;
 
+  // l10n:content
   return '''
 # حزمة رفع Google Play — $name
 
@@ -760,14 +878,61 @@ class BuildPlan {
 }
 
 /// يبني ملفات اللعبة جوا المستودع: كل لعبة بمجلدها، وسير عملها جنبها.
+/// سكربت الصور: يفتح التطبيق المبني للويب في كروم بلا واجهة، ويصوّره بمقاس
+/// تلفون حقيقي (1080×2400). صور حقيقية من التطبيق نفسه، لا رسم يدوي.
+// l10n:content — سكربت JS يُسلَّم مع المشروع، وليس نص واجهة.
+const String screenshotScript = r"""
+import puppeteer from 'puppeteer-core';
+import { mkdirSync } from 'fs';
+
+const url = process.argv[2] || 'http://localhost:8080';
+const out = process.argv[3] || 'screenshots';
+mkdirSync(out, { recursive: true });
+
+const chrome = process.env.CHROME_PATH || '/usr/bin/google-chrome';
+const browser = await puppeteer.launch({
+  executablePath: chrome,
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--hide-scrollbars'],
+});
+const page = await browser.newPage();
+await page.setViewport({ width: 360, height: 800, deviceScaleFactor: 3 });
+
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text());
+});
+
+await page.goto(url, { waitUntil: 'networkidle0', timeout: 90000 });
+await new Promise((r) => setTimeout(r, 2500));
+await page.screenshot({ path: `${out}/phone-1.png` });
+
+// لمسة في وسط الشاشة: نشوف استجابة اللعبة الحقيقية، ثم ننتظر ونصوّر.
+await page.mouse.click(180, 400);
+await new Promise((r) => setTimeout(r, 1200));
+await page.screenshot({ path: `${out}/phone-2.png` });
+
+await new Promise((r) => setTimeout(r, 2500));
+await page.screenshot({ path: `${out}/phone-3.png` });
+
+await browser.close();
+
+if (errors.length) {
+  console.error('أخطاء في صفحة اللعبة أثناء التصوير:');
+  for (const e of errors.slice(0, 10)) console.error(' - ' + e);
+  process.exit(2);
+}
+console.log('صور حقيقية: ' + out);
+""";
+
 BuildPlan planRepoFiles(String codeOutput, String slug,
     {String projectJson = ''}) {
   final dart = extractBlock(codeOutput, ['dart']);
   if (dart == null || dart.trim().length < 20) {
-    return const BuildPlan(
+    return BuildPlan(
       files: {},
       error:
-          'قسم البرمجة ما استرجاع بلوك ```dart فيه كود main.dart. أعد تشغيله أو اطلب منه كود كامل.',
+          tr('قسم البرمجة ما استرجاع بلوك ```dart فيه كود main.dart. أعد تشغيله أو اطلب منه كود كامل.'),
     );
   }
   final yaml = extractBlock(codeOutput, ['yaml', 'yml']);
@@ -780,8 +945,10 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
       '$base/pubspec.yaml': pubspec,
       '$base/lib/main.dart': dart,
       '$base/README.md':
+          // l10n:content
           '# $slug\n\nبُنيت هذه اللعبة من مخرجات قسم البرمجة، وتُبنى تلقائيًّا على GitHub Actions.\n',
       '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\n',
+      '$base/tool/screenshot.mjs': screenshotScript,
       workflowPath: gameWorkflow(slug),
       if (projectJson.isNotEmpty) 'projects/$slug.json': projectJson,
       'privacy/$slug.html': privacyPolicyHtml(slug, const []),

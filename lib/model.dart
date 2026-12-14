@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'manifest.dart';
+import 'l10n.dart';
 
 /// المزوّدون الخمسة اللي بيشتغل عليهم الاستوديو.
 enum ProviderKind { openai, anthropic, gemini, deepseek, custom }
@@ -10,7 +11,7 @@ String providerLabel(ProviderKind k) => switch (k) {
       ProviderKind.anthropic => 'Claude · Anthropic',
       ProviderKind.gemini => 'Gemini · Google',
       ProviderKind.deepseek => 'DeepSeek',
-      ProviderKind.custom => 'رابط مخصص · Manus وغيره',
+      ProviderKind.custom => tr('رابط مخصص · Manus وغيره'),
     };
 
 String providerShort(ProviderKind k) => switch (k) {
@@ -18,7 +19,7 @@ String providerShort(ProviderKind k) => switch (k) {
       ProviderKind.anthropic => 'Claude',
       ProviderKind.gemini => 'Gemini',
       ProviderKind.deepseek => 'DeepSeek',
-      ProviderKind.custom => 'مخصص',
+      ProviderKind.custom => tr('مخصص'),
     };
 
 String providerDefaultModel(ProviderKind k) => switch (k) {
@@ -42,13 +43,13 @@ String providerKeyHint(ProviderKind k) => switch (k) {
       ProviderKind.anthropic => 'sk-ant-...',
       ProviderKind.gemini => 'AIza...',
       ProviderKind.deepseek => 'sk-...',
-      ProviderKind.custom => 'مفتاح الخدمة',
+      ProviderKind.custom => tr('مفتاح الخدمة'),
     };
 
 /// ملاحظة تظهر جنب خانة المفتاح — قبل لصق المفتاح، لا بعده.
 String providerFreeNote(ProviderKind k) => switch (k) {
       ProviderKind.gemini =>
-        'الطبقة المجانية في Gemini تستخدم محتواك لتحسين منتجات Google. إن لم ترغب في ذلك، يلزم مفتاح مدفوع.',
+        tr('الطبقة المجانية في Gemini تستخدم محتواك لتحسين منتجات Google. إن لم ترغب في ذلك، يلزم مفتاح مدفوع.'),
       _ => '',
     };
 
@@ -135,9 +136,9 @@ enum ProjectType { game, app, tool }
 
 extension ProjectTypeInfo on ProjectType {
   String get labelAr => switch (this) {
-        ProjectType.game => 'لعبة',
-        ProjectType.app => 'تطبيق',
-        ProjectType.tool => 'أداة',
+        ProjectType.game => tr('لعبة'),
+        ProjectType.app => tr('تطبيق'),
+        ProjectType.tool => tr('أداة'),
       };
   String get labelEn => switch (this) {
         ProjectType.game => 'Game',
@@ -147,10 +148,13 @@ extension ProjectTypeInfo on ProjectType {
   /// الوصف اللي يدخل في مطالبة كل قسم.
   String get promptLine => switch (this) {
         ProjectType.game =>
+          // l10n:content
           'نوع المشروع: لعبة جوال. الحلقة الأساسية هي اللعب، والفن والصوت جزء من التجربة.',
         ProjectType.app =>
+          // l10n:content
           'نوع المشروع: تطبيق جوال. الهدف خدمة وظيفة محددة للمستخدم، ولا يشترط فن ولا صوت.',
         ProjectType.tool =>
+          // l10n:content
           'نوع المشروع: أداة جوال. الهدف إنجاز مهمة سريعة بدقة، والواجهة عملية لا استعراضية.',
       };
   /// الأقسام التي تعمل افتراضيًا لهذا النوع.
@@ -488,10 +492,10 @@ String todayKey([DateTime? now]) {
 enum StageStatus { pending, running, done, failed }
 
 String stageStatusLabel(StageStatus s) => switch (s) {
-      StageStatus.pending => 'بالانتظار',
-      StageStatus.running => 'قيد التشغيل',
-      StageStatus.done => 'انتهى',
-      StageStatus.failed => 'وقف',
+      StageStatus.pending => tr('بالانتظار'),
+      StageStatus.running => tr('قيد التشغيل'),
+      StageStatus.done => tr('انتهى'),
+      StageStatus.failed => tr('وقف'),
     };
 
 class StageRun {
@@ -581,7 +585,7 @@ class ReviewRound {
   String get label {
     final hh = at.hour.toString().padLeft(2, '0');
     final mm = at.minute.toString().padLeft(2, '0');
-    return 'مراجعة $n · $hh:$mm';
+    return tr('مراجعة $n · $hh:$mm');
   }
 
   Map<String, dynamic> toJson() => {
@@ -635,9 +639,9 @@ class DeptFile {
   bool get isAudio => kind == 'audio';
 
   String get sizeLabel {
-    if (bytes < 1024) return '$bytes بايت';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} ك.ب';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} م.ب';
+    if (bytes < 1024) return tr('$bytes بايت');
+    if (bytes < 1024 * 1024) return tr('${(bytes / 1024).toStringAsFixed(0)} ك.ب');
+    return tr('${(bytes / (1024 * 1024)).toStringAsFixed(1)} م.ب');
   }
 
   Map<String, dynamic> toJson() => {
@@ -678,10 +682,10 @@ class ProjectVersion {
   });
 
   String get label {
-    final who = trigger == 'all' ? 'إعادة بناء كاملة' : 'قسم ${trigger}';
+    final who = trigger == 'all' ? tr('إعادة بناء كاملة') : tr('قسم ${trigger}');
     final hh = at.hour.toString().padLeft(2, '0');
     final mm = at.minute.toString().padLeft(2, '0');
-    return 'نسخة $n · $who · $hh:$mm';
+    return tr('نسخة $n · $who · $hh:$mm');
   }
 
   Map<String, dynamic> toJson() => {

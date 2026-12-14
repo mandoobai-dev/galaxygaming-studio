@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'l10n.dart';
 
 /// بلاغ عن مخرج مولّد بالذكاء الاصطناعي.
 ///
@@ -51,11 +52,11 @@ class ReportRecord {
 }
 
 /// أسباب جاهزة، وأي بلاغ يقبل سببًا حرًّا أيضًا.
-const List<String> reportReasons = [
-  'محتوى مسيء أو غير لائق',
-  'محتوى خطير أو مؤذٍ',
-  'معلومة خاطئة عني أو عن غيري',
-  'سبب آخر',
+final List<String> reportReasons = [
+  tr('محتوى مسيء أو غير لائق'),
+  tr('محتوى خطير أو مؤذٍ'),
+  tr('معلومة خاطئة عني أو عن غيري'),
+  tr('سبب آخر'),
 ];
 
 class ReportStore {

@@ -3,6 +3,7 @@ import 'package:local_auth/local_auth.dart';
 
 import '../lock.dart';
 import '../theme.dart';
+import '../l10n.dart';
 
 /// شاشة القفل عند فتح التطبيق: أربعة أرقام، وبصمة إن اختارها.
 /// لا حساب ولا خادم — التحقق كله على الجهاز.
@@ -39,7 +40,7 @@ class _LockPageState extends State<LockPage> {
     final auth = LocalAuthentication();
     try {
       final ok = await auth.authenticate(
-        localizedReason: 'افتح استوديو الألعاب',
+        localizedReason: tr('افتح استوديو الألعاب'),
         biometricOnly: true,
         persistAcrossBackgrounding: true,
       );
@@ -47,7 +48,7 @@ class _LockPageState extends State<LockPage> {
     } catch (_) {
       // الجهاز بلا بصمة أو رفض النظام — يبقى الرمز.
       if (mounted) {
-        setState(() => _error = 'البصمة غير متاحة على هذا الجهاز — استخدم الرمز.');
+        setState(() => _error = tr('البصمة غير متاحة على هذا الجهاز — استخدم الرمز.'));
       }
     }
   }
@@ -82,7 +83,7 @@ class _LockPageState extends State<LockPage> {
       setState(() {
         _busy = false;
         _entered = '';
-        _error = 'الرمز غير صحيح.';
+        _error = tr('الرمز غير صحيح.');
       });
     }
   }
@@ -105,11 +106,11 @@ class _LockPageState extends State<LockPage> {
               children: [
                 const Icon(Icons.lock_rounded, size: 34, color: kAccent),
                 const SizedBox(height: 12),
-                const Text('استوديو الألعاب مقفول',
+                Text(tr('استوديو الألعاب مقفول'),
                     style:
                         TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
-                const Text('أدخل الرمز للمتابعة. التحقق على هذا الجهاز وحده.',
+                Text(tr('أدخل الرمز للمتابعة. التحقق على هذا الجهاز وحده.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5)),
                 const SizedBox(height: 20),
@@ -143,7 +144,7 @@ class _LockPageState extends State<LockPage> {
                 TextButton.icon(
                   onPressed: _busy ? null : _biometric,
                   icon: const Icon(Icons.fingerprint_rounded, size: 18),
-                  label: const Text('البصمة', style: TextStyle(fontSize: 12.5)),
+                  label: Text(tr('البصمة'), style: TextStyle(fontSize: 12.5)),
                 ),
               ],
             ),

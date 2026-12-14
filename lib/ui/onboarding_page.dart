@@ -68,7 +68,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('ما قدرنا ننشئ المشروع: $e')));
+          SnackBar(content: Text(tr('ما قدرنا ننشئ المشروع: $e'))));
     }
   }
 
@@ -97,7 +97,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     const SizedBox(width: 6),
                   ],
                   const Spacer(),
-                  Text('الخطوة ${_step + 1} من ٣',
+                  Text(tr('الخطوة ${_step + 1} من ٣'),
                       style: const TextStyle(fontSize: 11, color: kDim)),
                 ],
               ),
@@ -110,9 +110,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
               if (_step == 0) ...[
                 Text(
                     tr(switch (_type) {
-                      ProjectType.game => 'ما اسم اللعبة؟',
-                      ProjectType.app => 'ما اسم التطبيق؟',
-                      ProjectType.tool => 'ما اسم الأداة؟',
+                      ProjectType.game => tr('ما اسم اللعبة؟'),
+                      ProjectType.app => tr('ما اسم التطبيق؟'),
+                      ProjectType.tool => tr('ما اسم الأداة؟'),
                     }),
                     style: const TextStyle(
                         fontSize: 24, fontWeight: FontWeight.w800)),
@@ -136,27 +136,27 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 Text(
                   switch (_type) {
                     ProjectType.game =>
-                      'لعبة: الأقسام الخمسة تعمل، والفن والصوت جزء من التجربة.',
+                      tr('لعبة: الأقسام الخمسة تعمل، والفن والصوت جزء من التجربة.'),
                     ProjectType.app =>
-                      'تطبيق: التصميم والبرمجة والجودة. الفن والصوت اختياريان.',
+                      tr('تطبيق: التصميم والبرمجة والجودة. الفن والصوت اختياريان.'),
                     ProjectType.tool =>
-                      'أداة: التصميم والبرمجة والجودة. الفن والصوت اختياريان.',
+                      tr('أداة: التصميم والبرمجة والجودة. الفن والصوت اختياريان.'),
                   },
                   style: const TextStyle(fontSize: 11, color: kDim, height: 1.5),
                 ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _title,
-                  decoration: const InputDecoration(
-                      hintText: 'مثال: برج الأرقام',
-                      helperText: 'حرفان على الأقل',
+                  decoration: InputDecoration(
+                      hintText: tr('مثال: برج الأرقام'),
+                      helperText: tr('حرفان على الأقل'),
                       isDense: true),
                 ),
               ],
               if (_step == 1) ...[
                 Text(tr(_type == ProjectType.game
-                    ? 'اكتب الفكرة في جملتين'
-                    : 'ما الذي يفعله هذا المنتج؟'),
+                    ? tr('اكتب الفكرة في جملتين')
+                    : tr('ما الذي يفعله هذا المنتج؟')),
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
@@ -168,8 +168,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   minLines: 4,
                   maxLines: 8,
                   onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(
-                      hintText: 'لعبة قصيرة: جولة، ونقاط، وترقية.', isDense: true),
+                  decoration: InputDecoration(
+                      hintText: tr('لعبة قصيرة: جولة، ونقاط، وترقية.'), isDense: true),
                 ),
               ],
               if (_step == 2) ...[
@@ -177,9 +177,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
-                _SummaryRow(label: 'الاسم', value: _title.text.trim()),
+                _SummaryRow(label: tr('الاسم'), value: _title.text.trim()),
                 const SizedBox(height: 8),
-                _SummaryRow(label: 'الفكرة', value: _idea.text.trim()),
+                _SummaryRow(label: tr('الفكرة'), value: _idea.text.trim()),
                 const SizedBox(height: 16),
                 Text(tr('بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب.'),
                   style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
@@ -217,7 +217,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                 _finish();
                               }
                             },
-                      child: Text(_step < 2 ? 'التالي' : 'ابدأ'),
+                      child: Text(_step < 2 ? tr('التالي') : tr('ابدأ')),
                     ),
                   ),
                 ],

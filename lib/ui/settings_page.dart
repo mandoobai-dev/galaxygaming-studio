@@ -15,6 +15,7 @@ import '../net.dart';
 import '../main.dart';
 import '../store.dart';
 import '../theme.dart';
+import '../l10n.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -89,31 +90,31 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Future<void> _setPin() async {
-    final pin = await _askPin('اختر رمزًا من أربعة أرقام', confirm: true);
+    final pin = await _askPin(tr('اختر رمزًا من أربعة أرقام'), confirm: true);
     if (pin == null) return;
     await _lock.setPin(pin, biometric: _lockBio);
     await _loadLock();
   }
 
   Future<void> _askPinThenSet() async {
-    final current = await _askPin('أدخل الرمز الحالي');
+    final current = await _askPin(tr('أدخل الرمز الحالي'));
     if (current == null) return;
     if (!await _lock.verifyPin(current)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('الرمز الحالي غير صحيح.')));
+          SnackBar(content: Text(tr('الرمز الحالي غير صحيح.'))));
       return;
     }
     await _setPin();
   }
 
   Future<void> _askPinThenDisable() async {
-    final current = await _askPin('أدخل الرمز الحالي لإطفاء القفل');
+    final current = await _askPin(tr('أدخل الرمز الحالي لإطفاء القفل'));
     if (current == null) return;
     if (!await _lock.verifyPin(current)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('الرمز الحالي غير صحيح.')));
+          SnackBar(content: Text(tr('الرمز الحالي غير صحيح.'))));
       return;
     }
     await _lock.disable();
@@ -141,8 +142,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 keyboardType: TextInputType.number,
                 maxLength: 4,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                    labelText: 'الرمز', counterText: '', isDense: true),
+                decoration: InputDecoration(
+                    labelText: tr('الرمز'), counterText: '', isDense: true),
               ),
               if (confirm) ...[
                 const SizedBox(height: 10),
@@ -152,8 +153,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   keyboardType: TextInputType.number,
                   maxLength: 4,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(
-                      labelText: 'أعد الرمز', counterText: '', isDense: true),
+                  decoration: InputDecoration(
+                      labelText: tr('أعد الرمز'), counterText: '', isDense: true),
                 ),
               ],
               if (error.isNotEmpty) ...[
@@ -166,21 +167,21 @@ class _SettingsPageState extends State<SettingsPage> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('إلغاء')),
+                child: Text(tr('إلغاء'))),
             FilledButton(
               onPressed: () {
                 final a = first.text.trim();
                 if (!isValidPin(a)) {
-                  setLocal(() => error = 'الرمز أربعة أرقام.');
+                  setLocal(() => error = tr('الرمز أربعة أرقام.'));
                   return;
                 }
                 if (confirm && a != second.text.trim()) {
-                  setLocal(() => error = 'الرمزان غير متطابقين.');
+                  setLocal(() => error = tr('الرمزان غير متطابقين.'));
                   return;
                 }
                 Navigator.of(ctx).pop(a);
               },
-              child: const Text('حفظ'),
+              child: Text(tr('حفظ')),
             ),
           ],
         ),
@@ -236,7 +237,7 @@ class _SettingsPageState extends State<SettingsPage> {
         context: context,
         builder: (ctx) => AlertDialog(
           backgroundColor: kCard,
-          title: Text('المفتاح يعمل · ${models.length} موديل'),
+          title: Text(tr('المفتاح يعمل · ${models.length} موديل')),
           content: SizedBox(
             width: double.maxFinite,
             height: 360,
@@ -255,7 +256,7 @@ class _SettingsPageState extends State<SettingsPage> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: Text('سكّر')),
+                child: Text(tr('سكّر'))),
           ],
         ),
       );
@@ -264,7 +265,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (!mounted) return;
       setState(() => _checking.remove(k));
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('ما اشتغل: $e'),
+        content: Text(tr('ما اشتغل: $e')),
         duration: const Duration(seconds: 7),
       ));
     }
@@ -273,12 +274,12 @@ class _SettingsPageState extends State<SettingsPage> {
   Future<void> _checkGithub() async {
     final gh = _github();
     if (!gh.ready) {
-      setState(() => _ghStatus = 'أدخل التوكن واسم المستودع أولًا (owner/repo).');
+      setState(() => _ghStatus = tr('أدخل التوكن واسم المستودع أولًا (owner/repo).'));
       return;
     }
     setState(() {
       _ghChecking = true;
-      _ghStatus = 'بجرّب…';
+      _ghStatus = tr('بجرّب…');
     });
     final client = GitHubClient(IoTransport(), gh.token);
     try {
@@ -288,15 +289,14 @@ class _SettingsPageState extends State<SettingsPage> {
       setState(() {
         _ghChecking = false;
         _ghStatus = exists
-            ? 'التوكن يعمل لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} موجود.'
-            : 'التوكن يعمل لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} غير موجود. '
-                'أنشئه مرة وحدة من المتصفح (فاضي، ومع README) وبعدها ارجع هون.';
+            ? tr('التوكن يعمل لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} موجود.')
+            : tr('التوكن يعمل لحساب ${user.login} · المستودع ${gh.owner}/${gh.name} غير موجود. ' 'أنشئه مرة وحدة من المتصفح (فاضي، ومع README) وبعدها ارجع هون.');
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _ghChecking = false;
-        _ghStatus = 'ما اشتغل: $e';
+        _ghStatus = tr('ما اشتغل: $e');
       });
     }
   }
@@ -306,7 +306,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final messenger = ScaffoldMessenger.of(context);
     await Clipboard.setData(ClipboardData(text: p.encode()));
     messenger.showSnackBar(SnackBar(
-      content: Text('انتسخ مشروع «${p.title}» — ${p.encode().length} حرف. الصقه بأي مكان تريد.'),
+      content: Text(tr('انتسخ مشروع «${p.title}» — ${p.encode().length} حرف. الصقه بأي مكان تريد.')),
     ));
   }
 
@@ -319,36 +319,37 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
-        title: Text('استيراد مشروع'),
+        title: Text(tr('استيراد مشروع')),
         content: TextField(
           controller: ctrl,
           minLines: 4,
           maxLines: 10,
-          decoration: const InputDecoration(
-            hintText: 'الصق نص المشروع المصدَّر هنا',
+          decoration: InputDecoration(
+            hintText: tr('الصق نص المشروع المصدَّر هنا'),
             isDense: true,
           ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('إلغاء')),
+              child: Text(tr('إلغاء'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text('استورد')),
+              child: Text(tr('استورد'))),
         ],
       ),
     );
     if (ok != true) return;
     try {
       final p = Project.decode(ctrl.text.trim());
+      // l10n:content
       if (p.title.isEmpty) throw const FormatException('بدون اسم');
       await app.upsertProject(p);
       messenger.showSnackBar(
-          SnackBar(content: Text('انستورد مشروع «${p.title}».')));
+          SnackBar(content: Text(tr('انستورد مشروع «${p.title}».'))));
     } catch (_) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('هذا النص ليس مشروعًا صالحًا. تأكد من نسخ النص كاملًا.')));
+      messenger.showSnackBar(SnackBar(
+          content: Text(tr('هذا النص ليس مشروعًا صالحًا. تأكد من نسخ النص كاملًا.'))));
     }
   }
 
@@ -358,17 +359,17 @@ class _SettingsPageState extends State<SettingsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final gh = app.settings.github;
     if (!gh.ready) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('لازم توكن ومستودع في بطاقة GitHub أولاً.')));
+      messenger.showSnackBar(SnackBar(
+          content: Text(tr('لازم توكن ومستودع في بطاقة GitHub أولاً.'))));
       return;
     }
-    messenger.showSnackBar(SnackBar(content: Text('جاري القراءة من GitHub…')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('جاري القراءة من GitHub…'))));
     final client = GitHubClient(IoTransport(), gh.token);
     try {
       final paths = await client.listProjectFiles(gh.workRepoEffective);
       if (paths.isEmpty) {
-        messenger.showSnackBar(const SnackBar(
-            content: Text('ما لقيت مشاريع محفوظة بهذا المستودع.')));
+        messenger.showSnackBar(SnackBar(
+            content: Text(tr('ما لقيت مشاريع محفوظة بهذا المستودع.'))));
         return;
       }
       var added = 0;
@@ -386,11 +387,11 @@ class _SettingsPageState extends State<SettingsPage> {
       }
       messenger.showSnackBar(SnackBar(
           content: Text(added == 0
-              ? 'الملفات موجودة، لكن تعذّر عليّ قراءتها كمشاريع.'
-              : 'انسترجع $added مشروع.')));
+              ? tr('الملفات موجودة، لكن تعذّر عليّ قراءتها كمشاريع.')
+              : tr('انسترجع $added مشروع.'))));
     } catch (e) {
       messenger.showSnackBar(
-          SnackBar(content: Text('ما قدرت أقرأ من GitHub: $e')));
+          SnackBar(content: Text(tr('ما قدرت أقرأ من GitHub: $e'))));
     }
   }
 
@@ -401,31 +402,26 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
-        title: Text('هل تريد مسح كل البيانات؟'),
-        content: const Text(
-          'يُمحى كل شيء من هذا الهاتف:\n'
-          '• كل المشاريع ومخرجاتها ونسخها\n'
-          '• توجيهاتك وملفاتك المرفوعة\n'
-          '• مفاتيح المزوّدين وإعداداتها\n'
-          '• سجل الاستخدام اليومي\n\n'
-          'لا توجد نسخة احتياطية عندنا، ولا يُستعاد شيء بعد المسح.',
+        title: Text(tr('هل تريد مسح كل البيانات؟')),
+        content: Text(
+          tr('يُمحى كل شيء من هذا الهاتف:\n' '• كل المشاريع ومخرجاتها ونسخها\n' '• توجيهاتك وملفاتك المرفوعة\n' '• مفاتيح المزوّدين وإعداداتها\n' '• سجل الاستخدام اليومي\n\n' 'لا توجد نسخة احتياطية عندنا، ولا يُستعاد شيء بعد المسح.'),
           style: TextStyle(fontSize: 12.5, height: 1.7),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('إلغاء')),
+              child: Text(tr('إلغاء'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kRed),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text('امسح'),
+            child: Text(tr('امسح')),
           ),
         ],
       ),
     );
     if (ok != true) return;
     await app.deleteAll();
-    messenger.showSnackBar(SnackBar(content: Text('تم مسح كل شيء.')));
+    messenger.showSnackBar(SnackBar(content: Text(tr('تم مسح كل شيء.'))));
   }
 
   /// إضافة موديل: اسم، عنوان، مفتاح، معرّف الموديل.
@@ -438,21 +434,21 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
-        title: Text('أضف موديلًا'),
+        title: Text(tr('أضف موديلًا')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: name,
-                decoration: const InputDecoration(
-                    labelText: 'الاسم الظاهر', isDense: true),
+                decoration: InputDecoration(
+                    labelText: tr('الاسم الظاهر'), isDense: true),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: base,
-                decoration: const InputDecoration(
-                    labelText: 'العنوان (Base URL)',
+                decoration: InputDecoration(
+                    labelText: tr('العنوان (Base URL)'),
                     hintText: 'https://api.example.com/v1',
                     isDense: true),
               ),
@@ -460,15 +456,15 @@ class _SettingsPageState extends State<SettingsPage> {
               TextField(
                 controller: key,
                 obscureText: true,
-                decoration: const InputDecoration(
-                    labelText: 'المفتاح', isDense: true),
+                decoration: InputDecoration(
+                    labelText: tr('المفتاح'), isDense: true),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: model,
-                decoration: const InputDecoration(
-                    labelText: 'معرّف الموديل',
-                    hintText: 'مثال: gpt-4o-mini',
+                decoration: InputDecoration(
+                    labelText: tr('معرّف الموديل'),
+                    hintText: tr('مثال: gpt-4o-mini'),
                     isDense: true),
               ),
             ],
@@ -477,17 +473,17 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: Text('إلغاء')),
+              child: Text(tr('إلغاء'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text('أضف')),
+              child: Text(tr('أضف'))),
         ],
       ),
     );
     if (ok != true) return;
     if (name.text.trim().isEmpty || model.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('الاسم ومعرّف الموديل مطلوبين.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('الاسم ومعرّف الموديل مطلوبين.'))));
       return;
     }
     final baseProblem = baseUrlProblem(base.text);
@@ -528,7 +524,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (problem != null) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('عنوان ${providerShort(k)}: $problem')));
+            SnackBar(content: Text(tr('عنوان ${providerShort(k)}: $problem'))));
         return;
       }
     }
@@ -547,7 +543,7 @@ class _SettingsPageState extends State<SettingsPage> {
     ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('تم الحفظ')));
+        .showSnackBar(SnackBar(content: Text(tr('تم الحفظ'))));
   }
 
   @override
@@ -556,10 +552,10 @@ class _SettingsPageState extends State<SettingsPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
       children: [
-        Text('المفاتيح',
+        Text(tr('المفاتيح'),
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        Text('يُدخل مفتاح كل مزوّد هنا، وتبقى المفاتيح على هاتفك داخل مساحة التطبيق، ولا تخرج إلى أي جهة إلا إلى مزوّد الخدمة وقت الطلب.',
+        Text(tr('يُدخل مفتاح كل مزوّد هنا، وتبقى المفاتيح على هاتفك داخل مساحة التطبيق، ولا تخرج إلى أي جهة إلا إلى مزوّد الخدمة وقت الطلب.'),
           style: TextStyle(fontSize: 12.5, color: kDim, height: 1.7),
         ),
         const SizedBox(height: 18),
@@ -600,19 +596,18 @@ class _SettingsPageState extends State<SettingsPage> {
           onCheck: _checkGithub,
         ),
         const SizedBox(height: 18),
-        const _SectionHead('موديلاتك'),
+        _SectionHead(tr('موديلاتك')),
         _Card(children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 6),
-            child: Text('أي خدمة تتحدث صيغة OpenAI: اسم تختاره أنت، وعنوان، ومفتاح، ومعرّف الموديل. '
-              'من هنا يصبح القسم الخامس حقيقيًا، ويدخل أي مزوّد جديد دون تحديث التطبيق.',
+            child: Text(tr('أي خدمة تتحدث صيغة OpenAI: اسم تختاره أنت، وعنوان، ومفتاح، ومعرّف الموديل. ' 'من هنا يصبح القسم الخامس حقيقيًا، ويدخل أي مزوّد جديد دون تحديث التطبيق.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
           ),
           if (_customs.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
-              child: Text('ما أضفت ولا موديل بعد.',
+              child: Text(tr('ما أضفت ولا موديل بعد.'),
                   style: TextStyle(fontSize: 11.5, color: Color(0xFF5B6673))),
             ),
           for (final c in _customs)
@@ -620,7 +615,7 @@ class _SettingsPageState extends State<SettingsPage> {
               dense: true,
               title: Text(c.name, style: const TextStyle(fontSize: 13)),
               subtitle: Text(
-                '${c.model} · ${c.baseUrl}${c.ready ? '' : ' · ناقص مفتاح أو عنوان'}',
+                tr('${c.model} · ${c.baseUrl}${c.ready ? '' : tr(' · ناقص مفتاح أو عنوان')}'),
                 style: const TextStyle(fontSize: 10.5, color: kDim),
               ),
               trailing: IconButton(
@@ -641,17 +636,17 @@ class _SettingsPageState extends State<SettingsPage> {
               child: TextButton.icon(
                 onPressed: _addCustom,
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: Text('أضف موديلًا',
+                label: Text(tr('أضف موديلًا'),
                     style: TextStyle(fontSize: 12.5)),
               ),
             ),
           ),
         ]),
         const SizedBox(height: 20),
-        Text('أي مزوّد يخدم أي قسم',
+        Text(tr('أي مزوّد يخدم أي قسم'),
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        Text('الافتراضي: التصميم ChatGPT، والبرمجة Claude، والفن Gemini، والصوت DeepSeek، والجودة والإنتاج رابط مخصص. غيّرها متى شئت.',
+        Text(tr('الافتراضي: التصميم ChatGPT، والبرمجة Claude، والفن Gemini، والصوت DeepSeek، والجودة والإنتاج رابط مخصص. غيّرها متى شئت.'),
           style: TextStyle(fontSize: 12, color: kDim, height: 1.7),
         ),
         const SizedBox(height: 12),
@@ -666,7 +661,7 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(d.name,
+                  child: Text(tr(d.name),
                       style: const TextStyle(
                           fontSize: 13.5, fontWeight: FontWeight.w600)),
                 ),
@@ -699,9 +694,9 @@ class _SettingsPageState extends State<SettingsPage> {
                                 const TextStyle(fontSize: 12.5, color: kAccent)),
                       ),
                     if (_customAssign.containsKey(d.id))
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'default',
-                        child: Text('استرجاع الافتراضي',
+                        child: Text(tr('استرجاع الافتراضي'),
                             style: TextStyle(fontSize: 12, color: kDim)),
                       ),
                   ],
@@ -720,7 +715,7 @@ class _SettingsPageState extends State<SettingsPage> {
                                       .where((c) => c.id == _customAssign[d.id])
                                       .map((c) => c.name)
                                       .firstOrNull ??
-                                  'موديل')
+                                  tr('موديل'))
                               : providerShort(
                                   _assign[d.id] ?? d.defaultProvider),
                           style: const TextStyle(
@@ -737,20 +732,20 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 8),
         ],
         const SizedBox(height: 18),
-        const _SectionHead('اللغة'),
+        _SectionHead(tr('اللغة')),
         _Card(children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Row(
               children: [
-                const Expanded(
-                  child: Text('لغة الواجهة',
+                Expanded(
+                  child: Text(tr('لغة الواجهة'),
                       style: TextStyle(
                           fontSize: 13.5, fontWeight: FontWeight.w600)),
                 ),
                 SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'ar', label: Text('العربية')),
+                  segments: [
+                    ButtonSegment(value: 'ar', label: Text(tr('العربية'))),
                     ButtonSegment(value: 'en', label: Text('English')),
                   ],
                   selected: {_lang},
@@ -759,24 +754,24 @@ class _SettingsPageState extends State<SettingsPage> {
               ],
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: Text('التبديل بيغيّر عناوين الواجهة والأزرار. نصوص الأقسام ومطالباتها تبقى عربية، لأنها مكتوبة للعربي.',
+            child: Text(tr('التبديل بيغيّر عناوين الواجهة والأزرار. نصوص الأقسام ومطالباتها تبقى عربية، لأنها مكتوبة للعربي.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),
         ]),
         const SizedBox(height: 18),
-        const _SectionHead('الصوت'),
+        _SectionHead(tr('الصوت')),
         _Card(children: [
           SwitchListTile(
             value: _voice && !_muted,
             onChanged: _muted
                 ? null
                 : (v) => setState(() => _voice = v),
-            title: Text('اقرأ الأجوبة بصوت',
+            title: Text(tr('اقرأ الأجوبة بصوت'),
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: Text('بصوت الجهاز العربي. لا يُقرأ الكود — بل ملخّص قصير، ويُذكر أنه ملخّص.',
+            subtitle: Text(tr('بصوت الجهاز العربي. لا يُقرأ الكود — بل ملخّص قصير، ويُذكر أنه ملخّص.'),
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
           ),
@@ -784,23 +779,23 @@ class _SettingsPageState extends State<SettingsPage> {
           SwitchListTile(
             value: _muted,
             onChanged: (v) => setState(() => _muted = v),
-            title: Text('كتم كل الأصوات',
+            title: Text(tr('كتم كل الأصوات'),
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: Text('يوقف القراءة فورًا، ويكتم أي صوت لاحق.',
+            subtitle: Text(tr('يوقف القراءة فورًا، ويكتم أي صوت لاحق.'),
                 style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5)),
           ),
           const Divider(height: 1),
-          const ListTile(
+          ListTile(
             enabled: false,
-            title: Text('موسيقى الخلفية',
+            title: Text(tr('موسيقى الخلفية'),
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: Text('لا توجد موسيقى في هذه النسخة، فلا يوجد خيار لتشغيلها. لم أضع مفتاحًا بلا وظيفة.',
+            subtitle: Text(tr('لا توجد موسيقى في هذه النسخة، فلا يوجد خيار لتشغيلها. لم أضع مفتاحًا بلا وظيفة.'),
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
           ),
         ]),
         const SizedBox(height: 18),
-        const _SectionHead('المشاريع — تصدير واستيراد'),
+        _SectionHead(tr('المشاريع — تصدير واستيراد')),
         _ProjectsCard(
           projects: app.projects,
           onExport: _exportProject,
@@ -808,16 +803,16 @@ class _SettingsPageState extends State<SettingsPage> {
           onRestore: _restoreFromGitHub,
         ),
         const SizedBox(height: 18),
-        const _SectionHead('قفل التطبيق'),
+        _SectionHead(tr('قفل التطبيق')),
         _Card(children: [
           SwitchListTile(
             dense: true,
             value: _lockOn,
             onChanged: (v) => v ? _setPin() : _askPinThenDisable(),
-            title: const Text('قفل عند الفتح',
+            title: Text(tr('قفل عند الفتح'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            subtitle: const Text(
-                'رمز من أربعة أرقام، وبصمة إن وُجدت. لا حساب ولا خادم — كل شيء على هذا الجهاز.',
+            subtitle: Text(
+                tr('رمز من أربعة أرقام، وبصمة إن وُجدت. لا حساب ولا خادم — كل شيء على هذا الجهاز.'),
                 style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5)),
           ),
           if (_lockOn) ...[
@@ -829,68 +824,62 @@ class _SettingsPageState extends State<SettingsPage> {
                 await _lock.setBiometric(v);
                 setState(() => _lockBio = v);
               },
-              title: const Text('البصمة أيضًا',
+              title: Text(tr('البصمة أيضًا'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              subtitle: const Text('إن كان التلفون فيه بصمة مسجّلة.',
+              subtitle: Text(tr('إن كان التلفون فيه بصمة مسجّلة.'),
                   style: TextStyle(fontSize: 11.5, color: kDim)),
             ),
             const Divider(height: 1),
             ListTile(
               dense: true,
               leading: const Icon(Icons.pin_rounded, color: kDim),
-              title: const Text('تغيير الرمز',
+              title: Text(tr('تغيير الرمز'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               onTap: _askPinThenSet,
             ),
           ],
         ]),
         const SizedBox(height: 18),
-        const _SectionHead('مسح البيانات'),
+        _SectionHead(tr('مسح البيانات')),
         _Card(children: [
           ListTile(
             leading: const Icon(Icons.delete_forever_rounded, color: kRed),
-            title: Text('امسح كل البيانات',
+            title: Text(tr('امسح كل البيانات'),
                 style: TextStyle(fontSize: 13.5, color: kRed)),
-            subtitle: Text('يُمحى كل شيء من هذا الهاتف — لا توجد نسخة عندنا.',
+            subtitle: Text(tr('يُمحى كل شيء من هذا الهاتف — لا توجد نسخة عندنا.'),
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
             onTap: _confirmDeleteAll,
           ),
         ]),
         const SizedBox(height: 18),
-        const _SectionHead('عن التطبيق'),
+        _SectionHead(tr('عن التطبيق')),
         _Card(children: [
-          const ListTile(
+          ListTile(
             dense: true,
-            title: Text('الإصدار',
+            title: Text(tr('الإصدار'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            trailing: Text('$kVersion · $kBuildLine',
+            trailing: Text('$kVersion · ${tr(kBuildLine)}',
                 style: TextStyle(fontSize: 11.5, color: kDim)),
           ),
           const Divider(height: 1),
           const Divider(height: 1),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 4),
             child: Row(
               children: [
                 Icon(Icons.vpn_key_outlined, size: 16, color: kAmber),
                 SizedBox(width: 8),
-                Text('مفتاح التوقيع',
+                Text(tr('مفتاح التوقيع'),
                     style:
                         TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
               ],
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 0, 14, 6),
             child: Text(
-              'كل نسخة من هذا التطبيق تُوقَّع بمفتاح واحد اسمه مفتاح التوقيع. '
-              'المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. '
-              'لو ضاع المفتاح أو كلمة سرّه: أندرويد يرفض تثبيت أي تحديث فوق النسخة المثبتة، '
-              'وجوجل بلاي يرفض أي رفع جديد — النسخة القديمة تبقى كما هي إلى الأبد. '
-              'الحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. '
-              'وإذا نُشر التطبيق على جوجل بلاي مع «توقيع التطبيق من جوجل»، فجوجل تحتفظ بمفتاح التطبيق الأصلي '
-              'والمفتاح عندك يصير مفتاح رفع فقط، وساعتها يمكن إعادة ضبطه من Play Console لو ضاع.',
+              tr('كل نسخة من هذا التطبيق تُوقَّع بمفتاح واحد اسمه مفتاح التوقيع. ' 'المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. ' 'لو ضاع المفتاح أو كلمة سرّه: أندرويد يرفض تثبيت أي تحديث فوق النسخة المثبتة، ' 'وجوجل بلاي يرفض أي رفع جديد — النسخة القديمة تبقى كما هي إلى الأبد. ' 'الحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. ' 'وإذا نُشر التطبيق على جوجل بلاي مع «توقيع التطبيق من جوجل»، فجوجل تحتفظ بمفتاح التطبيق الأصلي ' 'والمفتاح عندك يصير مفتاح رفع فقط، وساعتها يمكن إعادة ضبطه من Play Console لو ضاع.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.65),
             ),
           ),
@@ -911,9 +900,9 @@ class _SettingsPageState extends State<SettingsPage> {
           ListTile(
             dense: true,
             leading: const Icon(Icons.privacy_tip_outlined, color: kDim),
-            title: const Text('سياسة الخصوصية',
+            title: Text(tr('سياسة الخصوصية'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            subtitle: const Text('بالعربية والإنجليزية — تفتح في المتصفح.',
+            subtitle: Text(tr('بالعربية والإنجليزية — تفتح في المتصفح.'),
                 style: TextStyle(fontSize: 11.5, color: kDim)),
             trailing: const Icon(Icons.open_in_new_rounded, size: 16),
             onTap: () => launchUrl(
@@ -923,9 +912,9 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const Divider(height: 1),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 10, 14, 4),
-            child: Text('تراخيص الأصول المرفقة',
+            child: Text(tr('تراخيص الأصول المرفقة'),
                 style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ),
           for (final e in assetLibrary)
@@ -942,9 +931,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
             ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(14, 8, 14, 14),
-            child: Text('Cairo — OFL 1.1 (خط الواجهة المضمّن) · Flutter · MIT (Flame) · Apache 2.0 لأيقونات Material — كل واحد مذكور بترخيصه بمكتبة الأصول.',
+            child: Text(tr('Cairo — OFL 1.1 (خط الواجهة المضمّن) · Flutter · MIT (Flame) · Apache 2.0 لأيقونات Material — كل واحد مذكور بترخيصه بمكتبة الأصول.'),
               style: TextStyle(fontSize: 10.5, color: Color(0xFF5B6673), height: 1.6),
             ),
           ),
@@ -953,7 +942,7 @@ class _SettingsPageState extends State<SettingsPage> {
         FilledButton.icon(
           onPressed: _save,
           icon: const Icon(Icons.save_rounded),
-          label: Text('احفظ'),
+          label: Text(tr('احفظ')),
         ),
       ],
     );
@@ -1016,7 +1005,7 @@ class _ProviderCard extends StatelessWidget {
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text('تحقّق'),
+                    : Text(tr('تحقّق')),
               ),
             ],
           ),
@@ -1041,7 +1030,7 @@ class _ProviderCard extends StatelessWidget {
             enableSuggestions: false,
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
-              labelText: 'المفتاح',
+              labelText: tr('المفتاح'),
               hintText: providerKeyHint(kind),
               suffixIcon: IconButton(
                 onPressed: onReveal,
@@ -1060,9 +1049,9 @@ class _ProviderCard extends StatelessWidget {
             enableSuggestions: false,
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
-              labelText: 'الموديل',
+              labelText: tr('الموديل'),
               hintText: providerDefaultModel(kind).isEmpty
-                  ? 'اسم الموديل'
+                  ? tr('اسم الموديل')
                   : providerDefaultModel(kind),
             ),
           ),
@@ -1074,9 +1063,9 @@ class _ProviderCard extends StatelessWidget {
                   controller: capCtrl,
                   keyboardType: TextInputType.number,
                   style: const TextStyle(fontSize: 13),
-                  decoration: const InputDecoration(
-                    labelText: 'سقف اليوم',
-                    hintText: 'مثال 50',
+                  decoration: InputDecoration(
+                    labelText: tr('سقف اليوم'),
+                    hintText: tr('مثال 50'),
                   ),
                 ),
               ),
@@ -1084,8 +1073,8 @@ class _ProviderCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   remaining == null
-                      ? 'اليوم: ${usage.calls} طلب'
-                      : 'اليوم: ${usage.calls} · باقي $remaining',
+                      ? tr('اليوم: ${usage.calls} طلب')
+                      : tr('اليوم: ${usage.calls} · باقي $remaining'),
                   style: const TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
                 ),
               ),
@@ -1098,7 +1087,7 @@ class _ProviderCard extends StatelessWidget {
           ],
           if (usage.lastError.isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('آخر رفض من المزوّد: ${usage.lastError}',
+            Text(tr('آخر رفض من المزوّد: ${usage.lastError}'),
                 style: const TextStyle(fontSize: 11, color: kRed, height: 1.5)),
           ],
           if (kind == ProviderKind.custom) ...[
@@ -1109,14 +1098,14 @@ class _ProviderCard extends StatelessWidget {
               enableSuggestions: false,
               style: const TextStyle(fontSize: 13),
               decoration: InputDecoration(
-                labelText: 'العنوان (OpenAI-compatible)',
+                labelText: tr('العنوان (OpenAI-compatible)'),
                 hintText: providerDefaultBase(kind).isEmpty
                     ? 'https://.../v1'
                     : providerDefaultBase(kind),
               ),
             ),
             const SizedBox(height: 8),
-            Text('لا تملك Manus مفتاح API عامًّا. هذه الخانة لأي خدمة تتحدث لغة OpenAI نفسها — وإذا لم يتوفر لديك مزوّد، يعمل القسم بنسخة تجريبية.',
+            Text(tr('لا تملك Manus مفتاح API عامًّا. هذه الخانة لأي خدمة تتحدث لغة OpenAI نفسها — وإذا لم يتوفر لديك مزوّد، يعمل القسم بنسخة تجريبية.'),
               style: const TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
           ],
@@ -1165,8 +1154,8 @@ class _GitHubCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text('GitHub — بناء الـAPK',
+              Expanded(
+                child: Text(tr('GitHub — بناء الـAPK'),
                     style:
                         TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
               ),
@@ -1177,13 +1166,12 @@ class _GitHubCard extends StatelessWidget {
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text('تحقّق'),
+                    : Text(tr('تحقّق')),
               ),
             ],
           ),
           const SizedBox(height: 2),
-          Text('التوكن يفتح للمطبيق مستودعين: مستودع الكود العام، ومستودع أعمالك الخاص. '
-            'أعطه أضيق صلاحية تكفي: Contents و Actions و Workflows على المستودعين.',
+          Text(tr('التوكن يفتح للمطبيق مستودعين: مستودع الكود العام، ومستودع أعمالك الخاص. ' 'أعطه أضيق صلاحية تكفي: Contents و Actions و Workflows على المستودعين.'),
             style: TextStyle(fontSize: 11.5, color: kDim, height: 1.6),
           ),
           const SizedBox(height: 10),
@@ -1194,7 +1182,7 @@ class _GitHubCard extends StatelessWidget {
             enableSuggestions: false,
             style: const TextStyle(fontSize: 13),
             decoration: InputDecoration(
-              labelText: 'التوكن (PAT)',
+              labelText: tr('التوكن (PAT)'),
               hintText: 'github_pat_...',
               suffixIcon: IconButton(
                 onPressed: onReveal,
@@ -1212,8 +1200,8 @@ class _GitHubCard extends StatelessWidget {
             autocorrect: false,
             enableSuggestions: false,
             style: const TextStyle(fontSize: 13),
-            decoration: const InputDecoration(
-              labelText: 'مستودع الكود (عام)',
+            decoration: InputDecoration(
+              labelText: tr('مستودع الكود (عام)'),
               hintText: 'owner/repo',
             ),
           ),
@@ -1223,15 +1211,14 @@ class _GitHubCard extends StatelessWidget {
             autocorrect: false,
             enableSuggestions: false,
             style: const TextStyle(fontSize: 13),
-            decoration: const InputDecoration(
-              labelText: 'مستودع أعمالك (خاص)',
-              hintText: 'اتركه فاضي وينشتق تلقائياً: owner/repo-work',
+            decoration: InputDecoration(
+              labelText: tr('مستودع أعمالك (خاص)'),
+              hintText: tr('اتركه فاضي وينشتق تلقائياً: owner/repo-work'),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. '
-              'إذا لم يستطع التطبيق إنشاءه، يتوقف ويوضح السبب، ولا يكتب شيئًا في المستودع العام.',
+            child: Text(tr('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. ' 'إذا لم يستطع التطبيق إنشاءه، يتوقف ويوضح السبب، ولا يكتب شيئًا في المستودع العام.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),
@@ -1241,11 +1228,11 @@ class _GitHubCard extends StatelessWidget {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    SizedBox(height: 6),
-                    Text('مستودع خاص', style: TextStyle(fontSize: 13)),
+                  children: [
+                    const SizedBox(height: 6),
+                    Text(tr('مستودع خاص'), style: TextStyle(fontSize: 13)),
                     SizedBox(height: 3),
-                    Text('العام: دقائق Actions مجانية بلا حد. والخاص: تُخصم من رصيد حسابك الشهري (١٢ دولارًا على الخطة المجانية).',
+                    Text(tr('العام: دقائق Actions مجانية بلا حد. والخاص: تُخصم من رصيد حسابك الشهري (١٢ دولارًا على الخطة المجانية).'),
                       style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
                     ),
                   ],
@@ -1304,37 +1291,37 @@ class _ProjectsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Card(children: [
       if (projects.isEmpty)
-        const ListTile(
+        ListTile(
           dense: true,
-          title: Text('لا توجد مشاريع بعد',
+          title: Text(tr('لا توجد مشاريع بعد'),
               style: TextStyle(fontSize: 12.5, color: kDim)),
         ),
       for (final p in projects)
         ListTile(
           dense: true,
           title: Text(p.title, style: const TextStyle(fontSize: 13)),
-          subtitle: Text('${p.doneCount}/٥ أقسام',
+          subtitle: Text(tr('${p.doneCount}/٥ أقسام'),
               style: const TextStyle(fontSize: 11, color: kDim)),
           trailing: TextButton(
             onPressed: () => onExport(p),
-            child: Text('انسخ JSON', style: TextStyle(fontSize: 11.5)),
+            child: Text(tr('انسخ JSON'), style: TextStyle(fontSize: 11.5)),
           ),
         ),
       const Divider(height: 1),
       ListTile(
         leading: const Icon(Icons.cloud_download_outlined, size: 18, color: kDim),
-        title: Text('استرجع من GitHub',
+        title: Text(tr('استرجع من GitHub'),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-        subtitle: Text('يقرأ المشاريع المحفوظة بمستودعك وياسترجاعها لتلفونك',
+        subtitle: Text(tr('يقرأ المشاريع المحفوظة بمستودعك وياسترجاعها لتلفونك'),
             style: TextStyle(fontSize: 11.5, color: kDim)),
         onTap: onRestore,
       ),
       const Divider(height: 1),
       ListTile(
         leading: const Icon(Icons.file_download_outlined, size: 18, color: kDim),
-        title: Text('استورد مشروعًا',
+        title: Text(tr('استورد مشروعًا'),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-        subtitle: Text('الصق نص مشروع صدّرته من قبل',
+        subtitle: Text(tr('الصق نص مشروع صدّرته من قبل'),
             style: TextStyle(fontSize: 11.5, color: kDim)),
         onTap: onImport,
       ),
