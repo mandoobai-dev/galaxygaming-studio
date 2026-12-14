@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../engine.dart';
 import '../github.dart';
@@ -45,6 +46,13 @@ class _ProjectPageState extends State<ProjectPage>
     if (state != AppLifecycleState.resumed) _tts.stop();
   }
 
+  /// صفحة حزمة Play إذا انكتبت بالمستودع (ملف نصي جاهز للنسخ).
+  String get _playPackUrl {
+    final repo = AppScope.of(context).settings.github.repo;
+    if (repo.isEmpty) return '';
+    return 'https://github.com/$repo/blob/main/play/README.md';
+  }
+
   Future<void> _speak(String text) async {
     final app = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -68,6 +76,8 @@ class _ProjectPageState extends State<ProjectPage>
   String _buildMsg = '';
   String _buildLog = '';
   String _apkUrl = '';
+  Map<String, String> _assets = {};
+  String _releaseUrl = '';
   bool _buildBusy = false;
 
   bool get _canBuild {
@@ -198,11 +208,20 @@ class _ProjectPageState extends State<ProjectPage>
         try {
           url = await client.releaseApkUrl(repo, plan.tagFor(cur.runNumber));
         } catch (_) {}
+        var assets = <String, String>{};
+        final tag = plan.tagFor(cur!.runNumber);
+        try {
+          assets = await client.releaseAssets(repo, tag);
+        } catch (_) {
+          assets = {};
+        }
         if (!mounted) return;
         setState(() {
           _buildBusy = false;
           _buildPhase = 'done';
           _apkUrl = url ?? '';
+          _assets = assets;
+          _releaseUrl = releasePageUrl(repo, tag);
           _buildMsg = url == null
               ? 'البناء نجح، بس ما لقيت ملف APK بالإصدار. افتح التشغيل على GitHub.'
               : 'خلص — الـAPK جاهز.';
@@ -477,6 +496,14 @@ class _ProjectPageState extends State<ProjectPage>
               style: const TextStyle(fontSize: 13),
             ),
           ),
+          const SizedBox(height: 8),
+          _BudgetRow(
+            items: {
+              for (final d in departments)
+                app.settings.providerFor(d.id).kind:
+                    app.remainingToday(app.settings.providerFor(d.id).kind),
+            },
+          ),
           const SizedBox(height: 6),
           Text(
             'الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة. كل قسم بياخذ مخرجات اللي قبله.',
@@ -494,6 +521,14 @@ class _ProjectPageState extends State<ProjectPage>
             repoName: app.settings.github.repo,
             onBuild: _runBuild,
           ),
+          if (_buildPhase == 'done' && _assets.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _FilesCard(
+              assets: _assets,
+              releaseUrl: _releaseUrl,
+              playPackUrl: _playPackUrl,
+            ),
+          ],
           const SizedBox(height: 18),
           for (final stage in _p.stages) ...[
             _StageCard(
@@ -1306,6 +1341,135 @@ class _DirectionFieldState extends State<_DirectionField> {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// ملفات هذا البناء: كل ملف بزر يفتحه على الجوال — بلا نسخ ولصق.
+class _FilesCard extends StatelessWidget {
+  final Map<String, String> assets;
+  final String releaseUrl;
+  final String playPackUrl;
+  const _FilesCard({
+    required this.assets,
+    required this.releaseUrl,
+    required this.playPackUrl,
+  });
+
+  Future<void> _open(BuildContext context, String url) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (url.isEmpty) return;
+    final ok = await launchUrl(Uri.parse(url),
+        mode: LaunchMode.externalApplication);
+    if (!ok) {
+      messenger.showSnackBar(SnackBar(content: Text('ما قدرت أفتح الرابط: $url')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(String, String, String)>[];
+    for (final e in assets.entries) {
+      final name = e.key.toLowerCase();
+      if (name.endsWith('.apk')) {
+        rows.add(('التطبيق (APK)', 'نزّله وثبّته على التلفون', e.value));
+      } else if (name.endsWith('.aab')) {
+        rows.add(('حزمة Play (AAB)', 'هذا اللي يترفع على Play Console', e.value));
+      } else if (name.endsWith('.zip')) {
+        rows.add(('الكود المصدري', 'كل ملفات المشروع مضغوطة', e.value));
+      }
+    }
+    if (releaseUrl.isNotEmpty) {
+      rows.add(('صفحة الإصدار', 'كل الملفات بسجل التغييرات', releaseUrl));
+    }
+    if (playPackUrl.isNotEmpty) {
+      rows.add(('حزمة رفع Play', 'الخطوات والنصوص المطلوبة', playPackUrl));
+    }
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('ملفات هذا البناء',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          const Text('كل واحد بيفتح على التلفون مباشرة.',
+              style: TextStyle(fontSize: 11, color: kDim)),
+          const SizedBox(height: 8),
+          for (final r in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(r.$1,
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        Text(r.$2,
+                            style:
+                                const TextStyle(fontSize: 10.5, color: kDim)),
+                      ],
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _open(context, r.$3),
+                    child: const Text('افتح', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// كم طلب باقي اليوم لكل مزوّد — قبل ما يضغط «أعد بناء الكل» ويصرف بلا ما يدري.
+class _BudgetRow extends StatelessWidget {
+  final Map<ProviderKind, int?> items; // null = بلا سقف محدّد
+  const _BudgetRow({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final e in items.entries)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: (e.value != null && e.value! <= 3)
+                  ? kRed.withValues(alpha: 0.12)
+                  : const Color(0xFF0F151C),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: (e.value != null && e.value! <= 3)
+                      ? kRed.withValues(alpha: 0.4)
+                      : kLine),
+            ),
+            child: Text(
+              e.value == null
+                  ? '${providerShort(e.key)}: بلا سقف'
+                  : '${providerShort(e.key)}: باقي ${e.value} اليوم',
+              style: TextStyle(
+                fontSize: 10.5,
+                color: (e.value != null && e.value! <= 3) ? kRed : kDim,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

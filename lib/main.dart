@@ -6,6 +6,7 @@ import 'theme.dart';
 import 'ui/home_page.dart';
 import 'ui/limits_page.dart';
 import 'ui/onboarding_page.dart';
+import 'ui/splash_page.dart';
 import 'ui/settings_page.dart';
 
 const String kVersion = '1.0.0';
@@ -72,7 +73,7 @@ class StudioApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         theme: studioTheme(),
-        home: const Shell(),
+        home: const SplashPage(),
           );
         },
       ),

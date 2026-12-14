@@ -409,6 +409,25 @@ class GitHubClient {
     return first.body;
   }
 
+  /// كل ملفات الإصدار: الاسم ← رابط التحميل.
+  Future<Map<String, String>> releaseAssets(String repo, String tag) async {
+    final r = await transport
+        .get('$apiBase/repos/$repo/releases/tags/$tag', _headers);
+    if (r.status < 200 || r.status >= 300) return {};
+    final j = _json(r);
+    final out = <String, String>{};
+    if (j is Map && j['assets'] is List) {
+      for (final a in (j['assets'] as List)) {
+        if (a is Map) {
+          final name = (a['name'] ?? '').toString();
+          final url = (a['browser_download_url'] ?? '').toString();
+          if (name.isNotEmpty && url.isNotEmpty) out[name] = url;
+        }
+      }
+    }
+    return out;
+  }
+
   /// رابط تحميل الـAPK من إصدار معيّن.
   Future<String?> releaseApkUrl(String repo, String tag) async {
     final r = await transport.get('$apiBase/repos/$repo/releases/tags/$tag', _headers);
@@ -661,5 +680,8 @@ String privacyUrlFor(String owner, String repo, String slug) =>
     'https://github.com/$owner/$repo/blob/main/privacy/$slug.html';
 
 /// رابط ملف المصدر داخل الإصدار.
+String releasePageUrl(String repo, String tag) =>
+    'https://github.com/$repo/releases/tag/$tag';
+
 String sourceZipUrl(String owner, String repo, String tag, String slug) =>
     'https://github.com/$owner/$repo/releases/download/$tag/$slug-source.zip';
