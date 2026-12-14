@@ -9,6 +9,17 @@ class StudioStore {
   static const _kSettings = 'studio.settings.v1';
   static const _kProjects = 'studio.projects.v1';
   static const _kUsage = 'studio.usage.v1';
+  static const _kOnboarded = 'studio.seenOnboarding';
+
+  Future<bool> loadOnboarded() async {
+    final sp = await SharedPreferences.getInstance();
+    return sp.getBool(_kOnboarded) ?? false;
+  }
+
+  Future<void> saveOnboarded(bool v) async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.setBool(_kOnboarded, v);
+  }
 
   Future<StudioSettings> loadSettings() async {
     final sp = await SharedPreferences.getInstance();
@@ -77,6 +88,7 @@ class AppState extends ChangeNotifier {
   List<Project> projects = [];
   Map<ProviderKind, UsageEntry> usage = {};
   bool ready = false;
+  bool onboarded = false;
 
   AppState(this.store);
 
@@ -84,6 +96,7 @@ class AppState extends ChangeNotifier {
     settings = await store.loadSettings();
     projects = await store.loadProjects();
     usage = _freshUsage(await store.loadUsage());
+    onboarded = await store.loadOnboarded();
     ready = true;
     notifyListeners();
   }
@@ -127,6 +140,26 @@ class AppState extends ChangeNotifier {
     );
     usage[k] = updated;
     await store.saveUsage({for (final x in usage.entries) x.key.name: x.value});
+    notifyListeners();
+  }
+
+  /// مسح كل شي: المشاريع وملفاتها، المفاتيح، الإعدادات، سجل الاستخدام.
+  Future<void> markOnboarded() async {
+    onboarded = true;
+    await store.saveOnboarded(true);
+    notifyListeners();
+  }
+
+  Future<void> deleteAll() async {
+    final sp = await SharedPreferences.getInstance();
+    await sp.remove('studio.projects.v1');
+    await sp.remove('studio.settings.v1');
+    await sp.remove('studio.usage.v1');
+    await sp.remove('studio.seenOnboarding');
+    projects = [];
+    onboarded = false;
+    settings = StudioSettings.defaults();
+    usage = _freshUsage({});
     notifyListeners();
   }
 

@@ -5,9 +5,37 @@ import 'store.dart';
 import 'theme.dart';
 import 'ui/home_page.dart';
 import 'ui/limits_page.dart';
+import 'ui/onboarding_page.dart';
 import 'ui/settings_page.dart';
 
-const String kBuildLine = 'بناء ١ · ١٤ كانون الأول ٢٠٢٦';
+const String kVersion = '1.0.0';
+const int kBuildNumber = 4;
+const String kBuildLine = 'بناء ٤ · ١٤ كانون الأول ٢٠٢٦';
+
+/// لغة الواجهة — عربي افتراضي، وإنجليزي إذا اختاره.
+const Map<String, Map<String, String>> kStrings = {
+  'ar': {
+    'settings': 'الإعدادات',
+    'home': 'الرئيسية',
+    'language': 'اللغة',
+    'sound': 'الصوت',
+    'projects': 'المشاريع',
+    'about': 'عن التطبيق',
+    'save': 'احفظ',
+  },
+  'en': {
+    'settings': 'Settings',
+    'home': 'Home',
+    'language': 'Language',
+    'sound': 'Sound',
+    'projects': 'Projects',
+    'about': 'About',
+    'save': 'Save',
+  },
+};
+
+String t(String lang, String key) =>
+    kStrings[lang]?[key] ?? kStrings['ar']![key] ?? key;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,10 +52,19 @@ class StudioApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       state: state,
-      child: MaterialApp(
+      child: AnimatedBuilder(
+        animation: state,
+        builder: (context, _) {
+          final lang = state.settings.language;
+          final rtl = lang != 'en';
+          return MaterialApp(
         title: 'استوديو الألعاب',
         debugShowCheckedModeBanner: false,
-        locale: const Locale('ar'),
+        locale: Locale(lang),
+        builder: (context, child) => Directionality(
+          textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+          child: child ?? const SizedBox.shrink(),
+        ),
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: const [
           GlobalMaterialLocalizations.delegate,
@@ -36,6 +73,8 @@ class StudioApp extends StatelessWidget {
         ],
         theme: studioTheme(),
         home: const Shell(),
+          );
+        },
       ),
     );
   }
@@ -55,8 +94,19 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    if (!app.onboarded && app.projects.isEmpty) {
+      return const OnboardingPage();
+    }
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _tab, children: _pages)),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(child: IndexedStack(index: _tab, children: _pages)),
+            const PrivacyLine(),
+          ],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),

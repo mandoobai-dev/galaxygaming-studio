@@ -468,6 +468,7 @@ class StudioEngine {
           deptId: dept.id,
           status: StageStatus.failed,
           error: e.toString(),
+          errorRaw: e is ApiException ? e.raw : '',
           providerName: providerShort(cfg.kind),
           demo: false,
           ms: sw.elapsedMilliseconds,

@@ -104,9 +104,27 @@ class ApiRequest {
   const ApiRequest(this.url, this.headers, this.body);
 }
 
+/// رسالة عربية واضحة من كود الحالة — والكود والنص الأصلي بينحفظوا تحتها.
+String plainProviderError(int status) {
+  if (status == 401 || status == 403) {
+    return 'المفتاح غلط، أو ما عنده صلاحية على هذا الموديل.';
+  }
+  if (status == 402) return 'المزوّد يطلب رصيد — الرصيد خلص أو البطاقة مرفوضة.';
+  if (status == 404) return 'الموديل أو العنوان مش موجود. راجع اسم الموديل بالكلمات.';
+  if (status == 413) return 'الطلب أكبر من المسموح. شيل ملف أو قصّر التوجيه.';
+  if (status == 429) {
+    return 'خلص رصيدك اليومي عند هذا المزوّد، أو هو يحدّ عدد الطلبات. جرّب بعد شوي أو بدّل المزوّد.';
+  }
+  if (status >= 500) return 'خدمة المزوّد واقفة الآن. جرّب بعد دقائق.';
+  return 'الطلب ما نجح عند المزوّد.';
+}
+
 class ApiException implements Exception {
   final String message;
-  ApiException(this.message);
+  ApiException(this.message, {this.raw = ''});
+
+  /// النص الأصلي من المزوّد — بينعرض تحت الرسالة العربية لما يحتاجه.
+  final String raw;
   @override
   String toString() => message;
 }
@@ -251,7 +269,8 @@ ApiRequest buildModelsRequest(ProviderConfig cfg) {
   }
 }
 
-String _errorMessage(int status, dynamic json, String body) {
+/// النص الأصلي كما رجع من المزوّد، بلا تعديل.
+String rawProviderError(int status, dynamic json, String body) {
   if (json is Map) {
     final err = json['error'];
     if (err is Map && err['message'] is String) {
@@ -261,7 +280,7 @@ String _errorMessage(int status, dynamic json, String body) {
     if (json['message'] is String) return 'HTTP $status — ${json['message']}';
   }
   final short = body.trim();
-  return 'HTTP $status${short.isEmpty ? '' : ' — ${short.length > 220 ? short.substring(0, 220) : short}'}';
+  return 'HTTP $status${short.isEmpty ? '' : ' — ${short.length > 400 ? short.substring(0, 400) : short}'}';
 }
 
 String parseChatResponse(ProviderKind kind, int status, String body) {
@@ -272,7 +291,8 @@ String parseChatResponse(ProviderKind kind, int status, String body) {
     json = null;
   }
   if (status < 200 || status >= 300) {
-    throw ApiException(_errorMessage(status, json, body));
+    throw ApiException(plainProviderError(status),
+        raw: rawProviderError(status, json, body));
   }
   if (json is! Map) {
     throw ApiException('رد غير مفهوم من المزوّد.');
@@ -321,7 +341,8 @@ List<String> parseModels(ProviderKind kind, int status, String body) {
     json = null;
   }
   if (status < 200 || status >= 300) {
-    throw ApiException(_errorMessage(status, json, body));
+    throw ApiException(plainProviderError(status),
+        raw: rawProviderError(status, json, body));
   }
   if (json is! Map) throw ApiException('رد غير مفهوم من المزوّد.');
   final List<String> out = [];

@@ -69,12 +69,21 @@ void main() {
       expect(parseChatResponse(ProviderKind.gemini, 200, body), 'مرحبا');
     });
 
-    test('خطأ 401 بيرجّع رسالة المزوّد', () {
+    test('خطأ 401 بيوصل بالعربي، والنص الأصلي محفوظ تحته', () {
       const body = '{"error":{"message":"Incorrect API key"}}';
       expect(
         () => parseChatResponse(ProviderKind.openai, 401, body),
-        throwsA(predicate((e) => e.toString().contains('Incorrect API key'))),
+        throwsA(predicate((e) =>
+            e is ApiException &&
+            e.message.contains('المفتاح غلط') &&
+            e.raw.contains('Incorrect API key'))),
       );
+    });
+
+    test('429 بيقول خلص الرصيد اليومي، و500 بيقول الخدمة واقفة', () {
+      expect(plainProviderError(429), contains('رصيدك اليومي'));
+      expect(plainProviderError(500), contains('واقفة'));
+      expect(plainProviderError(404), contains('الموديل'));
     });
 
     test('رد فاضي بيرمي', () {

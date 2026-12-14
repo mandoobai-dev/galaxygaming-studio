@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../engine.dart';
 import '../github.dart';
 import '../model.dart';
 import '../net.dart';
+import '../library.dart';
+import '../main.dart';
 import '../store.dart';
 import '../theme.dart';
 
@@ -31,6 +34,8 @@ class _SettingsPageState extends State<SettingsPage> {
   String _ghStatus = '';
   bool _ghReveal = false;
   bool _voice = true;
+  bool _muted = false;
+  String _lang = 'ar';
 
   @override
   void didChangeDependencies() {
@@ -53,6 +58,8 @@ class _SettingsPageState extends State<SettingsPage> {
         : s.github.repo;
     _ghPrivate = s.github.privateRepo;
     _voice = s.voiceEnabled;
+    _muted = s.muted;
+    _lang = s.language;
   }
 
   @override
@@ -163,6 +170,91 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  /// تصدير مشروع كنص: بينتسخ، وينحفظ بملف يشاركه من تلفونه.
+  Future<void> _exportProject(Project p) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: p.encode()));
+    messenger.showSnackBar(SnackBar(
+      content: Text('انتسخ مشروع «${p.title}» — ${p.encode().length} حرف. الصقه بأي مكان تريد.'),
+    ));
+  }
+
+  /// استيراد: يلصق النص، ويتحقق منه قبل ما ينحفظ.
+  Future<void> _importProject() async {
+    final app = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ctrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: kCard,
+        title: const Text('استيراد مشروع'),
+        content: TextField(
+          controller: ctrl,
+          minLines: 4,
+          maxLines: 10,
+          decoration: const InputDecoration(
+            hintText: 'الصق نص المشروع المصدَّر هنا',
+            isDense: true,
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('استورد')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final p = Project.decode(ctrl.text.trim());
+      if (p.title.isEmpty) throw const FormatException('بلا اسم');
+      await app.upsertProject(p);
+      messenger.showSnackBar(
+          SnackBar(content: Text('انستورد مشروع «${p.title}».')));
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('هذا النص مش مشروع صالح. تأكد إنك نسخت النص كامل.')));
+    }
+  }
+
+  Future<void> _confirmDeleteAll() async {
+    final app = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: kCard,
+        title: const Text('امسح كل البيانات؟'),
+        content: const Text(
+          'بيروح كل شي من هالتلفون:\n'
+          '• كل المشاريع ومخرجاتها ونسخها\n'
+          '• توجيهاتك وملفاتك المرفوعة\n'
+          '• مفاتيح المزوّدين وإعداداتها\n'
+          '• سجل الاستخدام اليومي\n\n'
+          'ما في نسخة احتياطية عندنا، وما بينرجع شي بعد المسح.',
+          style: TextStyle(fontSize: 12.5, height: 1.7),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('امسح'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await app.deleteAll();
+    messenger.showSnackBar(const SnackBar(content: Text('انمسح كل شي.')));
+  }
+
   Future<void> _save() async {
     final app = AppScope.of(context);
     final providers = <ProviderKind, ProviderConfig>{
@@ -173,6 +265,8 @@ class _SettingsPageState extends State<SettingsPage> {
       assignment: _assign,
       github: _github(),
       voiceEnabled: _voice,
+      muted: _muted,
+      language: _lang,
     ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -288,18 +382,44 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 8),
         ],
         const SizedBox(height: 18),
-        const Text('الصوت',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Material(
-          color: kCard,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: kLine),
+        const _SectionHead('اللغة'),
+        _Card(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text('لغة الواجهة',
+                      style: TextStyle(
+                          fontSize: 13.5, fontWeight: FontWeight.w600)),
+                ),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'ar', label: Text('العربية')),
+                    ButtonSegment(value: 'en', label: Text('English')),
+                  ],
+                  selected: {_lang},
+                  onSelectionChanged: (v) => setState(() => _lang = v.first),
+                ),
+              ],
+            ),
           ),
-          child: SwitchListTile(
-            value: _voice,
-            onChanged: (v) => setState(() => _voice = v),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: Text(
+              'التبديل بيغيّر عناوين الواجهة والأزرار. نصوص الأقسام ومطالباتها تبقى عربية، لأنها مكتوبة للعربي.',
+              style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        const _SectionHead('الصوت'),
+        _Card(children: [
+          SwitchListTile(
+            value: _voice && !_muted,
+            onChanged: _muted
+                ? null
+                : (v) => setState(() => _voice = v),
             title: const Text('اقرأ الأجوبة بصوت',
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
             subtitle: const Text(
@@ -307,7 +427,85 @@ class _SettingsPageState extends State<SettingsPage> {
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
           ),
+          const Divider(height: 1),
+          SwitchListTile(
+            value: _muted,
+            onChanged: (v) => setState(() => _muted = v),
+            title: const Text('كتم كل الأصوات',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+            subtitle: const Text('بيوقف القراءة فوراً، وبيخلي أي صوت جاي مكتوم.',
+                style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5)),
+          ),
+          const Divider(height: 1),
+          const ListTile(
+            enabled: false,
+            title: Text('موسيقى الخلفية',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+            subtitle: Text(
+              'ما في موسيقى بهالنسخة، فما في خيار تشغيلها. ما حطيت مفتاح بلا شي وراه.',
+              style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        const _SectionHead('المشاريع — تصدير واستيراد'),
+        _ProjectsCard(
+          projects: app.projects,
+          onExport: _exportProject,
+          onImport: _importProject,
         ),
+        const SizedBox(height: 18),
+        const _SectionHead('مسح البيانات'),
+        _Card(children: [
+          ListTile(
+            leading: const Icon(Icons.delete_forever_rounded, color: kRed),
+            title: const Text('امسح كل البيانات',
+                style: TextStyle(fontSize: 13.5, color: kRed)),
+            subtitle: const Text(
+              'بيروح كل شي من هالتلفون — ما في نسخة عندنا.',
+              style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
+            ),
+            onTap: _confirmDeleteAll,
+          ),
+        ]),
+        const SizedBox(height: 18),
+        const _SectionHead('عن التطبيق'),
+        _Card(children: [
+          const ListTile(
+            dense: true,
+            title: Text('الإصدار',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            trailing: Text('$kVersion · $kBuildLine',
+                style: TextStyle(fontSize: 11.5, color: kDim)),
+          ),
+          const Divider(height: 1),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 10, 14, 4),
+            child: Text('تراخيص الأصول المرفقة',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+          ),
+          for (final e in assetLibrary)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('${e.name} · ${e.provider}',
+                        style: const TextStyle(fontSize: 11.5, color: kDim)),
+                  ),
+                  Text(e.licence,
+                      style: const TextStyle(fontSize: 11, color: kAccent)),
+                ],
+              ),
+            ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(14, 8, 14, 14),
+            child: Text(
+              'Flutter · MIT (Flame) · OFL للخطوط · Apache 2.0 لأيقونات Material — كل واحد مذكور بترخيصه بمكتبة الأصول.',
+              style: TextStyle(fontSize: 10.5, color: Color(0xFF5B6673), height: 1.6),
+            ),
+          ),
+        ]),
         const SizedBox(height: 16),
         FilledButton.icon(
           onPressed: _save,
@@ -601,5 +799,73 @@ class _GitHubCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+
+class _SectionHead extends StatelessWidget {
+  final String text;
+  const _SectionHead(this.text);
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+      );
+}
+
+class _Card extends StatelessWidget {
+  final List<Widget> children;
+  const _Card({required this.children});
+  @override
+  Widget build(BuildContext context) => Material(
+        color: kCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: kLine),
+        ),
+        child: Column(children: children),
+      );
+}
+
+class _ProjectsCard extends StatelessWidget {
+  final List<Project> projects;
+  final Future<void> Function(Project) onExport;
+  final Future<void> Function() onImport;
+  const _ProjectsCard(
+      {required this.projects,
+      required this.onExport,
+      required this.onImport});
+
+  @override
+  Widget build(BuildContext context) {
+    return _Card(children: [
+      if (projects.isEmpty)
+        const ListTile(
+          dense: true,
+          title: Text('ما في مشاريع بعد',
+              style: TextStyle(fontSize: 12.5, color: kDim)),
+        ),
+      for (final p in projects)
+        ListTile(
+          dense: true,
+          title: Text(p.title, style: const TextStyle(fontSize: 13)),
+          subtitle: Text('${p.doneCount}/٥ أقسام',
+              style: const TextStyle(fontSize: 11, color: kDim)),
+          trailing: TextButton(
+            onPressed: () => onExport(p),
+            child: const Text('انسخ JSON', style: TextStyle(fontSize: 11.5)),
+          ),
+        ),
+      const Divider(height: 1),
+      ListTile(
+        leading: const Icon(Icons.file_download_outlined, size: 18, color: kDim),
+        title: const Text('استورد مشروع',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        subtitle: const Text('الصق نص مشروع صدّرته من قبل',
+            style: TextStyle(fontSize: 11.5, color: kDim)),
+        onTap: onImport,
+      ),
+    ]);
   }
 }

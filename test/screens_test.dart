@@ -182,4 +182,23 @@ void main() {
     expect(find.byType(LibraryPage),
         matchesGoldenFile('goldens/library.png'));
   });
+
+  testWidgets('الإعدادات — اللغة والصوت والمشاريع والمسح وعن التطبيق', (tester) async {
+    tester.view.physicalSize = const Size(1080, 5200);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    await tester.pumpWidget(_wrap(state, const SettingsPage()));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -2400));
+    await tester.pumpAndSettle();
+    expect(find.text('اللغة'), findsOneWidget);
+    expect(find.text('كتم كل الأصوات'), findsOneWidget);
+    expect(find.text('امسح كل البيانات'), findsOneWidget);
+    expect(find.text('تراخيص الأصول المرفقة'), findsOneWidget);
+    await expectLater(find.byType(SettingsPage),
+        matchesGoldenFile('goldens/settings-sections.png'));
+  });
 }

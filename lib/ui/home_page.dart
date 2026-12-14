@@ -5,6 +5,10 @@ import '../main.dart';
 import '../model.dart';
 import '../store.dart';
 import '../theme.dart';
+import 'package:flutter/services.dart';
+
+import '../net.dart';
+import '../update.dart';
 import 'library_page.dart';
 import 'project_page.dart';
 
@@ -28,6 +32,8 @@ class HomePage extends StatelessWidget {
         const SizedBox(height: 4),
         const Text(kBuildLine,
             style: TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
+        const SizedBox(height: 10),
+        const _UpdateBanner(),
         const SizedBox(height: 20),
         FilledButton.icon(
           onPressed: () => _newProject(context, app),
@@ -284,4 +290,79 @@ class _EmptyProjects extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: kDim, height: 1.7),
         ),
       );
+}
+
+
+/// بيقول له إذا في نسخة أحدث على GitHub — وبلا توكن، من المستودع العام.
+class _UpdateBanner extends StatefulWidget {
+  const _UpdateBanner();
+  @override
+  State<_UpdateBanner> createState() => _UpdateBannerState();
+}
+
+class _UpdateBannerState extends State<_UpdateBanner> {
+  UpdateInfo? _info;
+  bool _checked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final info = await checkForUpdate(IoTransport(),
+        currentBuild: kBuildNumber);
+    if (!mounted) return;
+    setState(() {
+      _info = info;
+      _checked = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_checked || _info == null) return const SizedBox.shrink();
+    final i = _info!;
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: kAccent.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kAccent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('في نسخة أحدث: ${i.tag}',
+              style: const TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w700, color: kAccent)),
+          const SizedBox(height: 4),
+          const Text('افتح الرابط ونزّل الـAPK الجديد فوق القديم.',
+              style: TextStyle(fontSize: 11, color: kDim)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: SelectableText(i.url,
+                    style: const TextStyle(
+                        fontSize: 10, color: Color(0xFF5B6673))),
+              ),
+              IconButton(
+                icon: const Icon(Icons.copy_rounded, size: 16, color: kDim),
+                tooltip: 'انسخ الرابط',
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: i.url));
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('انتسخ الرابط')));
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

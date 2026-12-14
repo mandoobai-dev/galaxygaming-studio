@@ -161,11 +161,19 @@ class StudioSettings {
   /// قراءة الأجوبة بصوت — بيحترم اختياره، والافتراضي شغّال.
   final bool voiceEnabled;
 
+  /// كتم كل الأصوات دفعة وحدة.
+  final bool muted;
+
+  /// لغة الواجهة: 'ar' أو 'en'.
+  final String language;
+
   StudioSettings({
     required this.providers,
     required this.assignment,
     this.github = const GitHubConfig(),
     this.voiceEnabled = true,
+    this.muted = false,
+    this.language = 'ar',
   });
 
   factory StudioSettings.defaults() => StudioSettings(
@@ -190,12 +198,16 @@ class StudioSettings {
     Map<String, ProviderKind>? assignment,
     GitHubConfig? github,
     bool? voiceEnabled,
+    bool? muted,
+    String? language,
   }) =>
       StudioSettings(
         providers: providers ?? this.providers,
         assignment: assignment ?? this.assignment,
         github: github ?? this.github,
         voiceEnabled: voiceEnabled ?? this.voiceEnabled,
+        muted: muted ?? this.muted,
+        language: language ?? this.language,
       );
 
   Map<String, dynamic> toJson() => {
@@ -207,6 +219,8 @@ class StudioSettings {
         },
         'github': github.toJson(),
         'voice': voiceEnabled,
+        'muted': muted,
+        'lang': language,
       };
 
   factory StudioSettings.fromJson(Map<String, dynamic> j) {
@@ -236,6 +250,10 @@ class StudioSettings {
           ? GitHubConfig.fromJson(Map<String, dynamic>.from(gh))
           : const GitHubConfig(),
       voiceEnabled: (j['voice'] is bool) ? j['voice'] as bool : true,
+      muted: (j['muted'] is bool) ? j['muted'] as bool : false,
+      language: (j['lang'] is String && (j['lang'] as String).isNotEmpty)
+          ? j['lang'] as String
+          : 'ar',
     );
   }
 }
@@ -283,6 +301,9 @@ class StageRun {
   final StageStatus status;
   final String output;
   final String error;
+
+  /// النص الأصلي من المزوّد — بينعرض تحت الرسالة العربية.
+  final String errorRaw;
   final String providerName;
   final bool demo;
   final int ms;
@@ -292,6 +313,7 @@ class StageRun {
     this.status = StageStatus.pending,
     this.output = '',
     this.error = '',
+    this.errorRaw = '',
     this.providerName = '',
     this.demo = false,
     this.ms = 0,
@@ -310,6 +332,7 @@ class StageRun {
         status: status ?? this.status,
         output: output ?? this.output,
         error: error ?? this.error,
+        errorRaw: errorRaw ?? this.errorRaw,
         providerName: providerName ?? this.providerName,
         demo: demo ?? this.demo,
         ms: ms ?? this.ms,
@@ -320,6 +343,7 @@ class StageRun {
         'status': status.name,
         'output': output,
         'error': error,
+        'errorRaw': errorRaw,
         'provider': providerName,
         'demo': demo,
         'ms': ms,
@@ -333,6 +357,7 @@ class StageRun {
         ),
         output: (j['output'] ?? '') as String,
         error: (j['error'] ?? '') as String,
+        errorRaw: (j['errorRaw'] ?? '') as String,
         providerName: (j['provider'] ?? '') as String,
         demo: (j['demo'] ?? false) as bool,
         ms: (j['ms'] ?? 0) as int,

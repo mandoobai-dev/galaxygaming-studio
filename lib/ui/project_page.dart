@@ -11,6 +11,7 @@ import '../model.dart';
 import '../net.dart';
 import '../store.dart';
 import '../voice.dart';
+import 'onboarding_page.dart';
 import '../theme.dart';
 
 class ProjectPage extends StatefulWidget {
@@ -47,7 +48,7 @@ class _ProjectPageState extends State<ProjectPage>
   Future<void> _speak(String text) async {
     final app = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    if (!app.settings.voiceEnabled) {
+    if (app.settings.muted || !app.settings.voiceEnabled) {
       messenger.showSnackBar(const SnackBar(
           content: Text('الصوت مكتوم. شغّله من صفحة المفاتيح ← الصوت.')));
       return;
@@ -410,6 +411,7 @@ class _ProjectPageState extends State<ProjectPage>
           ),
         ],
       ),
+      bottomNavigationBar: const PrivacyLine(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
         children: [
@@ -772,7 +774,25 @@ class _StageCard extends StatelessWidget {
           if (stage.status == StageStatus.failed) ...[
             const SizedBox(height: 10),
             Text(stage.error,
-                style: const TextStyle(fontSize: 12, color: kRed, height: 1.6)),
+                style: const TextStyle(fontSize: 12.5, color: kRed, height: 1.6)),
+            if (stage.errorRaw.trim().isNotEmpty)
+              Theme(
+                data: Theme.of(context)
+                    .copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(bottom: 6),
+                  title: const Text('التفاصيل من المزوّد',
+                      style: TextStyle(fontSize: 11, color: kDim)),
+                  children: [
+                    SelectableText(stage.errorRaw,
+                        style: const TextStyle(
+                            fontSize: 10.5,
+                            color: Color(0xFF8A96A3),
+                            height: 1.5)),
+                  ],
+                ),
+              ),
           ],
           const SizedBox(height: 10),
           _DirectionField(
