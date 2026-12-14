@@ -22,7 +22,22 @@ import '../theme.dart';
 
 class ProjectPage extends StatefulWidget {
   final Project project;
-  const ProjectPage({super.key, required this.project});
+
+  /// للصور المرجعية فقط (تسجيل الفيديو): حالة تشغيل أو بناء بلا نداء مزوّد.
+  /// لا تُستخدم في التطبيق نفسه.
+  final bool debugRunning;
+  final Map<String, String> debugAssets;
+  final String debugReleaseUrl;
+  final String debugPlayPackUrl;
+
+  const ProjectPage({
+    super.key,
+    required this.project,
+    this.debugRunning = false,
+    this.debugAssets = const {},
+    this.debugReleaseUrl = '',
+    this.debugPlayPackUrl = '',
+  });
 
   @override
   State<ProjectPage> createState() => _ProjectPageState();
@@ -43,6 +58,18 @@ class _ProjectPageState extends State<ProjectPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.debugRunning) _running = true;
+    if (widget.debugAssets.isNotEmpty) {
+      _buildPhase = 'done';
+      _assets = Map<String, String>.from(widget.debugAssets);
+      _releaseUrl = widget.debugReleaseUrl;
+      _debugPlayPackUrl = widget.debugPlayPackUrl;
+      _apkUrl = widget.debugAssets.entries
+          .firstWhere((e) => e.key.endsWith('.apk'),
+              orElse: () => const MapEntry('', ''))
+          .value;
+      _buildMsg = 'خلص — الـAPK جاهز.';
+    }
   }
 
   /// وقف الكلام إذا التطبيق راح للخلف أو وصل اتصال.
@@ -113,6 +140,7 @@ class _ProjectPageState extends State<ProjectPage>
   String _diagnosis = '';
   bool _analysing = false;
   String _releaseUrl = '';
+  String _debugPlayPackUrl = '';
   bool _buildBusy = false;
 
   bool get _canBuild {
@@ -852,7 +880,8 @@ class _ProjectPageState extends State<ProjectPage>
             _FilesCard(
               assets: _assets,
               releaseUrl: _releaseUrl,
-              playPackUrl: _playPackUrl,
+              playPackUrl:
+                  _debugPlayPackUrl.isNotEmpty ? _debugPlayPackUrl : _playPackUrl,
             ),
           ],
           if (!_p.manifest.isEmpty) ...[
@@ -1784,9 +1813,18 @@ class _FilesCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  OutlinedButton(
-                    onPressed: () => _open(context, r.$3),
-                    child: Text('افتح', style: TextStyle(fontSize: 12)),
+                  // نفس مشكلة الثيم: أقل عرض لا نهائي داخل Row يكسر الزر.
+                  ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(minWidth: 74, maxWidth: 110),
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(74, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: () => _open(context, r.$3),
+                      child: Text('افتح', style: TextStyle(fontSize: 12)),
+                    ),
                   ),
                 ],
               ),
