@@ -39,6 +39,11 @@ class RoutedTransport implements Transport {
   }
 
   @override
+  Future<HttpResult> put(
+          String url, Map<String, String> headers, String body) async =>
+      HttpResult(200, '{}');
+
+  @override
   Future<HttpResult> patch(
       String url, Map<String, String> headers, String body) async {
     calls.add({'m': 'PATCH', 'u': url, 'b': body});

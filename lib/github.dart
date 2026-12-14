@@ -310,8 +310,38 @@ class GitHubClient {
     required String message,
     String branch = 'main',
   }) async {
-    final parent = await headSha(repo, branch: branch);
-    final baseTree = await _headTree(repo, parent);
+    // مستودع جديد فاضي ما عنده ولا كوميت: ننشئ أول كوميت وفرع باسم main.
+    String? parent;
+    String? baseTree;
+    try {
+      parent = await headSha(repo, branch: branch);
+      baseTree = await _headTree(repo, parent);
+    } catch (_) {
+      parent = null;
+      baseTree = null;
+    }
+
+    if (parent == null && files.isNotEmpty) {
+      // مستودع فاضي تمامًا: أول ملف بينكتب بContents API وبينشئ أول كوميت،
+      // وبعدها مسار git العادي بيشتغل على باقي الملفات.
+      final first = files.entries.first;
+      final put = await transport.put(
+        '$apiBase/repos/$repo/contents/${first.key}',
+        _headers,
+        jsonEncode({
+          'message': message,
+          'content': base64Encode(utf8.encode(first.value)),
+          'branch': branch,
+        }),
+      );
+      _json(put);
+      if (files.length == 1) {
+        final shaNow = await headSha(repo, branch: branch);
+        return shaNow;
+      }
+      return commitFiles(repo, {for (final e in files.entries.skip(1)) e.key: e.value},
+          message: message, branch: branch);
+    }
 
     final entries = <Map<String, dynamic>>[];
     for (final e in files.entries) {
@@ -338,7 +368,10 @@ class GitHubClient {
     final treeRes = await transport.post(
       '$apiBase/repos/$repo/git/trees',
       _headers,
-      jsonEncode({'base_tree': baseTree, 'tree': entries}),
+      jsonEncode({
+        if (baseTree != null) 'base_tree': baseTree,
+        'tree': entries,
+      }),
     );
     final tj = _json(treeRes);
     if (tj is! Map || tj['sha'] is! String) {
@@ -351,7 +384,7 @@ class GitHubClient {
       jsonEncode({
         'message': message,
         'tree': tj['sha'],
-        'parents': [parent],
+        if (parent != null) 'parents': [parent],
       }),
     );
     final cj = _json(commitRes);
@@ -359,7 +392,17 @@ class GitHubClient {
       throw ApiException('ما قدرت أسجّل الكوميت.');
     }
 
-    // تحديث الفرع: PATCH هو المسار الصح عند GitHub.
+    if (parent == null) {
+      // ما في فرع بعد: ننشئه على الكوميت الجديد.
+      final created = await transport.post(
+        '$apiBase/repos/$repo/git/refs',
+        _headers,
+        jsonEncode({'ref': 'refs/heads/$branch', 'sha': cj['sha']}),
+      );
+      _json(created);
+      return cj['sha'] as String;
+    }
+
     final upd = await transport.patch(
       '$apiBase/repos/$repo/git/refs/heads/$branch',
       _headers,

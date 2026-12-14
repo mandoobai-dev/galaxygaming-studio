@@ -43,6 +43,11 @@ class FakeTransport implements Transport {
   @override
   Future<HttpResult> getOnce(String url, Map<String, String> headers) async =>
       HttpResult(status, reply);
+
+  @override
+  Future<HttpResult> put(
+          String url, Map<String, String> headers, String body) async =>
+      HttpResult(200, '{}');
 }
 
 StudioSettings keyedAll(String key) => StudioSettings(

@@ -17,6 +17,9 @@ abstract class Transport {
   Future<HttpResult> get(String url, Map<String, String> headers);
   Future<HttpResult> patch(String url, Map<String, String> headers, String body);
 
+  /// PUT — تستخدمه Contents API عند أول كتابة في مستودع فاضي.
+  Future<HttpResult> put(String url, Map<String, String> headers, String body);
+
   /// طلب واحد بلا متابعة تحويلات — لازم عشان روابط GitHub الموقّعة،
   /// اللي بترفض الهيدرز لو انبعتت مع التحويل.
   Future<HttpResult> getOnce(String url, Map<String, String> headers);
@@ -70,6 +73,25 @@ class IoTransport implements Transport {
     final client = _open();
     try {
       final req = await client.patchUrl(Uri.parse(url)).timeout(timeout);
+      headers.forEach((k, v) => req.headers.set(k, v));
+      final bytes = utf8.encode(body);
+      req.headers.contentLength = bytes.length;
+      req.add(bytes);
+      final res = await req.close().timeout(timeout);
+      final text = await res.transform(utf8.decoder).join().timeout(timeout);
+      return HttpResult(res.statusCode, text);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  @override
+  @override
+  Future<HttpResult> put(
+      String url, Map<String, String> headers, String body) async {
+    final client = _open();
+    try {
+      final req = await client.putUrl(Uri.parse(url)).timeout(timeout);
       headers.forEach((k, v) => req.headers.set(k, v));
       final bytes = utf8.encode(body);
       req.headers.contentLength = bytes.length;
