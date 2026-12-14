@@ -500,6 +500,8 @@ class StudioEngine {
     bool force = false,
     void Function(Project)? onUpdate,
     void Function(ProviderKind kind, String? error)? onCall,
+    /// يُسأل قبل كل قسم: إذا رجّع true نتوقف قبل ما ينصرف أي طلب جديد.
+    bool Function()? shouldStop,
   }) async {
     var p = project;
     // كل تشغيل يُحفظ كنسخة قبل أن نمسّ أي مخرج.
@@ -510,6 +512,8 @@ class StudioEngine {
         ? departments
         : departments.where((d) => d.id == only).toList();
     for (final dept in queue) {
+      // الوقف بين الأقسام: ما نبدأ قسمًا جديدًا بعد ضغط «وقف».
+      if (shouldStop != null && shouldStop()) break;
       final existing = p.stages.firstWhere((s) => s.deptId == dept.id);
       // بتشغيل قسم لحاله بنعيد حتى لو منجز؛ بالبناء الكامل بنكمّل الناقص بس.
       if (only == null && !force && existing.status == StageStatus.done) {

@@ -12,9 +12,9 @@ import 'ui/onboarding_page.dart';
 import 'ui/splash_page.dart';
 import 'ui/settings_page.dart';
 
-const String kVersion = '1.6.3';
-const int kBuildNumber = 17;
-const String kBuildLine = 'بناء ١٧ · ١٤ كانون الأول ٢٠٢٦';
+const String kVersion = '1.7.0';
+const int kBuildNumber = 18;
+const String kBuildLine = 'بناء ١٨ · ١٤ كانون الأول ٢٠٢٦';
 
 /// لغة الواجهة — عربي افتراضي، وإنجليزي إذا اختاره.
 const Map<String, Map<String, String>> kStrings = {

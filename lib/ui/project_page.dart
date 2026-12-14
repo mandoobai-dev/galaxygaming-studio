@@ -47,6 +47,8 @@ class _ProjectPageState extends State<ProjectPage>
     with WidgetsBindingObserver {
   late Project _p = widget.project;
   bool _running = false;
+  bool _stopRequested = false;
+  int _callsThisRun = 0;
   String? _runningDept;
   Map<String, ChangeKind> _changes = {};
   final Map<String, TextEditingController> _dirCtrls = {};
@@ -492,18 +494,23 @@ class _ProjectPageState extends State<ProjectPage>
     final before = {for (final s in _p.stages) s.deptId: s.output};
     setState(() {
       _running = true;
+      _stopRequested = false;
+      _callsThisRun = 0;
       _runningDept = only;
       if (only == null) _changes = {};
     });
     final engine = StudioEngine(IoTransport());
     final out = await engine.run(_p, app.settings, only: only, force: force,
+        shouldStop: () => _stopRequested,
         onUpdate: (p) {
       if (mounted) setState(() => _p = p);
     }, onCall: (kind, error) {
+      if (error == null) _callsThisRun++;
       app.recordCall(kind, error: error);
     });
     await app.upsertProject(out);
     if (!mounted) return;
+    final stopped = _stopRequested;
     setState(() {
       _p = out;
       _running = false;
@@ -570,6 +577,14 @@ class _ProjectPageState extends State<ProjectPage>
   }
 
   /// قبل أي إعادة بناء كاملة: خطة مكتوبة وتكلفة بالطلبات، وبعدها يوافق أو يلغي.
+  /// وقف بين الأقسام: ما نلغي طلبًا جارٍ (ما نقدر)، بس ما نبدأ اللي بعده.
+  void _requestStop() {
+    setState(() => _stopRequested = true);
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('بيوقف قبل القسم التالي — الطلب الجاري ما ينلغى.'),
+    ));
+  }
+
   Future<bool> _confirmPlan() async {
     final app = AppScope.of(context);
     final steps = planFor(_p);
@@ -836,6 +851,17 @@ class _ProjectPageState extends State<ProjectPage>
                       : 'شغّل الأقسام الخمسة'),
             ),
           ),
+          if (_running) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _stopRequested ? null : _requestStop,
+              icon: const Icon(Icons.stop_circle_outlined, size: 18),
+              label: Text(
+                _stopRequested ? 'بيوقف بعد القسم الحالي…' : 'وقف',
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _running || _p.doneCount < 2 ? null : _runReview,
