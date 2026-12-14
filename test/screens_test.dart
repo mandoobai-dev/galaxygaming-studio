@@ -17,6 +17,8 @@ import 'package:game_studio/ui/project_page.dart';
 import 'package:game_studio/ui/settings_page.dart';
 
 const _fontPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
+const _iconPath =
+    '/tmp/feas/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
 const _boldPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
 
 Future<void> _loadFonts() async {
@@ -28,6 +30,13 @@ Future<void> _loadFonts() async {
     loader.addFont(Future.value(ByteData.view(bytes.buffer)));
   }
   await loader.load();
+  final icons = FontLoader('MaterialIcons');
+  final iconFile = File(_iconPath);
+  if (iconFile.existsSync()) {
+    final bytes = await iconFile.readAsBytes();
+    icons.addFont(Future.value(ByteData.view(bytes.buffer)));
+    await icons.load();
+  }
 }
 
 ThemeData _uiTheme() {
@@ -227,5 +236,43 @@ void main() {
     expect(find.text('البيان المشترك'), findsOneWidget);
     await expectLater(find.byType(ProjectPage),
         matchesGoldenFile('goldens/project-manifest.png'));
+  });
+
+  testWidgets('بطاقة النشر على صفحة المشروع', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final state = AppState(StudioStore());
+    await state.load();
+    final p = Project(
+      id: 'pub1',
+      title: 'حارس المدينة',
+      idea: 'لعبة دفاع قصيرة: تحمي بوابة المدينة من موجات قصيرة.',
+      createdAt: DateTime(2026, 12, 14),
+      stages: const [
+        StageRun(
+            deptId: 'design',
+            status: StageStatus.done,
+            output: 'وثيقة تصميم: جولة ٦٠ ثانية، ثلاث موجات، ترقية واحدة.'),
+        StageRun(
+            deptId: 'code',
+            status: StageStatus.done,
+            output: 'main.dart — ١٨٠ سطرًا، بلا حزم خارجية.'),
+        StageRun(
+          deptId: 'quality',
+          status: StageStatus.done,
+          output: 'نص صفحة المتجر: لعبة دفاع سريعة بجولة قصيرة، تناسب الجوال.\n'
+              'Store text: a short tower-defense game built for phones.\n'
+              'جلب التنزيلات مسؤولية صاحب المشروع.',
+        ),
+      ],
+    );
+    await tester.pumpWidget(_wrap(state, ProjectPage(project: p)));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -880));
+    await tester.pumpAndSettle();
+    expect(find.text('النشر'), findsOneWidget);
+    await expectLater(find.byType(ProjectPage),
+        matchesGoldenFile('goldens/project-publish.png'));
   });
 }

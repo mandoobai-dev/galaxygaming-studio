@@ -10,12 +10,11 @@ class LimitsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
-      children: const [
+      children: [
         Text('الحدود',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         SizedBox(height: 6),
-        Text(
-          'من يتولى ماذا، وما يفعله الوكيل فعلًا — مبني على العمل الفعلي لا على وعد.',
+        Text('من يتولى ماذا، وما يفعله الوكيل فعلًا — مبني على العمل الفعلي لا على وعد.',
           style: TextStyle(fontSize: 12.5, color: kDim, height: 1.7),
         ),
         SizedBox(height: 14),
@@ -165,7 +164,7 @@ class _FootNote extends StatelessWidget {
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('هاي النسخة',
+            Text('هذه النسخة',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             SizedBox(height: 6),
             Text(

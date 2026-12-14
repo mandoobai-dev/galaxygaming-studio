@@ -134,7 +134,7 @@ class _SettingsPageState extends State<SettingsPage> {
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text('سكّر')),
+                child: Text('سكّر')),
           ],
         ),
       );
@@ -198,7 +198,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
-        title: const Text('استيراد مشروع'),
+        title: Text('استيراد مشروع'),
         content: TextField(
           controller: ctrl,
           minLines: 4,
@@ -211,10 +211,10 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء')),
+              child: Text('إلغاء')),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('استورد')),
+              child: Text('استورد')),
         ],
       ),
     );
@@ -241,7 +241,7 @@ class _SettingsPageState extends State<SettingsPage> {
           content: Text('لازم توكن ومستودع في بطاقة GitHub أولاً.')));
       return;
     }
-    messenger.showSnackBar(const SnackBar(content: Text('جاري القراءة من GitHub…')));
+    messenger.showSnackBar(SnackBar(content: Text('جاري القراءة من GitHub…')));
     final client = GitHubClient(IoTransport(), gh.token);
     try {
       final paths = await client.listProjectFiles(gh.workRepoEffective);
@@ -280,7 +280,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
-        title: const Text('هل تريد مسح كل البيانات؟'),
+        title: Text('هل تريد مسح كل البيانات؟'),
         content: const Text(
           'بيروح كل شي من هالتلفون:\n'
           '• كل المشاريع ومخرجاتها ونسخها\n'
@@ -293,18 +293,18 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء')),
+              child: Text('إلغاء')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: kRed),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('امسح'),
+            child: Text('امسح'),
           ),
         ],
       ),
     );
     if (ok != true) return;
     await app.deleteAll();
-    messenger.showSnackBar(const SnackBar(content: Text('تم مسح كل شيء.')));
+    messenger.showSnackBar(SnackBar(content: Text('تم مسح كل شيء.')));
   }
 
   /// إضافة موديل: اسم، عنوان، مفتاح، معرّف الموديل.
@@ -317,7 +317,7 @@ class _SettingsPageState extends State<SettingsPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: kCard,
-        title: const Text('أضف موديلًا'),
+        title: Text('أضف موديلًا'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -356,10 +356,10 @@ class _SettingsPageState extends State<SettingsPage> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء')),
+              child: Text('إلغاء')),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('أضف')),
+              child: Text('أضف')),
         ],
       ),
     );
@@ -400,7 +400,7 @@ class _SettingsPageState extends State<SettingsPage> {
     ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('تم الحفظ')));
+        .showSnackBar(SnackBar(content: Text('تم الحفظ')));
   }
 
   @override
@@ -409,11 +409,10 @@ class _SettingsPageState extends State<SettingsPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
       children: [
-        const Text('المفاتيح',
+        Text('المفاتيح',
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         const SizedBox(height: 6),
-        const Text(
-          'يُدخل مفتاح كل مزوّد هنا، وتبقى المفاتيح على هاتفك داخل مساحة التطبيق، ولا تخرج إلى أي جهة إلا إلى مزوّد الخدمة وقت الطلب.',
+        Text('يُدخل مفتاح كل مزوّد هنا، وتبقى المفاتيح على هاتفك داخل مساحة التطبيق، ولا تخرج إلى أي جهة إلا إلى مزوّد الخدمة وقت الطلب.',
           style: TextStyle(fontSize: 12.5, color: kDim, height: 1.7),
         ),
         const SizedBox(height: 18),
@@ -458,8 +457,7 @@ class _SettingsPageState extends State<SettingsPage> {
         _Card(children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(14, 12, 14, 6),
-            child: Text(
-              'أي خدمة تتحدث صيغة OpenAI: اسم تختاره أنت، وعنوان، ومفتاح، ومعرّف الموديل. '
+            child: Text('أي خدمة تتحدث صيغة OpenAI: اسم تختاره أنت، وعنوان، ومفتاح، ومعرّف الموديل. '
               'من هنا يصبح القسم الخامس حقيقيًا، ويدخل أي مزوّد جديد دون تحديث التطبيق.',
               style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
@@ -496,18 +494,17 @@ class _SettingsPageState extends State<SettingsPage> {
               child: TextButton.icon(
                 onPressed: _addCustom,
                 icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('أضف موديلًا',
+                label: Text('أضف موديلًا',
                     style: TextStyle(fontSize: 12.5)),
               ),
             ),
           ),
         ]),
         const SizedBox(height: 20),
-        const Text('أي مزوّد يخدم أي قسم',
+        Text('أي مزوّد يخدم أي قسم',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         const SizedBox(height: 6),
-        const Text(
-          'الافتراضي: التصميم ChatGPT، والبرمجة Claude، والفن Gemini، والصوت DeepSeek، والجودة والإنتاج رابط مخصص. غيّرها متى شئت.',
+        Text('الافتراضي: التصميم ChatGPT، والبرمجة Claude، والفن Gemini، والصوت DeepSeek، والجودة والإنتاج رابط مخصص. غيّرها متى شئت.',
           style: TextStyle(fontSize: 12, color: kDim, height: 1.7),
         ),
         const SizedBox(height: 12),
@@ -617,8 +614,7 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const Padding(
             padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: Text(
-              'التبديل بيغيّر عناوين الواجهة والأزرار. نصوص الأقسام ومطالباتها تبقى عربية، لأنها مكتوبة للعربي.',
+            child: Text('التبديل بيغيّر عناوين الواجهة والأزرار. نصوص الأقسام ومطالباتها تبقى عربية، لأنها مكتوبة للعربي.',
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),
@@ -631,10 +627,9 @@ class _SettingsPageState extends State<SettingsPage> {
             onChanged: _muted
                 ? null
                 : (v) => setState(() => _voice = v),
-            title: const Text('اقرأ الأجوبة بصوت',
+            title: Text('اقرأ الأجوبة بصوت',
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: const Text(
-              'بصوت الجهاز العربي. الكود ما بينقرأ — بينقرأ ملخص قصير وبيقول إنه ملخص.',
+            subtitle: Text('بصوت الجهاز العربي. الكود ما بينقرأ — بينقرأ ملخص قصير وبيقول إنه ملخص.',
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
           ),
@@ -642,9 +637,9 @@ class _SettingsPageState extends State<SettingsPage> {
           SwitchListTile(
             value: _muted,
             onChanged: (v) => setState(() => _muted = v),
-            title: const Text('كتم كل الأصوات',
+            title: Text('كتم كل الأصوات',
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: const Text('بيوقف القراءة فوراً، وبيخلي أي صوت جاي مكتوم.',
+            subtitle: Text('بيوقف القراءة فوراً، وبيخلي أي صوت جاي مكتوم.',
                 style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5)),
           ),
           const Divider(height: 1),
@@ -652,8 +647,7 @@ class _SettingsPageState extends State<SettingsPage> {
             enabled: false,
             title: Text('موسيقى الخلفية',
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: Text(
-              'لا توجد موسيقى في هذه النسخة، فلا يوجد خيار لتشغيلها. لم أضع مفتاحًا بلا وظيفة.',
+            subtitle: Text('لا توجد موسيقى في هذه النسخة، فلا يوجد خيار لتشغيلها. لم أضع مفتاحًا بلا وظيفة.',
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
           ),
@@ -671,10 +665,9 @@ class _SettingsPageState extends State<SettingsPage> {
         _Card(children: [
           ListTile(
             leading: const Icon(Icons.delete_forever_rounded, color: kRed),
-            title: const Text('امسح كل البيانات',
+            title: Text('امسح كل البيانات',
                 style: TextStyle(fontSize: 13.5, color: kRed)),
-            subtitle: const Text(
-              'بيروح كل شي من هالتلفون — ما في نسخة عندنا.',
+            subtitle: Text('بيروح كل شي من هالتلفون — ما في نسخة عندنا.',
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
             onTap: _confirmDeleteAll,
@@ -712,8 +705,7 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           const Padding(
             padding: EdgeInsets.fromLTRB(14, 8, 14, 14),
-            child: Text(
-              'Cairo — OFL 1.1 (خط الواجهة المضمّن) · Flutter · MIT (Flame) · Apache 2.0 لأيقونات Material — كل واحد مذكور بترخيصه بمكتبة الأصول.',
+            child: Text('Cairo — OFL 1.1 (خط الواجهة المضمّن) · Flutter · MIT (Flame) · Apache 2.0 لأيقونات Material — كل واحد مذكور بترخيصه بمكتبة الأصول.',
               style: TextStyle(fontSize: 10.5, color: Color(0xFF5B6673), height: 1.6),
             ),
           ),
@@ -722,7 +714,7 @@ class _SettingsPageState extends State<SettingsPage> {
         FilledButton.icon(
           onPressed: _save,
           icon: const Icon(Icons.save_rounded),
-          label: const Text('احفظ'),
+          label: Text('احفظ'),
         ),
       ],
     );
@@ -785,7 +777,7 @@ class _ProviderCard extends StatelessWidget {
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('تحقّق'),
+                    : Text('تحقّق'),
               ),
             ],
           ),
@@ -885,8 +877,7 @@ class _ProviderCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              'لا تملك Manus مفتاح API عامًّا. هذه الخانة لأي خدمة تتحدث لغة OpenAI نفسها — وإذا لم يتوفر لديك مزوّد، يعمل القسم بنسخة تجريبية.',
+            Text('لا تملك Manus مفتاح API عامًّا. هذه الخانة لأي خدمة تتحدث لغة OpenAI نفسها — وإذا لم يتوفر لديك مزوّد، يعمل القسم بنسخة تجريبية.',
               style: const TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
           ],
@@ -947,13 +938,12 @@ class _GitHubCard extends StatelessWidget {
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('تحقّق'),
+                    : Text('تحقّق'),
               ),
             ],
           ),
           const SizedBox(height: 2),
-          const Text(
-            'التوكن يفتح للمطبيق مستودعين: مستودع الكود العام، ومستودع أعمالك الخاص. '
+          Text('التوكن يفتح للمطبيق مستودعين: مستودع الكود العام، ومستودع أعمالك الخاص. '
             'أعطه أضيق صلاحية تكفي: Contents و Actions و Workflows على المستودعين.',
             style: TextStyle(fontSize: 11.5, color: kDim, height: 1.6),
           ),
@@ -1001,8 +991,7 @@ class _GitHubCard extends StatelessWidget {
           ),
           const Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text(
-              'مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. '
+            child: Text('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. '
               'إذا لم يستطع التطبيق إنشاءه، يتوقف ويوضح السبب، ولا يكتب شيئًا في المستودع العام.',
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
@@ -1017,8 +1006,7 @@ class _GitHubCard extends StatelessWidget {
                     SizedBox(height: 6),
                     Text('مستودع خاص', style: TextStyle(fontSize: 13)),
                     SizedBox(height: 3),
-                    Text(
-                      'العام: دقائق Actions مجانية بلا حد. والخاص: تُخصم من رصيد حسابك الشهري (١٢ دولارًا على الخطة المجانية).',
+                    Text('العام: دقائق Actions مجانية بلا حد. والخاص: تُخصم من رصيد حسابك الشهري (١٢ دولارًا على الخطة المجانية).',
                       style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
                     ),
                   ],
@@ -1090,24 +1078,24 @@ class _ProjectsCard extends StatelessWidget {
               style: const TextStyle(fontSize: 11, color: kDim)),
           trailing: TextButton(
             onPressed: () => onExport(p),
-            child: const Text('انسخ JSON', style: TextStyle(fontSize: 11.5)),
+            child: Text('انسخ JSON', style: TextStyle(fontSize: 11.5)),
           ),
         ),
       const Divider(height: 1),
       ListTile(
         leading: const Icon(Icons.cloud_download_outlined, size: 18, color: kDim),
-        title: const Text('استرجع من GitHub',
+        title: Text('استرجع من GitHub',
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-        subtitle: const Text('يقرأ المشاريع المحفوظة بمستودعك وياسترجاعها لتلفونك',
+        subtitle: Text('يقرأ المشاريع المحفوظة بمستودعك وياسترجاعها لتلفونك',
             style: TextStyle(fontSize: 11.5, color: kDim)),
         onTap: onRestore,
       ),
       const Divider(height: 1),
       ListTile(
         leading: const Icon(Icons.file_download_outlined, size: 18, color: kDim),
-        title: const Text('استورد مشروعًا',
+        title: Text('استورد مشروعًا',
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-        subtitle: const Text('الصق نص مشروع صدّرته من قبل',
+        subtitle: Text('الصق نص مشروع صدّرته من قبل',
             style: TextStyle(fontSize: 11.5, color: kDim)),
         onTap: onImport,
       ),

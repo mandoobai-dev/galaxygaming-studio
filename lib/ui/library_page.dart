@@ -9,7 +9,7 @@ class LibraryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('مكتبة الأصول')),
+      appBar: AppBar(title: Text('مكتبة الأصول')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
@@ -20,8 +20,7 @@ class LibraryPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: kLine),
             ),
-            child: const Text(
-              'كل أصل هنا انقرأ ترخيصه من صفحة مصدره: هل التجاري مسموح، وهل النسب مطلوب. '
+            child: Text('كل أصل هنا انقرأ ترخيصه من صفحة مصدره: هل التجاري مسموح، وهل النسب مطلوب. '
               'أي أصل لم يُقرأ ترخيصه لا يُدرَج في المكتبة — النقص أهون من الخطأ. '
               'أقسام الفن والصوت بتشوف هاللائحة وبتسمّي منها أصول حقيقية.',
               style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
