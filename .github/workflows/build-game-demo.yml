@@ -32,9 +32,9 @@ jobs:
       - name: Scaffold platform files if missing
         run: |
           if [ ! -d android ]; then
-            tmp=$(mktemp -d)
-            flutter create --platforms=android --project-name "$(basename "$PWD")" "$tmp/scaffold" >/dev/null
-            cp -r "$tmp/scaffold/android" ./android
+            cp lib/main.dart /tmp/main.dart.bak
+            flutter create --platforms=android --project-name "\$(basename "\$PWD")" .
+            cp /tmp/main.dart.bak lib/main.dart
           fi
       - name: Get packages
         run: flutter pub get
