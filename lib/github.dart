@@ -409,6 +409,36 @@ class GitHubClient {
     return first.body;
   }
 
+  /// مشاريع محفوظة بالمستودع: كل ملف projects/*.json.
+  Future<List<String>> listProjectFiles(String repo) async {
+    final r = await transport
+        .get('$apiBase/repos/$repo/contents/projects', _headers);
+    if (r.status < 200 || r.status >= 300) return const [];
+    final j = _json(r);
+    if (j is! List) return const [];
+    return [
+      for (final f in j)
+        if (f is Map && (f['name'] ?? '').toString().endsWith('.json'))
+          (f['path'] ?? '').toString()
+    ];
+  }
+
+  /// محتوى ملف من المستودع كنص.
+  Future<String?> fileText(String repo, String path) async {
+    final r = await transport.get('$apiBase/repos/$repo/contents/$path', _headers);
+    if (r.status < 200 || r.status >= 300) return null;
+    final j = _json(r);
+    if (j is Map && j['content'] is String) {
+      final raw = (j['content'] as String).replaceAll(RegExp(r'\s'), '');
+      try {
+        return utf8.decode(base64Decode(raw));
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
   /// كل ملفات الإصدار: الاسم ← رابط التحميل.
   Future<Map<String, String>> releaseAssets(String repo, String tag) async {
     final r = await transport
@@ -640,7 +670,8 @@ class BuildPlan {
 }
 
 /// يبني ملفات اللعبة جوا المستودع: كل لعبة بمجلدها، وسير عملها جنبها.
-BuildPlan planRepoFiles(String codeOutput, String slug) {
+BuildPlan planRepoFiles(String codeOutput, String slug,
+    {String projectJson = ''}) {
   final dart = extractBlock(codeOutput, ['dart']);
   if (dart == null || dart.trim().length < 20) {
     return const BuildPlan(
@@ -662,6 +693,7 @@ BuildPlan planRepoFiles(String codeOutput, String slug) {
           '# $slug\n\nهاي اللعبة انبنت من مخرجات قسم البرمجة، وبتنبني تلقائياً على GitHub Actions.\n',
       '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\n',
       workflowPath: gameWorkflow(slug),
+      if (projectJson.isNotEmpty) 'projects/$slug.json': projectJson,
       'privacy/$slug.html': privacyPolicyHtml(slug, const []),
       'play/README.md': playPackReadme(
           slug,

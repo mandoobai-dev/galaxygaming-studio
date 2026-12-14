@@ -128,7 +128,8 @@ class _ProjectPageState extends State<ProjectPage>
     }
     final codeOutput =
         _p.stages.firstWhere((s) => s.deptId == 'code').output;
-    final plan = planRepoFiles(codeOutput, slugFor(_p.title, _p.id));
+    final plan = planRepoFiles(codeOutput, slugFor(_p.title, _p.id),
+        projectJson: _p.encode());
     if (!plan.ok) {
       setState(() {
         _buildPhase = 'failed';
@@ -516,6 +517,33 @@ class _ProjectPageState extends State<ProjectPage>
     });
   }
 
+  /// يحفظ المشروع (بياناته كاملة) بمستودعه: projects/<slug>.json
+  /// عشان يرجعه على تلفون جديد بالتوكن نفسه.
+  Future<void> _saveToGitHub() async {
+    final app = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final gh = app.settings.github;
+    if (!gh.ready) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('لازم توكن ومستودع في المفاتيح أولاً.')));
+      return;
+    }
+    final slug = slugFor(_p.title, _p.id);
+    try {
+      final client = GitHubClient(IoTransport(), gh.token);
+      await client.commitFiles(
+        gh.repo,
+        {'projects/$slug.json': _p.encode()},
+        message: 'project: $slug',
+      );
+      messenger.showSnackBar(
+          SnackBar(content: Text('انحفظ على GitHub: projects/$slug.json')));
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('ما قدرت أحفظ على GitHub: $e')));
+    }
+  }
+
   Future<void> _persist() async {
     final app = AppScope.of(context);
     await app.upsertProject(_p);
@@ -554,6 +582,11 @@ class _ProjectPageState extends State<ProjectPage>
       appBar: AppBar(
         title: Text(_p.title, overflow: TextOverflow.ellipsis),
         actions: [
+          IconButton(
+            tooltip: 'احفظ المشروع على GitHub',
+            onPressed: _running ? null : _saveToGitHub,
+            icon: const Icon(Icons.cloud_upload_outlined),
+          ),
           IconButton(
             tooltip: 'أعد من الأول',
             onPressed: _running ? null : _reset,

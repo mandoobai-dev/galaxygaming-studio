@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:game_studio/manifest.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
@@ -200,5 +201,31 @@ void main() {
     expect(find.text('تراخيص الأصول المرفقة'), findsOneWidget);
     await expectLater(find.byType(SettingsPage),
         matchesGoldenFile('goldens/settings-sections.png'));
+  });
+
+  testWidgets('البيان المشترك على صفحة المشروع', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2600);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    var p = Project.create('برج الأرقام', 'لعبة قصيرة: جولة، نقاط، ترقية.');
+    p = p.withManifest(const ProjectManifest({
+      'idea': 'لعبة برج أرقام بجولة قصيرة',
+      'loop': 'اسحب رقم وافلت في مكانه',
+      'controls': 'لمس وسحب',
+      'tech': 'Flutter بلا حزم خارجية',
+      'style': 'مسطّح ونظيف',
+      'palette': '#0E141B · #E3B341',
+      'assets': 'Kenney UI Pack · Cairo',
+    }));
+    await tester.pumpWidget(_wrap(state, ProjectPage(project: p)));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -420));
+    await tester.pumpAndSettle();
+    expect(find.text('البيان المشترك'), findsOneWidget);
+    await expectLater(find.byType(ProjectPage),
+        matchesGoldenFile('goldens/project-manifest.png'));
   });
 }

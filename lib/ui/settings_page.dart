@@ -5,7 +5,9 @@ import '../engine.dart';
 import '../github.dart';
 import '../model.dart';
 import '../net.dart';
+import '../github.dart';
 import '../library.dart';
+import '../net.dart';
 import '../main.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -222,6 +224,48 @@ class _SettingsPageState extends State<SettingsPage> {
     } catch (_) {
       messenger.showSnackBar(const SnackBar(
           content: Text('هذا النص مش مشروع صالح. تأكد إنك نسخت النص كامل.')));
+    }
+  }
+
+  /// استرجاع من GitHub: بيقرأ projects/*.json من المستودع ويضيفها.
+  Future<void> _restoreFromGitHub() async {
+    final app = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final gh = app.settings.github;
+    if (!gh.ready) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('لازم توكن ومستودع في بطاقة GitHub أولاً.')));
+      return;
+    }
+    messenger.showSnackBar(const SnackBar(content: Text('جاري القراءة من GitHub…')));
+    final client = GitHubClient(IoTransport(), gh.token);
+    try {
+      final paths = await client.listProjectFiles(gh.repo);
+      if (paths.isEmpty) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text('ما لقيت مشاريع محفوظة بهذا المستودع.')));
+        return;
+      }
+      var added = 0;
+      for (final path in paths) {
+        final text = await client.fileText(gh.repo, path);
+        if (text == null || text.trim().isEmpty) continue;
+        try {
+          final p = Project.decode(text);
+          if (p.title.isEmpty) continue;
+          await app.upsertProject(p);
+          added++;
+        } catch (_) {
+          continue;
+        }
+      }
+      messenger.showSnackBar(SnackBar(
+          content: Text(added == 0
+              ? 'الملفات موجودة بس ما قدرتش أقرأها كمشاريع.'
+              : 'انسترجع $added مشروع.')));
+    } catch (e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('ما قدرت أقرأ من GitHub: $e')));
     }
   }
 
@@ -615,6 +659,7 @@ class _SettingsPageState extends State<SettingsPage> {
           projects: app.projects,
           onExport: _exportProject,
           onImport: _importProject,
+          onRestore: _restoreFromGitHub,
         ),
         const SizedBox(height: 18),
         const _SectionHead('مسح البيانات'),
@@ -994,10 +1039,12 @@ class _ProjectsCard extends StatelessWidget {
   final List<Project> projects;
   final Future<void> Function(Project) onExport;
   final Future<void> Function() onImport;
+  final Future<void> Function() onRestore;
   const _ProjectsCard(
       {required this.projects,
       required this.onExport,
-      required this.onImport});
+      required this.onImport,
+      required this.onRestore});
 
   @override
   Widget build(BuildContext context) {
@@ -1019,6 +1066,15 @@ class _ProjectsCard extends StatelessWidget {
             child: const Text('انسخ JSON', style: TextStyle(fontSize: 11.5)),
           ),
         ),
+      const Divider(height: 1),
+      ListTile(
+        leading: const Icon(Icons.cloud_download_outlined, size: 18, color: kDim),
+        title: const Text('استرجع من GitHub',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+        subtitle: const Text('يقرأ المشاريع المحفوظة بمستودعك ويرجّعها لتلفونك',
+            style: TextStyle(fontSize: 11.5, color: kDim)),
+        onTap: onRestore,
+      ),
       const Divider(height: 1),
       ListTile(
         leading: const Icon(Icons.file_download_outlined, size: 18, color: kDim),
