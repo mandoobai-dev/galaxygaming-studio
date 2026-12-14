@@ -117,7 +117,7 @@ const List<AssetEntry> assetLibrary = [
     commercial: true,
     attribution: false,
     category: AssetCategory.audio,
-    note: 'الترخيص لكل أصل على صفحته — لازم يتأكد قبل الاستخدام؛ في أصناف CC-BY كمان.',
+    note: 'الترخيص لكل أصل على صفحته — يجب التأكد منه قبل الاستخدام؛ وهناك أصناف CC-BY كذلك.',
   ),
   AssetEntry(
     name: 'Freesound — أصوات CC0',
@@ -179,7 +179,7 @@ List<AssetEntry> libraryFor(AssetCategory c) =>
 /// نص بينحط بمطالبة القسم، بلائحة الأصول المسموحة وترخيصها.
 String libraryPrompt(List<AssetCategory> cats) {
   final b = StringBuffer();
-  b.writeln('مكتبة الأصول المتاحة (استخدم أسماء من هالقائمة بس):');
+  b.writeln('مكتبة الأصول المتاحة (استخدم أسماء من هذه القائمة فقط):');
   for (final c in cats) {
     for (final e in libraryFor(c)) {
       b.writeln('- ${e.name} (${e.provider}) — ${e.licenceLine}');

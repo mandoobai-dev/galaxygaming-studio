@@ -70,7 +70,7 @@ class _ProjectPageState extends State<ProjectPage>
           .firstWhere((e) => e.key.endsWith('.apk'),
               orElse: () => const MapEntry('', ''))
           .value;
-      _buildMsg = 'خلص — الـAPK جاهز.';
+      _buildMsg = 'تمّ — ملف APK جاهز.';
     }
   }
 
@@ -186,7 +186,7 @@ class _ProjectPageState extends State<ProjectPage>
                 ),
                 const SizedBox(height: 10),
                 const Text(
-                  'البلاغ ينحفظ على هذا التلفون بس. التطبيق ما يرسله لأي جهة — ما في خادم ولا مستقبل للبلاغات. '
+                  'يُحفظ البلاغ على هذا الهاتف فقط. ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا مستقبل للبلاغات. '
                   'لو المخرج نفسه غير لائق، امسحه من نفس المشروع.',
                   style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
                 ),
@@ -218,7 +218,7 @@ class _ProjectPageState extends State<ProjectPage>
     await ReportStore().add(record);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('انحفظ البلاغ على هذا التلفون. ما انرسل لأي جهة.')));
+        content: Text('حُفظ البلاغ على هذا الهاتف، ولم يُرسل إلى أي جهة.')));
   }
 
   Future<void> _runBuild() async {
@@ -339,7 +339,7 @@ class _ProjectPageState extends State<ProjectPage>
         _buildBusy = false;
         _buildPhase = 'norun';
         _buildMsg =
-            'انكتب الكوميت بس ما طلع تشغيل خلال ٩٠ ثانية. تأكد إن Actions مفعّلة على المستودع، وإن ملف .github/workflows/build-apk.yml موجود على الفرع main.';
+            'سُجّل الكوميت، لكن لم يظهر أي تشغيل خلال ٩٠ ثانية. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف .github/workflows/build-apk.yml على الفرع main.';
       });
       return;
     }
@@ -399,8 +399,8 @@ class _ProjectPageState extends State<ProjectPage>
           _assets = assets;
           _releaseUrl = releasePageUrl(repo, tag);
           _buildMsg = gate ?? (url == null
-              ? 'البناء نجح، بس ما لقيت ملف APK بالإصدار. افتح التشغيل على GitHub.'
-              : 'خلص — الـAPK جاهز.');
+              ? 'نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.'
+              : 'تمّ — ملف APK جاهز.');
         });
         return;
       }
@@ -473,7 +473,7 @@ class _ProjectPageState extends State<ProjectPage>
                         style: const TextStyle(fontSize: 12.5, height: 1.5)),
                   ),
                 const SizedBox(height: 6),
-                const Text('تقدر تكمّل، بس اعرف إن الخطة راح تطلع بلا أساس كامل.',
+                const Text('يمكنك المتابعة، لكن اعلم أن الخطة ستكون بلا أساس كامل.',
                     style: TextStyle(fontSize: 11, color: kAmber, height: 1.5)),
               ],
             ),
@@ -581,7 +581,7 @@ class _ProjectPageState extends State<ProjectPage>
   void _requestStop() {
     setState(() => _stopRequested = true);
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('بيوقف قبل القسم التالي — الطلب الجاري ما ينلغى.'),
+      content: Text('سيتوقّف قبل القسم التالي — والطلب الجاري لا يُلغى.'),
     ));
   }
 
@@ -857,7 +857,7 @@ class _ProjectPageState extends State<ProjectPage>
               onPressed: _stopRequested ? null : _requestStop,
               icon: const Icon(Icons.stop_circle_outlined, size: 18),
               label: Text(
-                _stopRequested ? 'بيوقف بعد القسم الحالي…' : 'وقف',
+                _stopRequested ? 'سيتوقّف بعد القسم الحالي…' : 'وقف',
                 style: const TextStyle(fontSize: 13),
               ),
             ),
@@ -957,7 +957,7 @@ class _ProjectPageState extends State<ProjectPage>
             Text('جولات المراجعة',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('الجودة تكتب ملاحظات لكل قسم، وكل قسم يعدّل على ملاحظاته هو بس. تحت كل جولة: قبل وبعد كل قسم.',
+            Text('تكتب الجودة ملاحظات لكل قسم، ولا يعدّل كل قسم إلا على ملاحظاته هو. وتحت كل جولة: قبل كل قسم وبعده.',
               style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
             const SizedBox(height: 8),
@@ -1112,7 +1112,7 @@ class _StageCard extends StatelessWidget {
     final (color, label) = switch (stage.status) {
       StageStatus.pending => (const Color(0xFF5B6673), 'بالانتظار'),
       StageStatus.running => (kAccent, 'قيد التشغيل'),
-      StageStatus.done => (kGreen, 'خلص'),
+      StageStatus.done => (kGreen, 'انتهى'),
       StageStatus.failed => (kRed, 'وقف'),
     };
 
@@ -1379,9 +1379,9 @@ class _BuildCard extends StatelessWidget {
       'commit' => (kAccent, 'يكتب الكود'),
       'queued' => (kAccent, 'بالانتظار'),
       'building' => (kAccent, 'يبني'),
-      'done' => (kGreen, 'خلص'),
+      'done' => (kGreen, 'انتهى'),
       'failed' => (kRed, 'فشل'),
-      'norun' => (kRed, 'ما في تشغيل'),
+      'norun' => (kRed, 'لا يوجد تشغيل'),
       _ => (const Color(0xFF5B6673), 'ما بدأ'),
     };
 
@@ -1432,7 +1432,7 @@ class _BuildCard extends StatelessWidget {
           Text(
             repoReady
                 ? 'المستودع: $repoName'
-                : 'ما في مستودع أو توكن — حطهم في «المفاتيح».',
+                : 'لا يوجد مستودع أو توكن — أدخلهما في «المفاتيح».',
             style: const TextStyle(fontSize: 11, color: kDim),
           ),
           if (message.isNotEmpty) ...[
@@ -1638,7 +1638,7 @@ class _SharedCard extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text('تذهب هذه إلى كل قسم يُنتج واجهات أو شكلًا (الفن، البرمجة، الجودة). '
-            'كل قسم ثاني ما بيشوفهم.',
+            'ولا يراها أي قسم آخر.',
             style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 10),

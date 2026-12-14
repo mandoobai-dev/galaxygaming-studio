@@ -76,7 +76,7 @@ class VoiceOutput {
   Future<String?> speak(String text, {required bool isCode}) async {
     if (!await hasArabicVoice()) {
       return 'الجهاز ما عنده صوت عربي مثبّت. ثبّت صوت عربي من إعدادات النظام، '
-          'وإلا القراءة بتطلع بصوت إنجليزي يقرأ العربي غلط.';
+          'وإلا خرجت القراءة بصوت إنجليزي يقرأ العربية خطأً.';
     }
     try {
       await _tts.stop();

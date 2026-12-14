@@ -97,7 +97,7 @@ void main() {
   test('بلا ستايل ولا صورة مرجعية، المطالبة بتحذّر إن المخرج عام', () {
     final p = Project.create('لعبة', 'فكرة');
     final art = buildUserPrompt(departmentById('art')!, p, const []);
-    expect(art, contains('المخرج بيكون عام'));
+    expect(art, contains('المخرج سيكون عامًّا'));
   });
 
   test('الصورة المرفقة بتنبعث كـinline_data لجيميني', () async {

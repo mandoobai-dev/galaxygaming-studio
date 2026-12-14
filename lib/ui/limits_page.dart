@@ -23,7 +23,7 @@ class LimitsPage extends StatelessWidget {
           SizedBox(width: 14),
           _Legend(color: kAmber, text: 'جزئي'),
           SizedBox(width: 14),
-          _Legend(color: kRed, text: 'ما بيعمله'),
+          _Legend(color: kRed, text: 'ما لا يفعله'),
         ]),
         SizedBox(height: 18),
         _LimitCard(

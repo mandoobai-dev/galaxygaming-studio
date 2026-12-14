@@ -386,7 +386,7 @@ class _SettingsPageState extends State<SettingsPage> {
       }
       messenger.showSnackBar(SnackBar(
           content: Text(added == 0
-              ? 'الملفات موجودة بس ما قدرتش أقرأها كمشاريع.'
+              ? 'الملفات موجودة، لكن تعذّر عليّ قراءتها كمشاريع.'
               : 'انسترجع $added مشروع.')));
     } catch (e) {
       messenger.showSnackBar(
@@ -403,12 +403,12 @@ class _SettingsPageState extends State<SettingsPage> {
         backgroundColor: kCard,
         title: Text('هل تريد مسح كل البيانات؟'),
         content: const Text(
-          'بيروح كل شي من هالتلفون:\n'
+          'يُمحى كل شيء من هذا الهاتف:\n'
           '• كل المشاريع ومخرجاتها ونسخها\n'
           '• توجيهاتك وملفاتك المرفوعة\n'
           '• مفاتيح المزوّدين وإعداداتها\n'
           '• سجل الاستخدام اليومي\n\n'
-          'ما في نسخة احتياطية عندنا، وما بينرجع شي بعد المسح.',
+          'لا توجد نسخة احتياطية عندنا، ولا يُستعاد شيء بعد المسح.',
           style: TextStyle(fontSize: 12.5, height: 1.7),
         ),
         actions: [
@@ -776,7 +776,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 : (v) => setState(() => _voice = v),
             title: Text('اقرأ الأجوبة بصوت',
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: Text('بصوت الجهاز العربي. الكود ما بينقرأ — بينقرأ ملخص قصير وبيقول إنه ملخص.',
+            subtitle: Text('بصوت الجهاز العربي. لا يُقرأ الكود — بل ملخّص قصير، ويُذكر أنه ملخّص.',
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
           ),
@@ -786,7 +786,7 @@ class _SettingsPageState extends State<SettingsPage> {
             onChanged: (v) => setState(() => _muted = v),
             title: Text('كتم كل الأصوات',
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: Text('بيوقف القراءة فوراً، وبيخلي أي صوت جاي مكتوم.',
+            subtitle: Text('يوقف القراءة فورًا، ويكتم أي صوت لاحق.',
                 style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5)),
           ),
           const Divider(height: 1),
@@ -851,7 +851,7 @@ class _SettingsPageState extends State<SettingsPage> {
             leading: const Icon(Icons.delete_forever_rounded, color: kRed),
             title: Text('امسح كل البيانات',
                 style: TextStyle(fontSize: 13.5, color: kRed)),
-            subtitle: Text('بيروح كل شي من هالتلفون — ما في نسخة عندنا.',
+            subtitle: Text('يُمحى كل شيء من هذا الهاتف — لا توجد نسخة عندنا.',
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
             onTap: _confirmDeleteAll,
@@ -1306,7 +1306,7 @@ class _ProjectsCard extends StatelessWidget {
       if (projects.isEmpty)
         const ListTile(
           dense: true,
-          title: Text('ما في مشاريع بعد',
+          title: Text('لا توجد مشاريع بعد',
               style: TextStyle(fontSize: 12.5, color: kDim)),
         ),
       for (final p in projects)

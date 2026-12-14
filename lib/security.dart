@@ -16,7 +16,7 @@ String? baseUrlProblem(String raw) {
     return 'المقبول https فقط. العنوان الحالي يبدأ بـ${uri.scheme}://، وده معناه إن المفتاح والمحادثات بتمشي غير مشفّرة.';
   }
   if (uri.userInfo.isNotEmpty) {
-    return 'شيل اسم المستخدم وكلمة المرور من العنوان.';
+    return 'أزل اسم المستخدم وكلمة المرور من العنوان.';
   }
   return null;
 }

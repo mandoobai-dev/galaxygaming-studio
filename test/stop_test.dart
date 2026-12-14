@@ -98,6 +98,6 @@ void main() {
     expect(stop, findsOneWidget);
     await tester.tap(stop);
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('بيوقف بعد القسم الحالي…'), findsOneWidget);
+    expect(find.text('سيتوقّف بعد القسم الحالي…'), findsOneWidget);
   });
 }

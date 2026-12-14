@@ -456,7 +456,7 @@ enum StageStatus { pending, running, done, failed }
 String stageStatusLabel(StageStatus s) => switch (s) {
       StageStatus.pending => 'بالانتظار',
       StageStatus.running => 'قيد التشغيل',
-      StageStatus.done => 'خلص',
+      StageStatus.done => 'انتهى',
       StageStatus.failed => 'وقف',
     };
 

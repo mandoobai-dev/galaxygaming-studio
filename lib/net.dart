@@ -38,7 +38,7 @@ class IoTransport implements Transport {
     if (uri == null || uri.scheme != 'https') {
       throw ApiException(
           'الاتصال لازم يكون https. العنوان الحالي: ${uri?.scheme ?? '?'}:// — '
-          'والمفتاح ما بينرسل على اتصال غير مشفّر.');
+          'ولا يُرسل المفتاح على اتصال غير مشفّر.');
     }
   }
 
@@ -146,11 +146,11 @@ String plainProviderError(int status) {
   if (status == 401 || status == 403) {
     return 'المفتاح غلط، أو ما عنده صلاحية على هذا الموديل.';
   }
-  if (status == 402) return 'المزوّد يطلب رصيد — الرصيد خلص أو البطاقة مرفوضة.';
+  if (status == 402) return 'المزوّد يطلب رصيدًا — انتهى الرصيد أو رُفضت البطاقة.';
   if (status == 404) return 'الموديل أو العنوان غير موجود. راجع اسم الموديل.';
   if (status == 413) return 'الطلب أكبر من المسموح. إزالة ملف أو قصّر التوجيه.';
   if (status == 429) {
-    return 'خلص رصيدك اليومي عند هذا المزوّد، أو هو يحدّ عدد الطلبات. جرّب بعد شوي أو بدّل المزوّد.';
+    return 'انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.';
   }
   if (status >= 500) return 'خدمة المزوّد واقفة الآن. جرّب بعد دقائق.';
   return 'الطلب ما نجح عند المزوّد.';
@@ -399,14 +399,14 @@ List<String> parseModels(ProviderKind kind, int status, String body) {
       if (m is Map && m['id'] is String) out.add(m['id'] as String);
     }
   }
-  if (out.isEmpty) throw ApiException('المفتاح اشتغل بس ما استرجاع موديلات.');
+  if (out.isEmpty) throw ApiException('عمل المفتاح، لكن لم تُسترجع أي موديلات.');
   out.sort();
   return out;
 }
 
 Future<List<String>> fetchModels(Transport t, ProviderConfig cfg) async {
-  if (!cfg.hasKey) throw ApiException('ما في مفتاح.');
-  if (cfg.baseOrDefault.isEmpty) throw ApiException('ما في عنوان للخدمة.');
+  if (!cfg.hasKey) throw ApiException('لا يوجد مفتاح.');
+  if (cfg.baseOrDefault.isEmpty) throw ApiException('لا يوجد عنوان للخدمة.');
   final req = buildModelsRequest(cfg);
   final res = await t.get(req.url, req.headers);
   return parseModels(cfg.kind, res.status, res.body);

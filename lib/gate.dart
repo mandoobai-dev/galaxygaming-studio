@@ -10,11 +10,11 @@ String? buildGateProblem(Map<String, int> assets) {
       .where((e) => e.key.toLowerCase().endsWith('.apk'))
       .toList();
   if (apk.isEmpty) {
-    return 'التشغيل نجح بس ما طلع أي ملف APK. افتح التشغيل على GitHub وشوف خطوة البناء.';
+    return 'نجح التشغيل، لكنه لم يُخرج أي ملف APK. افتح التشغيل على GitHub وراجع خطوة البناء.';
   }
   final biggest = apk.map((e) => e.value).reduce((a, b) => a > b ? a : b);
   if (biggest < 1024 * 1024) {
-    return 'ملف الـAPK اللي طلع حجمه ${(biggest / 1024).round()} كيلوبايت — هذا مو تطبيق كامل، غالبًا البناء انقطع. ما ينعرض لك كنسخة شغالة.';
+    return 'ملف الـAPK اللي طلع حجمه ${(biggest / 1024).round()} كيلوبايت — وهذا ليس تطبيقًا كاملًا، والأرجح أن البناء انقطع. لن يُعرض لك كنسخة صالحة.';
   }
   return null;
 }
@@ -36,7 +36,7 @@ List<String> qualityPreflight(Project p, {bool isGame = true}) {
     issues.add('وثيقة التصميم ناقصة — الجودة بتكتب خطة إنتاج بلا أساس.');
   }
   if (outOf('code').isEmpty) {
-    issues.add('مخرج البرمجة ناقص — ما في شي تنفحص جودته.');
+    issues.add('مخرج البرمجة ناقص — لا يوجد ما تُفحص جودته.');
   }
   if (isGame && outOf('art').isEmpty) {
     issues.add('الاتجاه الفني ناقص — نص المتجر راح يطلع بلا وصف بصري.');
@@ -45,7 +45,7 @@ List<String> qualityPreflight(Project p, {bool isGame = true}) {
     issues.add('خانة «الفكرة» في البيان المشترك فاضية.');
   }
   if (p.manifest['loop'].isEmpty) {
-    issues.add('خانة «الحلقة الأساسية» فاضية — الجودة ما بتعرف اللاعب شو بيعمل.');
+    issues.add('خانة «الحلقة الأساسية» فارغة — ولا تعرف الجودة ما يفعله اللاعب.');
   }
   return issues;
 }
@@ -60,7 +60,7 @@ List<String> buildPreflight(Project p) {
     }
   }
   if (!hasCode) {
-    issues.add('ما في كود من قسم البرمجة — البناء يحتاج main.dart أولًا.');
+    issues.add('لا يوجد كود من قسم البرمجة — والبناء يحتاج main.dart أولًا.');
   }
   return issues;
 }
