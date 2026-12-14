@@ -311,6 +311,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
   }
 
   Future<void> _check() async {
+    if (kSkipUpdateCheck) return;
     final info = await checkForUpdate(IoTransport(),
         currentBuild: kBuildNumber);
     if (!mounted) return;

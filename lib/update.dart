@@ -16,6 +16,9 @@ int buildFromTag(String tag) {
   return m == null ? 0 : int.tryParse(m.group(1)!) ?? 0;
 }
 
+/// يُستخدم في الاختبارات وفي التشغيل بلا شبكة: يوقف فحص التحديث.
+const bool kSkipUpdateCheck = bool.fromEnvironment('SKIP_UPDATE_CHECK');
+
 const String defaultRepo = 'mandoobai-dev/galaxygaming-studio';
 
 /// بياسترجاع أحدث إصدار إذا كان أحدث من اللي عندك، وإلا null.
