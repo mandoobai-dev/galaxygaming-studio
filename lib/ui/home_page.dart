@@ -31,7 +31,7 @@ class HomePage extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: kDim, height: 1.5),
         ),
         const SizedBox(height: 4),
-        const Text(kBuildLine,
+        Text(tr(kBuildLine),
             style: TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
         const SizedBox(height: 10),
         const _UpdateBanner(),
@@ -49,7 +49,7 @@ class HomePage extends StatelessWidget {
           label: Text(tr('مكتبة الأصول وتراخيصها')),
         ),
         const SizedBox(height: 26),
-        const _SectionTitle('الأقسام الخمسة'),
+        _SectionTitle(tr('الأقسام الخمسة')),
         const SizedBox(height: 10),
         for (final d in departments) ...[
           _DepartmentRow(dept: d, assigned: app.settings.assignment[d.id]),
@@ -59,7 +59,7 @@ class HomePage extends StatelessWidget {
         if (projects.isEmpty)
           const _EmptyProjects()
         else ...[
-          const _SectionTitle('المشاريع'),
+          _SectionTitle(tr('المشاريع')),
           const SizedBox(height: 10),
           for (final p in projects) ...[
             _ProjectCard(project: p),
@@ -97,17 +97,17 @@ class HomePage extends StatelessWidget {
             const SizedBox(height: 10),
             TextField(
               controller: titleCtrl,
-              decoration: const InputDecoration(
-                  labelText: 'اسم اللعبة', hintText: 'مثال: برج الأرقام'),
+              decoration: InputDecoration(
+                  labelText: tr('اسم اللعبة'), hintText: tr('مثال: برج الأرقام')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: ideaCtrl,
               minLines: 3,
               maxLines: 6,
-              decoration: const InputDecoration(
-                labelText: 'الفكرة',
-                hintText: 'اكتب فكرتك بحريتك — جملة أو فقرة.',
+              decoration: InputDecoration(
+                labelText: tr('الفكرة'),
+                hintText: tr('اكتب فكرتك بحريتك — جملة أو فقرة.'),
               ),
             ),
           ],
@@ -138,7 +138,7 @@ class HomePage extends StatelessWidget {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('ما قدرنا ننشئ المشروع: $e')));
+          SnackBar(content: Text(tr('ما قدرنا ننشئ المشروع: $e'))));
     }
   }
 }
@@ -180,7 +180,7 @@ class _DepartmentRow extends StatelessWidget {
               color: const Color(0xFF1B232C),
               borderRadius: BorderRadius.circular(9),
             ),
-            child: Text(dept.number,
+            child: Text(tr(dept.number),
                 style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
           const SizedBox(width: 12),
@@ -191,7 +191,7 @@ class _DepartmentRow extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(dept.name,
+                      child: Text(tr(dept.name),
                           style: const TextStyle(
                               fontSize: 15, fontWeight: FontWeight.w700)),
                     ),
@@ -199,11 +199,11 @@ class _DepartmentRow extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(dept.note,
+                Text(tr(dept.note),
                     style:
                         const TextStyle(fontSize: 12, color: kDim, height: 1.5)),
                 const SizedBox(height: 8),
-                Text('المزوّد: ${providerLabel(provider)}',
+                Text(tr('المزوّد: ${providerLabel(provider)}'),
                     style: const TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
               ],
             ),
@@ -221,9 +221,9 @@ class _CapChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (cap) {
-      Capability.works => (kGreen, 'يعمل'),
-      Capability.partial => (kAmber, 'جزئي'),
-      Capability.yours => (kRed, 'أنت'),
+      Capability.works => (kGreen, tr('يعمل')),
+      Capability.partial => (kAmber, tr('جزئي')),
+      Capability.yours => (kRed, tr('أنت')),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -271,7 +271,7 @@ class _ProjectCard extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 15, fontWeight: FontWeight.w700)),
                 ),
-                Text('$done من $total',
+                Text(tr('$done من $total'),
                     style: TextStyle(
                         fontSize: 12,
                         color: failed
@@ -307,9 +307,8 @@ class _EmptyProjects extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: kLine),
         ),
-        child: const Text(
-          'لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة لعبتك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\n'
-          'بلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوبًا عليها «بلا مفتاح».',
+        child: Text(
+          tr('لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة لعبتك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\n' 'بلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوبًا عليها «بلا مفتاح».'),
           style: TextStyle(fontSize: 13, color: kDim, height: 1.7),
         ),
       );
@@ -359,7 +358,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('في نسخة أحدث: ${i.tag}',
+          Text(tr('في نسخة أحدث: ${i.tag}'),
               style: const TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.w700, color: kAccent)),
           const SizedBox(height: 4),
@@ -375,7 +374,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
               ),
               IconButton(
                 icon: const Icon(Icons.copy_rounded, size: 16, color: kDim),
-                tooltip: 'انسخ الرابط',
+                tooltip: tr('انسخ الرابط'),
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: i.url));
                   if (!context.mounted) return;

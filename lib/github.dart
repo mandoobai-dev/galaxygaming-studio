@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'net.dart';
+import 'l10n.dart';
 
 /// سير عمل اللعبة: بيتحط لمستودع المشروع، وبيبني المجلد اللي فيه اللعبة.
 /// النسخة العامة من المستودع بتخلي دقائق Actions مجانية بلا حد.
@@ -234,7 +235,7 @@ class GitHubClient {
     final r = await transport.get('$apiBase/user', _headers);
     final j = _json(r);
     if (j is! Map || j['login'] is! String) {
-      throw ApiException('رد غير مفهوم من GitHub.');
+      throw ApiException(tr('رد غير مفهوم من GitHub.'));
     }
     return GitHubUser(j['login'] as String);
   }
@@ -250,27 +251,26 @@ class GitHubClient {
   /// بيرمي استثناء واضح إذا ما قدر — ما في كتابة صامتة على المستودع العام.
   Future<void> ensurePrivateRepo(String repo) async {
     if (!repo.contains('/')) {
-      throw ApiException('اسم مستودع العمل غير صالح: $repo');
+      throw ApiException(tr('اسم مستودع العمل غير صالح: $repo'));
     }
     final r = await transport.get('$apiBase/repos/$repo', _headers);
     if (r.status == 200) {
       final j = _json(r);
       if (j is Map && j['private'] == false) {
         throw ApiException(
-            'المستودع $repo موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — '
-            'غيّره لخاص أو امسحه وبينشئ التطبيق واحد خاص.');
+            tr('المستودع $repo موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — ' 'غيّره لخاص أو امسحه وبينشئ التطبيق واحد خاص.'));
       }
       return;
     }
     if (r.status != 404) {
-      throw ApiException('ما قدرت أتحقق من مستودع العمل (HTTP ${r.status}).');
+      throw ApiException(tr('ما قدرت أتحقق من مستودع العمل (HTTP ${r.status}).'));
     }
     final name = repo.split('/').last;
     final created = await transport.post('$apiBase/user/repos', _headers,
         jsonEncode({'name': name, 'private': true, 'auto_init': true}));
     if (created.status < 200 || created.status >= 300) {
       throw ApiException(
-          'ما قدرت أنشئ مستودع العمل الخاص $repo (HTTP ${created.status}).');
+          tr('ما قدرت أنشئ مستودع العمل الخاص $repo (HTTP ${created.status}).'));
     }
   }
 
@@ -290,7 +290,7 @@ class GitHubClient {
     if (j is Map && j['object'] is Map && (j['object'] as Map)['sha'] is String) {
       return (j['object'] as Map)['sha'] as String;
     }
-    throw ApiException('ما لقيت الفرع $branch — المستودع لازم يكون فيه ملف واحد على الأقل.');
+    throw ApiException(tr('ما لقيت الفرع $branch — المستودع لازم يكون فيه ملف واحد على الأقل.'));
   }
 
   Future<String> _headTree(String repo, String commitSha) async {
@@ -300,7 +300,7 @@ class GitHubClient {
     if (j is Map && j['tree'] is Map && (j['tree'] as Map)['sha'] is String) {
       return (j['tree'] as Map)['sha'] as String;
     }
-    throw ApiException('ما قدرت أقرأ شجرة الكوميت.');
+    throw ApiException(tr('ما قدرت أقرأ شجرة الكوميت.'));
   }
 
   /// يكتب كل الملفات بكوميت واحد على الفرع.
@@ -355,7 +355,7 @@ class GitHubClient {
       );
       final bj = _json(blob);
       if (bj is! Map || bj['sha'] is! String) {
-        throw ApiException('ما قدرت أكتب ملف ${e.key}.');
+        throw ApiException(tr('ما قدرت أكتب ملف ${e.key}.'));
       }
       entries.add({
         'path': e.key,
@@ -375,7 +375,7 @@ class GitHubClient {
     );
     final tj = _json(treeRes);
     if (tj is! Map || tj['sha'] is! String) {
-      throw ApiException('ما قدرت أبني الشجرة.');
+      throw ApiException(tr('ما قدرت أبني الشجرة.'));
     }
 
     final commitRes = await transport.post(
@@ -389,7 +389,7 @@ class GitHubClient {
     );
     final cj = _json(commitRes);
     if (cj is! Map || cj['sha'] is! String) {
-      throw ApiException('ما قدرت أسجّل الكوميت.');
+      throw ApiException(tr('ما قدرت أسجّل الكوميت.'));
     }
 
     if (parent == null) {
@@ -470,12 +470,12 @@ class GitHubClient {
     if (first.status >= 300 && first.status < 400 && first.location.isNotEmpty) {
       final file = await transport.get(first.location, const {});
       if (file.status < 200 || file.status >= 300) {
-        throw ApiException('سجل البناء غير متاح (HTTP ${file.status}).');
+        throw ApiException(tr('سجل البناء غير متاح (HTTP ${file.status}).'));
       }
       return file.body;
     }
     if (first.status < 200 || first.status >= 300) {
-      throw ApiException('سجل البناء غير متاح (HTTP ${first.status}).');
+      throw ApiException(tr('سجل البناء غير متاح (HTTP ${first.status}).'));
     }
     return first.body;
   }
@@ -568,13 +568,13 @@ class GitHubClient {
 String githubError(int status, dynamic json, String body) {
   if (json is Map && json['message'] is String) {
     final m = json['message'] as String;
-    if (status == 401) return 'التوكن مرفوض (401) — تأكد إنه صحيح وما انتهت صلاحيته.';
-    if (status == 403) return 'GitHub رفض الطلب (403): $m';
-    if (status == 404) return 'ما لقيت المستودع (404) — تأكد من الاسم والملكية.';
-    if (status == 422) return 'GitHub ما قبل الطلب (422): $m';
+    if (status == 401) return tr('التوكن مرفوض (401) — تأكد إنه صحيح وما انتهت صلاحيته.');
+    if (status == 403) return tr('GitHub رفض الطلب (403): $m');
+    if (status == 404) return tr('ما لقيت المستودع (404) — تأكد من الاسم والملكية.');
+    if (status == 422) return tr('GitHub ما قبل الطلب (422): $m');
     return 'HTTP $status — $m';
   }
-  return 'HTTP $status من GitHub.';
+  return tr('HTTP $status من GitHub.');
 }
 
 /// يطلّع أكبر بلوك كود بلغة معيّنة من نص القسم.
@@ -607,6 +607,7 @@ String privacyPolicyHtml(String gameName, List<String> permissions) {
   final safeName = gameName.replaceAll('<', '').replaceAll('>', '');
   final hasPerms = permissions.isNotEmpty;
   final permList = permissions.map((p) => '<li>$p</li>').join();
+  // l10n:content
   return '''
 <!doctype html>
 <html lang="ar" dir="rtl">
@@ -665,7 +666,9 @@ ${hasPerms ? '<p>اللعبة بتطلب الأذونات التالية فقط:
 /// و 9866151 (الأصول) و 9859455 (صفحة App content).
 String playPackReadme(String slug, String title, String privacyUrl) {
   final name = title.trim().isEmpty ? slug : title.trim();
+  // l10n:content
   final short = '$name — جولة قصيرة، وهدف واضح، بلا تعقيد.';
+  // l10n:content
   final full = '''
 $name لعبة قصيرة على الجوال: جولة ورا جولة، هدف واحد واضح، وتقدّم بتحسّه من أول دقيقة.
 
@@ -679,6 +682,7 @@ $name لعبة قصيرة على الجوال: جولة ورا جولة، هدف
   final shortCut = short.length > 80 ? short.substring(0, 80) : short;
   final fullCut = full.length > 4000 ? full.substring(0, 4000) : full;
 
+  // l10n:content
   return '''
 # حزمة رفع Google Play — $name
 
@@ -764,10 +768,10 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
     {String projectJson = ''}) {
   final dart = extractBlock(codeOutput, ['dart']);
   if (dart == null || dart.trim().length < 20) {
-    return const BuildPlan(
+    return BuildPlan(
       files: {},
       error:
-          'قسم البرمجة ما استرجاع بلوك ```dart فيه كود main.dart. أعد تشغيله أو اطلب منه كود كامل.',
+          tr('قسم البرمجة ما استرجاع بلوك ```dart فيه كود main.dart. أعد تشغيله أو اطلب منه كود كامل.'),
     );
   }
   final yaml = extractBlock(codeOutput, ['yaml', 'yml']);
@@ -780,6 +784,7 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
       '$base/pubspec.yaml': pubspec,
       '$base/lib/main.dart': dart,
       '$base/README.md':
+          // l10n:content
           '# $slug\n\nبُنيت هذه اللعبة من مخرجات قسم البرمجة، وتُبنى تلقائيًّا على GitHub Actions.\n',
       '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\n',
       workflowPath: gameWorkflow(slug),

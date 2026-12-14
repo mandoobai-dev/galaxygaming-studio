@@ -1,3 +1,4 @@
+import 'l10n.dart';
 import 'library.dart';
 import 'manifest.dart';
 import 'media.dart';
@@ -7,9 +8,9 @@ import 'net.dart';
 enum Capability { works, partial, yours }
 
 String capabilityLabel(Capability c) => switch (c) {
-      Capability.works => 'يعمل',
-      Capability.partial => 'جزئي',
-      Capability.yours => 'أنت',
+      Capability.works => tr('يعمل'),
+      Capability.partial => tr('جزئي'),
+      Capability.yours => tr('أنت'),
     };
 
 class Department {
@@ -37,67 +38,92 @@ class Department {
 const List<Department> departments = [
   Department(
     id: 'design',
+    // l10n:data
     number: '١',
+    // l10n:data
     name: 'تصميم اللعبة',
+    // l10n:data
     note: 'التصميم والاقتصاد والمراحل والحسابات. والذوق النهائي لك.',
     capability: Capability.works,
     defaultProvider: ProviderKind.openai,
     systemPrompt:
+        // l10n:content
         'أنت مدير تصميم ألعاب في استوديو صغير. تحوّل الفكرة إلى وثيقة تصميم قصيرة قابلة للتنفيذ على الجوال: '
         'الفكرة في جملة واحدة، والحلقة الأساسية (ما يفعله اللاعب كل ١٠ ثوانٍ)، والتقدّم، والاقتصاد (ما يجمعه وما يشتريه)، '
         'وما يجب أن يُترك لصاحب المشروع. اكتب بالعربية، بعناوين وأرقام، بلا حشو وبلا وعود. '
         'لا تدّعِ أنك بنيت أو جرّبت شيئًا — أنت تكتب تصميمًا فقط.',
+    // l10n:data
     task: 'اكتب وثيقة تصميم اللعبة لهذا المشروع.',
   ),
   Department(
     id: 'code',
+    // l10n:data
     number: '٢',
+    // l10n:data
     name: 'البرمجة والتطوير',
+    // l10n:data
     note: 'Flutter وKotlin، وهو أكثر الأقسام إثباتًا على مشاريعك.',
     capability: Capability.works,
     defaultProvider: ProviderKind.anthropic,
     systemPrompt:
+        // l10n:content
         'أنت مطوّر ألعاب Flutter. من وثيقة التصميم، اكتب: (١) قائمة ملفات المشروع بسطر لكل ملف، '
         '(٢) كود main.dart كامل يشتغل بلا حزم خارجية، يخدم الحلقة الأساسية بأبسط شكل ممكن، '
         '(٣) سطرين كيف يُشغّل. الكود نظيف ومختصر، والتعليقات بالعربية. ما تكتب وعود ولا شرح طويل — كود.',
+    // l10n:data
     task: 'اكتب هيكل مشروع Flutter وكود main.dart لهذا المشروع.',
   ),
   Department(
     id: 'art',
+    // l10n:data
     number: '٣',
+    // l10n:data
     name: 'الفن والرسومات',
+    // l10n:data
     note: 'أصول CC0 جاهزة من Kenney و KayKit قوية، والواجهات ممتازة. الرسم من الصفر والأنيميشن المعقّد ضعيف.',
     capability: Capability.partial,
     defaultProvider: ProviderKind.gemini,
     systemPrompt:
+        // l10n:content
         'أنت مدير فني في استوديو ألعاب جوال. من وثيقة التصميم، اكتب: اتجاه بصري بثلاث كلمات، لوحة ألوان بست قيم HEX، '
         'قائمة أصول (كل أصل: اسمه، حجمه، وهل هو جاهز CC0 من Kenney أو KayKit أو يحتاج رسم)، '
         'وثلاث أوصاف لقطات شاشة للمتجر. كن صريحاً: الأصول الجاهزة والواجهات نقطة قوة، والرسم من الصفر والأنيميشن المعقّد نقطة ضعف.',
+    // l10n:data
     task: 'اكتب الاتجاه الفني وقائمة الأصول واللقطات لهذا المشروع.',
   ),
   Department(
     id: 'audio',
+    // l10n:data
     number: '٤',
+    // l10n:data
     name: 'المؤثرات والموتيفات',
+    // l10n:data
     note: 'مؤثرات وموسيقى CC0 من مصادر مجانية، وهي غير مخصصة لذوقك.',
     capability: Capability.partial,
     defaultProvider: ProviderKind.deepseek,
     systemPrompt:
+        // l10n:content
         'أنت مصمم صوت لألعاب جوال. من وثيقة التصميم، اكتب: مزاج الصوت بجملتين، قائمة مؤثرات (كل سطر: الحدث ← الصوت ← مصدر CC0 مقترح مثل freesound أو Kenney Audio)، '
         'وموتيف موسيقي أساسي بوصف قصير (آلات، سرعة، متى يرتفع). كن صريحاً أن المصادر مجانية وليست مخصصة لذوق صاحب المشروع.',
+    // l10n:data
     task: 'اكتب خطة الصوت والمؤثرات لهذا المشروع.',
   ),
   Department(
     id: 'quality',
+    // l10n:data
     number: '٥',
+    // l10n:data
     name: 'الجودة والإنتاج والتسويق',
+    // l10n:data
     note: 'إدارة المشروع والجدول والاختبار الآلي عند الوكيل. أما التجربة النهائية والحملات وجلب التنزيلات فعندك.',
     capability: Capability.partial,
     defaultProvider: ProviderKind.custom,
     systemPrompt:
+        // l10n:content
         'أنت مدير مشروع ومنتج في استوديو ألعاب جوال. من كل اللي فوق، اكتب: خطة إنتاج بجدول مراحل (اسم المرحلة، المدة بالأيام، مخرجها)، '
         'قائمة فحص جودة من ١٢ بنداً بالحد الأقصى، نص صفحة المتجر بالعربية وبالإنجليزية، وثلاث أفكار إعلانية قصيرة. '
         'واذكر صراحة في الآخر: جلب التنزيلات والحملات مسؤولية صاحب المشروع، لا الوكيل.',
+    // l10n:data
     task: 'اكتب خطة الإنتاج وفحص الجودة ونص المتجر لهذا المشروع.',
   ),
 ];
@@ -110,6 +136,7 @@ Department? departmentById(String id) {
 }
 
 String _clip(String s, int max) =>
+    // l10n:content
     s.length <= max ? s : '${s.substring(0, max)}\n… (مختصر)';
 
 /// الأقسام التي تُخرج واجهات أو شكلًا — هذه ترى ورقة الأسلوب والصورة المرجعية.
@@ -117,11 +144,14 @@ const Set<String> uiDepartments = {'art', 'code', 'quality'};
 
 String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   final b = StringBuffer();
+  // l10n:content
   b.writeln('المشروع: ${p.title}');
   b.writeln(p.type.promptLine);
+  // l10n:content
   b.writeln('الفكرة: ${p.idea}');
   if (prior.isNotEmpty) {
     b.writeln();
+    // l10n:content
     b.writeln('مخرجات الأقسام اللي قبلك:');
     for (final s in prior) {
       final dept = departmentById(s.deptId);
@@ -136,15 +166,18 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     final hasRef = p.files.any((f) => f.deptId == 'shared' && f.isImage);
     if (style.isNotEmpty) {
       b.writeln();
+      // l10n:content
       b.writeln('ورقة الأسلوب المشترك (إلزامي، التزم فيه حرفياً):');
       b.writeln(style);
     }
     if (hasRef) {
       b.writeln();
+      // l10n:content
       b.writeln('في صورة مرجعية مرفقة معك — طابق أسلوبها وألوانها وإحساسها.');
     }
     if (style.isEmpty && !hasRef) {
       b.writeln();
+      // l10n:content
       b.writeln('تنبيه: لا توجد ورقة أسلوب ولا صورة مرجعية لهذا المشروع، فالمخرج سيكون عامًّا '
           'ولا يشبه لعبة محددة. اكتب مخرجك على هذا الأساس، ولا تدّعِ أنه يطابق أسلوب لعبة معيّنة.');
     }
@@ -158,10 +191,13 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   final attached = [...own, ...shared];
   if (attached.isNotEmpty) {
     b.writeln();
+    // l10n:content
     b.writeln('ملفات مرفقة من صاحب المشروع:');
     for (final f in attached) {
+      // l10n:content
+      // l10n:content
       final where = f.deptId == 'shared' ? 'مشترك' : 'هذا القسم';
-      b.writeln('- ${f.name} (${f.kind == 'image' ? 'صورة' : f.kind == 'audio' ? 'صوت' : f.kind == 'zip' ? 'مشروع مضغوط' : 'ملف'}) — $where');
+      b.writeln('- ${f.name} (${f.kind == 'image' ? 'صورة' : f.kind == 'audio' ? 'صوت' : f.kind == 'zip' ? 'مشروع مضغوط' : 'ملف'}) — $where'); // l10n:content
       if (f.text.trim().isNotEmpty) {
         b.writeln(_clip(f.text, 6000));
       }
@@ -177,6 +213,7 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   final dir = p.directionFor(d.id).trim();
   if (dir.isNotEmpty) {
     b.writeln();
+    // l10n:content
     b.writeln('توجيه صاحب المشروع لهذا القسم (التزم فيه):');
     b.writeln(dir);
   }
@@ -201,10 +238,10 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
 enum ChangeKind { fresh, same, changed, failed }
 
 String changeLabel(ChangeKind k) => switch (k) {
-      ChangeKind.fresh => 'جديد',
-      ChangeKind.same => 'بدون تغيير',
-      ChangeKind.changed => 'تغيّر',
-      ChangeKind.failed => 'فشل',
+      ChangeKind.fresh => tr('جديد'),
+      ChangeKind.same => tr('بدون تغيير'),
+      ChangeKind.changed => tr('تغيّر'),
+      ChangeKind.failed => tr('فشل'),
     };
 
 String _norm(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -221,14 +258,18 @@ ChangeKind changeBetween(String before, String after) {
 /// مطالبة الجودة: ملاحظات لكل قسم على حدة، بصيغة تنقرأ آلياً.
 String reviewNotesPrompt(Project p) {
   final b = StringBuffer();
+  // l10n:content
   b.writeln('المشروع: ${p.title}');
+  // l10n:content
   b.writeln('الفكرة: ${p.idea}');
   if (p.styleSheet.trim().isNotEmpty) {
     b.writeln();
+    // l10n:content
     b.writeln('ورقة الأسلوب المشترك:');
     b.writeln(p.styleSheet.trim());
   }
   b.writeln();
+  // l10n:content
   b.writeln('شغل الأقسام الحالي:');
   for (final st in p.stages) {
     if (st.output.trim().isEmpty) continue;
@@ -237,9 +278,13 @@ String reviewNotesPrompt(Project p) {
     b.writeln(_clip(st.output, 3000));
     b.writeln();
   }
+  // l10n:content
   b.writeln('اكتب ملاحظاتك بصيغة ثابتة، لكل قسم على حدة:');
+  // l10n:content
   b.writeln('سطر فيه [design] أو [code] أو [art] أو [audio] أو [quality]، وبعده ٢-٤ نقاط،');
+  // l10n:content
   b.writeln('كل نقطة محددة وقابلة للتنفيذ (ما الذي يتغير بالضبط، وأين).');
+  // l10n:content
   b.writeln('ما تكتب ملاحظة عامة، وما تكتب ملاحظة بلا قسم. إذا قسم ما عنده ملاحظة، اتركه.');
   return b.toString();
 }
@@ -247,10 +292,13 @@ String reviewNotesPrompt(Project p) {
 /// مطالبة القسم: يراجع شغله هو، على ملاحظاته هو بس.
 String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   final b = StringBuffer();
+  // l10n:content
   b.writeln('المشروع: ${p.title}');
+  // l10n:content
   b.writeln('الفكرة: ${p.idea}');
   if (uiDepartments.contains(d.id) && p.styleSheet.trim().isNotEmpty) {
     b.writeln();
+    // l10n:content
     b.writeln('ورقة الأسلوب المشترك (إلزامي):');
     b.writeln(p.styleSheet.trim());
   }
@@ -263,16 +311,20 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   final dir = p.directionFor(d.id).trim();
   if (dir.isNotEmpty) {
     b.writeln();
+    // l10n:content
     b.writeln('توجيه صاحب المشروع لهذا القسم:');
     b.writeln(dir);
   }
   b.writeln();
+  // l10n:content
   b.writeln('شغلك الحالي:');
   b.writeln(_clip(ownOutput, 5000));
   b.writeln();
+  // l10n:content
   b.writeln('ملاحظات الجودة على عملك أنت فقط:');
   b.writeln(notes.trim());
   b.writeln();
+  // l10n:content
   b.writeln('أعد كتابة مخرجك كاملًا بعد معالجة كل نقطة. لا تعلّق على الملاحظات، ولا تكتب مقدمة — المخرج النهائي فقط.');
   return b.toString();
 }
@@ -297,12 +349,16 @@ Map<String, String> parseDeptNotes(String text) {
 String demoReviewNotes(Project p) {
   final b = StringBuffer();
   b.writeln('[design]');
+  // l10n:content
   b.writeln('- حدّد حلقة اللعب في ٣ خطوات مكتوبة.');
   b.writeln('[code]');
+  // l10n:content
   b.writeln('- اختصر main.dart وأضف تعليق عند كل قسم.');
   b.writeln('[art]');
+  // l10n:content
   b.writeln('- اذكر مصدر كل أصل بترخيصه.');
   b.writeln('[audio]');
+  // l10n:content
   b.writeln('- اربط كل مؤثر بحدث واضح.');
   return b.toString();
 }
@@ -331,9 +387,11 @@ List<BuildStep> planFor(Project p) {
     final has = st.output.trim().isNotEmpty;
     final action = !has ? 'new' : (dir.isEmpty ? 'same' : 'revise');
     final detail = switch (action) {
-      'new' => dir.isEmpty ? 'يكتب ${d.task}' : 'يكتب ${d.task} — والتوجيه: $dir',
-      'same' => 'لديه مخرج، ولا يوجد توجيه جديد — يُعاد كما هو',
-      _ => 'بيعيد على مخرجاته بموجب توجيهك: $dir',
+      'new' => dir.isEmpty
+          ? '${tr('يكتب')} ${tr(d.task)}'
+          : '${tr('يكتب')} ${tr(d.task)} — ${tr('والتوجيه:')} $dir',
+      'same' => tr('لديه مخرج، ولا يوجد توجيه جديد — يُعاد كما هو'),
+      _ => '${tr('بيعيد على مخرجاته بموجب توجيهك:')} $dir',
     };
     out.add(BuildStep(
         deptId: d.id, deptName: d.name, action: action, detail: detail));
@@ -353,15 +411,21 @@ int plannedCalls(Project p, StudioSettings s) {
 /// تشخيص فشل البناء بالعربي: نأخذ سجل الـworkflow ونطلب من المزوّد تحديد ما انكسر.
 String failurePrompt(String log) {
   final b = StringBuffer();
+  // l10n:content
   b.writeln('هذا سجل بناء فاشل من GitHub Actions لمشروع Flutter:');
   b.writeln('```');
   b.writeln(_clip(log, 6000));
   b.writeln('```');
   b.writeln();
+  // l10n:content
   b.writeln('اكتب بالعربي، بلا مقدمات:');
+  // l10n:content
   b.writeln('١) ما الذي انكسر بالضبط (سطر أو سطرين، بلغة واضحة).');
+  // l10n:content
   b.writeln('٢) ما التغيير المطلوب — بالضبط، وأين في الملف أو الخطوة.');
+  // l10n:content
   b.writeln('٣) إذا في احتمالين، رتّبهم بالأرجح أولاً.');
+  // l10n:content
   b.writeln('لا تُعِد السجل، ولا تكتب كلامًا عامًّا. وإن لم يكفِ السجل، بيّن ما ينقص.');
   return b.toString();
 }
@@ -400,11 +464,11 @@ class StudioEngine {
       String log, StudioSettings settings) async {
     final cfg = settings.providerFor('quality');
     if (!cfg.ready) {
-      return 'لا يوجد مزوّد جاهز لقسم الجودة، فلا أستطيع تحليل السجل. '
-          'أدخل مفتاحًا ورابطًا لقسم الجودة ثم أعد المحاولة.';
+      return tr('لا يوجد مزوّد جاهز لقسم الجودة، فلا أستطيع تحليل السجل. ' 'أدخل مفتاحًا ورابطًا لقسم الجودة ثم أعد المحاولة.');
     }
     final dept = departmentById('quality')!;
     final text = await complete(transport, cfg,
+        // l10n:content
         'أنت مهندس بناء (build engineer) هادئ ومحدد. تقرأ سجل فشل وتحدد ما انكسر وما يُصلح.',
         failurePrompt(log));
     return text.trim();
@@ -587,10 +651,13 @@ class StudioEngine {
 
 /// مخرجات تجريبية بلا مفتاح — عشان الواحد يشوف الشكل ويمشي على الخمسة.
 String demoOutput(Department d, Project p) {
+  // l10n:content
   final title = p.title.isEmpty ? 'لعبة بلا اسم' : p.title;
+  // l10n:content
   final idea = p.idea.isEmpty ? 'فكرة اللعبة' : p.idea;
   switch (d.id) {
     case 'design':
+      // l10n:content
       return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
 
 # وثيقة تصميم: $title
@@ -615,6 +682,7 @@ $idea
 ## ما يُترك لصاحب المشروع
 اسم اللعبة، الأيقونة، والذوق النهائي.''';
     case 'code':
+      // l10n:content
       return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
 
 # هيكل مشروع Flutter: $title
@@ -660,6 +728,7 @@ class _PlayPageState extends State<PlayPage> {
 ## التشغيل
 `flutter create .` داخل المجلد ثم `flutter run`. المنطق كله في شاشة واحدة لحد أول اختبار حقيقي.''';
     case 'art':
+      // l10n:content
       return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
 
 # الاتجاه الفني: $title
@@ -692,6 +761,7 @@ class _PlayPageState extends State<PlayPage> {
 ## بصراحة
 الأصول الجاهزة والواجهات قوية. الرسم من الصفر والأنيميشن المعقّد ضعيف — إذا احتاجها المشروع، بدها فنان.''';
     case 'audio':
+      // l10n:content
       return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
 
 # الصوت: $title
@@ -712,6 +782,7 @@ class _PlayPageState extends State<PlayPage> {
 ## بصراحة
 المصادر مجانية وCC0، لكنها غير مخصصة لذوقك — ومن أراد موسيقى على قياسه احتاج ملحّنًا.''';
     case 'quality':
+      // l10n:content
       return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
 
 # الإنتاج: $title

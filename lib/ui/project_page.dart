@@ -19,6 +19,7 @@ import '../store.dart';
 import '../voice.dart';
 import 'onboarding_page.dart';
 import '../theme.dart';
+import '../l10n.dart';
 
 class ProjectPage extends StatefulWidget {
   final Project project;
@@ -70,7 +71,7 @@ class _ProjectPageState extends State<ProjectPage>
           .firstWhere((e) => e.key.endsWith('.apk'),
               orElse: () => const MapEntry('', ''))
           .value;
-      _buildMsg = 'تمّ — ملف APK جاهز.';
+      _buildMsg = tr('تمّ — ملف APK جاهز.');
     }
   }
 
@@ -108,11 +109,12 @@ class _ProjectPageState extends State<ProjectPage>
   void _applyDiagnosis() {
     if (_diagnosis.trim().isEmpty) return;
     final next = _p.withDirection(
+        // l10n:content
         'code', '${_p.directionFor('code')}\n\nصلّح هذا: ${_diagnosis.trim()}');
     setState(() => _p = next);
     _persist();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('أُضيف التشخيص إلى توجيه قسم البرمجة.')));
+        content: Text(tr('أُضيف التشخيص إلى توجيه قسم البرمجة.'))));
   }
 
   Future<void> _speak(String text) async {
@@ -120,7 +122,7 @@ class _ProjectPageState extends State<ProjectPage>
     final messenger = ScaffoldMessenger.of(context);
     if (app.settings.muted || !app.settings.voiceEnabled) {
       messenger.showSnackBar(SnackBar(
-          content: Text('الصوت مكتوم. شغّله من صفحة المفاتيح ← الصوت.')));
+          content: Text(tr('الصوت مكتوم. شغّله من صفحة المفاتيح ← الصوت.'))));
       return;
     }
     if (_tts.speaking) {
@@ -160,7 +162,7 @@ class _ProjectPageState extends State<ProjectPage>
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
           backgroundColor: kCard,
-          title: const Text('بلّغ عن هذا المخرج',
+          title: Text(tr('بلّغ عن هذا المخرج'),
               style: TextStyle(fontSize: 15)),
           content: SingleChildScrollView(
             child: Column(
@@ -181,13 +183,12 @@ class _ProjectPageState extends State<ProjectPage>
                   controller: note,
                   minLines: 2,
                   maxLines: 4,
-                  decoration: const InputDecoration(
-                      labelText: 'تفاصيل (اختياري)', isDense: true),
+                  decoration: InputDecoration(
+                      labelText: tr('تفاصيل (اختياري)'), isDense: true),
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  'يُحفظ البلاغ على هذا الهاتف فقط. ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا مستقبل للبلاغات. '
-                  'لو المخرج نفسه غير لائق، امسحه من نفس المشروع.',
+                Text(
+                  tr('يُحفظ البلاغ على هذا الهاتف فقط. ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا مستقبل للبلاغات. ' 'لو المخرج نفسه غير لائق، امسحه من نفس المشروع.'),
                   style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
                 ),
               ],
@@ -196,10 +197,10 @@ class _ProjectPageState extends State<ProjectPage>
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('إلغاء')),
+                child: Text(tr('إلغاء'))),
             FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('سجّل البلاغ')),
+                child: Text(tr('سجّل البلاغ'))),
           ],
         ),
       ),
@@ -217,8 +218,8 @@ class _ProjectPageState extends State<ProjectPage>
     );
     await ReportStore().add(record);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('حُفظ البلاغ على هذا الهاتف، ولم يُرسل إلى أي جهة.')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('حُفظ البلاغ على هذا الهاتف، ولم يُرسل إلى أي جهة.'))));
   }
 
   Future<void> _runBuild() async {
@@ -227,7 +228,7 @@ class _ProjectPageState extends State<ProjectPage>
     if (!gh.ready) {
       setState(() {
         _buildPhase = 'failed';
-        _buildMsg = 'لا يوجد توكن أو مستودع — أدخلهما في المفاتيح أولًا.';
+        _buildMsg = tr('لا يوجد توكن أو مستودع — أدخلهما في المفاتيح أولًا.');
       });
       return;
     }
@@ -235,7 +236,7 @@ class _ProjectPageState extends State<ProjectPage>
     if (workRepo.isEmpty) {
       setState(() {
         _buildPhase = 'failed';
-        _buildMsg = 'لا يوجد مستودع عمل. أدخل اسم المستودع في «المفاتيح».';
+        _buildMsg = tr('لا يوجد مستودع عمل. أدخل اسم المستودع في «المفاتيح».');
       });
       return;
     }
@@ -276,7 +277,7 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _buildBusy = true;
       _buildPhase = 'commit';
-      _buildMsg = 'بكتب الكود على $workRepo (خاص)…';
+      _buildMsg = tr('بكتب الكود على $workRepo (خاص)…');
       _buildLog = '';
       _apkUrl = '';
     });
@@ -296,14 +297,14 @@ class _ProjectPageState extends State<ProjectPage>
       setState(() {
         _buildBusy = false;
         _buildPhase = 'failed';
-        _buildMsg = 'الكتابة على GitHub وقفت: $e';
+        _buildMsg = tr('الكتابة على GitHub وقفت: $e');
       });
       return;
     }
     if (!mounted) return;
     setState(() {
       _buildPhase = 'queued';
-      _buildMsg = 'انكتب الكوميت. بستنى التشغيل يطلع…';
+      _buildMsg = tr('انكتب الكوميت. بستنى التشغيل يطلع…');
     });
 
     // ننتظر تشغيل مرتبط بالكوميت نفسه
@@ -324,7 +325,7 @@ class _ProjectPageState extends State<ProjectPage>
             _buildBusy = false;
             _buildPhase = 'norun';
             _buildMsg =
-                'GitHub ما استرجاع أي تشغيل، وردّ بـ403/404 — غالباً Actions مقفولة على الحساب أو المستودع. افتح Settings → Actions عند GitHub وشغّلها.';
+                tr('GitHub ما استرجاع أي تشغيل، وردّ بـ403/404 — غالباً Actions مقفولة على الحساب أو المستودع. افتح Settings → Actions عند GitHub وشغّلها.');
           });
           return;
         }
@@ -339,7 +340,7 @@ class _ProjectPageState extends State<ProjectPage>
         _buildBusy = false;
         _buildPhase = 'norun';
         _buildMsg =
-            'سُجّل الكوميت، لكن لم يظهر أي تشغيل خلال ٩٠ ثانية. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف .github/workflows/build-apk.yml على الفرع main.';
+            tr('سُجّل الكوميت، لكن لم يظهر أي تشغيل خلال ٩٠ ثانية. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف .github/workflows/build-apk.yml على الفرع main.');
       });
       return;
     }
@@ -347,8 +348,8 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _buildPhase = run!.status == 'queued' ? 'queued' : 'building';
       _buildMsg = run.status == 'queued'
-          ? 'التشغيل رقم ${run.runNumber} بالانتظار…'
-          : 'التشغيل رقم ${run.runNumber} يبني الآن…';
+          ? tr('التشغيل رقم ${run.runNumber} بالانتظار…')
+          : tr('التشغيل رقم ${run.runNumber} يبني الآن…');
     });
 
     var ticks = 0;
@@ -365,8 +366,8 @@ class _ProjectPageState extends State<ProjectPage>
         setState(() {
           _buildPhase = cur!.status == 'queued' ? 'queued' : 'building';
           _buildMsg = cur.status == 'queued'
-              ? 'التشغيل رقم ${cur.runNumber} بالانتظار…'
-              : 'التشغيل رقم ${cur.runNumber} يبني الآن… (${ticks * 8} ث)';
+              ? tr('التشغيل رقم ${cur.runNumber} بالانتظار…')
+              : tr('التشغيل رقم ${cur.runNumber} يبني الآن… (${ticks * 8} ث)');
         });
         continue;
       }
@@ -399,8 +400,8 @@ class _ProjectPageState extends State<ProjectPage>
           _assets = assets;
           _releaseUrl = releasePageUrl(repo, tag);
           _buildMsg = gate ?? (url == null
-              ? 'نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.'
-              : 'تمّ — ملف APK جاهز.');
+              ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
+              : tr('تمّ — ملف APK جاهز.'));
         });
         return;
       }
@@ -412,14 +413,14 @@ class _ProjectPageState extends State<ProjectPage>
         final job = failed.isNotEmpty ? failed.first : (jobs.isNotEmpty ? jobs.first : null);
         if (job != null) log = await client.jobLog(repo, job.id);
       } catch (e) {
-        log = 'ما قدرت أقرأ السجل: $e';
+        log = tr('ما قدرت أقرأ السجل: $e');
       }
       if (!mounted) return;
       setState(() {
         _buildBusy = false;
         _buildPhase = 'failed';
         _buildMsg =
-            'التشغيل رقم ${cur!.runNumber} فشل (${cur.conclusion.isEmpty ? 'بدون نتيجة' : cur.conclusion}).';
+            tr('التشغيل رقم ${cur!.runNumber} فشل (${cur.conclusion.isEmpty ? tr('بدون نتيجة') : cur.conclusion}).');
         _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
       });
       return;
@@ -428,7 +429,7 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _buildBusy = false;
       _buildPhase = 'building';
-      _buildMsg = 'ما زال يبني بعد ١٢ دقيقة. ارجع افتح التشغيل على GitHub وشوف وين واقف.';
+      _buildMsg = tr('ما زال يبني بعد ١٢ دقيقة. ارجع افتح التشغيل على GitHub وشوف وين واقف.');
     });
   }
 
@@ -458,12 +459,12 @@ class _ProjectPageState extends State<ProjectPage>
           context: context,
           builder: (ctx) => AlertDialog(
             backgroundColor: kCard,
-            title: const Text('قبل قسم الجودة', style: TextStyle(fontSize: 15)),
+            title: Text(tr('قبل قسم الجودة'), style: TextStyle(fontSize: 15)),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('في نواقص بتخلي مخرج الجودة عام:',
+                Text(tr('في نواقص بتخلي مخرج الجودة عام:'),
                     style: TextStyle(fontSize: 12.5, color: kDim)),
                 const SizedBox(height: 8),
                 for (final i in issues)
@@ -473,17 +474,17 @@ class _ProjectPageState extends State<ProjectPage>
                         style: const TextStyle(fontSize: 12.5, height: 1.5)),
                   ),
                 const SizedBox(height: 6),
-                const Text('يمكنك المتابعة، لكن اعلم أن الخطة ستكون بلا أساس كامل.',
+                Text(tr('يمكنك المتابعة، لكن اعلم أن الخطة ستكون بلا أساس كامل.'),
                     style: TextStyle(fontSize: 11, color: kAmber, height: 1.5)),
               ],
             ),
             actions: [
               TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('رجّعني')),
+                  child: Text(tr('رجّعني'))),
               FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('كمّل')),
+                  child: Text(tr('كمّل'))),
             ],
           ),
         );
@@ -530,7 +531,7 @@ class _ProjectPageState extends State<ProjectPage>
     try {
       picked = await FilePicker.pickFiles();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('ما قدرت أفتح الملفات: $e')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('ما قدرت أفتح الملفات: $e'))));
       return;
     }
     if (picked.isEmpty) return;
@@ -558,10 +559,10 @@ class _ProjectPageState extends State<ProjectPage>
     await _persist();
     if (!mounted) return;
     final msg = added == 0
-        ? 'لم يُضَف شيء. هذا القسم يقبل: ${deptAccepts[deptId] ?? 'ملفات'}'
+        ? tr('لم يُضَف شيء. هذا القسم يقبل: ${tr(deptAccepts[deptId] ?? 'ملفات')}')
         : (refused > 0
-            ? 'انضاف $added، وانرفض $refused لأن نوعه ما يناسب هذا القسم.'
-            : 'انضاف $added ملف.');
+            ? tr('انضاف $added، وانرفض $refused لأن نوعه ما يناسب هذا القسم.')
+            : tr('انضاف $added ملف.'));
     messenger.showSnackBar(SnackBar(content: Text(msg)));
   }
 
@@ -580,8 +581,8 @@ class _ProjectPageState extends State<ProjectPage>
   /// وقف بين الأقسام: ما نلغي طلبًا جارٍ (ما نقدر)، بس ما نبدأ اللي بعده.
   void _requestStop() {
     setState(() => _stopRequested = true);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('سيتوقّف قبل القسم التالي — والطلب الجاري لا يُلغى.'),
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr('سيتوقّف قبل القسم التالي — والطلب الجاري لا يُلغى.')),
     ));
   }
 
@@ -599,10 +600,10 @@ class _ProjectPageState extends State<ProjectPage>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('الخطة قبل البدء',
+            Text(tr('الخطة قبل البدء'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('الطلبات المتوقعة: $calls — كل قسم له مزوّد جاهز يستهلك طلبًا واحدًا.',
+            Text(tr('الطلبات المتوقعة: $calls — كل قسم له مزوّد جاهز يستهلك طلبًا واحدًا.'),
                 style: const TextStyle(fontSize: 11.5, color: kDim)),
             const SizedBox(height: 10),
             Flexible(
@@ -629,9 +630,9 @@ class _ProjectPageState extends State<ProjectPage>
                             ),
                             child: Text(
                               switch (st.action) {
-                                'new' => 'جديد',
-                                'revise' => 'تعديل',
-                                _ => 'بدون تغيير',
+                                'new' => tr('جديد'),
+                                'revise' => tr('تعديل'),
+                                _ => tr('بدون تغيير'),
                               },
                               style: const TextStyle(fontSize: 10, color: kDim),
                             ),
@@ -641,7 +642,7 @@ class _ProjectPageState extends State<ProjectPage>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(st.deptName,
+                                Text(tr(st.deptName),
                                     style: const TextStyle(
                                         fontSize: 12.5,
                                         fontWeight: FontWeight.w600)),
@@ -665,14 +666,14 @@ class _ProjectPageState extends State<ProjectPage>
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(ctx, false),
-                    child: Text('إلغاء'),
+                    child: Text(tr('إلغاء')),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: FilledButton(
                     onPressed: () => Navigator.pop(ctx, true),
-                    child: Text('ابدأ ($calls طلبات)'),
+                    child: Text(tr('ابدأ ($calls طلبات)')),
                   ),
                 ),
               ],
@@ -723,7 +724,7 @@ class _ProjectPageState extends State<ProjectPage>
     final gh = app.settings.github;
     if (!gh.ready) {
       messenger.showSnackBar(SnackBar(
-          content: Text('لازم توكن ومستودع في المفاتيح أولاً.')));
+          content: Text(tr('لازم توكن ومستودع في المفاتيح أولاً.'))));
       return;
     }
     final slug = slugFor(_p.title, _p.id);
@@ -735,10 +736,10 @@ class _ProjectPageState extends State<ProjectPage>
         message: 'project: $slug',
       );
       messenger.showSnackBar(
-          SnackBar(content: Text('تم الحفظ على GitHub: projects/$slug.json')));
+          SnackBar(content: Text(tr('تم الحفظ على GitHub: projects/$slug.json'))));
     } catch (e) {
       messenger.showSnackBar(
-          SnackBar(content: Text('ما قدرت أحفظ على GitHub: $e')));
+          SnackBar(content: Text(tr('ما قدرت أحفظ على GitHub: $e'))));
     }
   }
 
@@ -797,12 +798,12 @@ class _ProjectPageState extends State<ProjectPage>
         ),
         actions: [
           IconButton(
-            tooltip: 'احفظ المشروع على GitHub',
+            tooltip: tr('احفظ المشروع على GitHub'),
             onPressed: _running ? null : _saveToGitHub,
             icon: const Icon(Icons.cloud_upload_outlined),
           ),
           IconButton(
-            tooltip: 'أعد من الأول',
+            tooltip: tr('أعد من الأول'),
             onPressed: _running ? null : _reset,
             icon: const Icon(Icons.restart_alt_rounded),
           ),
@@ -822,7 +823,7 @@ class _ProjectPageState extends State<ProjectPage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('الفكرة',
+                Text(tr('الفكرة'),
                     style: TextStyle(
                         fontSize: 12, color: kDim, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
@@ -861,10 +862,10 @@ class _ProjectPageState extends State<ProjectPage>
                 : const Icon(Icons.refresh_rounded),
             label: Text(
               _running && _runningDept == null
-                  ? (currentName == null ? 'قيد التشغيل…' : 'قيد التشغيل: $currentName')
+                  ? (currentName == null ? tr('قيد التشغيل…') : tr('قيد التشغيل: $currentName'))
                   : (_p.doneCount > 0
-                      ? 'أعد بناء الكل من البداية'
-                      : 'شغّل الأقسام الخمسة'),
+                      ? tr('أعد بناء الكل من البداية')
+                      : tr('شغّل الأقسام الخمسة')),
             ),
           ),
           if (_running) ...[
@@ -873,7 +874,7 @@ class _ProjectPageState extends State<ProjectPage>
               onPressed: _stopRequested ? null : _requestStop,
               icon: const Icon(Icons.stop_circle_outlined, size: 18),
               label: Text(
-                _stopRequested ? 'سيتوقّف بعد القسم الحالي…' : 'وقف',
+                _stopRequested ? tr('سيتوقّف بعد القسم الحالي…') : tr('وقف'),
                 style: const TextStyle(fontSize: 13),
               ),
             ),
@@ -884,8 +885,8 @@ class _ProjectPageState extends State<ProjectPage>
             icon: const Icon(Icons.fact_check_outlined, size: 18),
             label: Text(
               _running && _runningDept == 'quality'
-                  ? 'المراجعة قيد التشغيل…'
-                  : 'مراجعة الأقسام (٥ طلبات كحد أقصى)',
+                  ? tr('المراجعة قيد التشغيل…')
+                  : tr('مراجعة الأقسام (٥ طلبات كحد أقصى)'),
               style: const TextStyle(fontSize: 13),
             ),
           ),
@@ -898,7 +899,7 @@ class _ProjectPageState extends State<ProjectPage>
             },
           ),
           const SizedBox(height: 6),
-          Text('الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة. وكل قسم يأخذ مخرجات ما قبله.',
+          Text(tr('الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة. وكل قسم يأخذ مخرجات ما قبله.'),
             style: TextStyle(fontSize: 11, color: kDim.withValues(alpha: 0.9), height: 1.6),
           ),
           const SizedBox(height: 14),
@@ -970,10 +971,10 @@ class _ProjectPageState extends State<ProjectPage>
           ],
           if (_p.reviews.isNotEmpty) ...[
             const SizedBox(height: 18),
-            Text('جولات المراجعة',
+            Text(tr('جولات المراجعة'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('تكتب الجودة ملاحظات لكل قسم، ولا يعدّل كل قسم إلا على ملاحظاته هو. وتحت كل جولة: قبل كل قسم وبعده.',
+            Text(tr('تكتب الجودة ملاحظات لكل قسم، ولا يعدّل كل قسم إلا على ملاحظاته هو. وتحت كل جولة: قبل كل قسم وبعده.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
             const SizedBox(height: 8),
@@ -1005,7 +1006,7 @@ class _ProjectPageState extends State<ProjectPage>
                               Row(
                                 children: [
                                   Expanded(
-                                    child: Text(d.name,
+                                    child: Text(tr(d.name),
                                         style: const TextStyle(
                                             fontSize: 12,
                                             fontWeight: FontWeight.w600)),
@@ -1032,7 +1033,7 @@ class _ProjectPageState extends State<ProjectPage>
                                         color: kDim,
                                         height: 1.5)),
                               if (notes.isEmpty)
-                                Text('لم تصلها ملاحظات — لم تُمَسّ',
+                                Text(tr('لم تصلها ملاحظات — لم تُمَسّ'),
                                     style: TextStyle(
                                         fontSize: 11, color: Color(0xFF5B6673))),
                             ],
@@ -1048,10 +1049,10 @@ class _ProjectPageState extends State<ProjectPage>
           ],
           if (_p.versions.isNotEmpty) ...[
             const SizedBox(height: 18),
-            Text('النسخ المحفوظة',
+            Text(tr('النسخ المحفوظة'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('كل إعادة بناء بتنحفظ هنا قبل ما تتغيّر — ارجع لأي وحدة إذا طلع اللي بعدها أحسن.',
+            Text(tr('كل إعادة بناء بتنحفظ هنا قبل ما تتغيّر — ارجع لأي وحدة إذا طلع اللي بعدها أحسن.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
             const SizedBox(height: 8),
@@ -1067,14 +1068,14 @@ class _ProjectPageState extends State<ProjectPage>
                   children: [
                     Expanded(
                       child: Text(
-                        '${v.label} · ${v.outputs.length}/٥ أقسام',
+                        tr('${v.label} · ${v.outputs.length}/٥ أقسام'),
                         style:
                             const TextStyle(fontSize: 12, color: kDim),
                       ),
                     ),
                     TextButton(
                       onPressed: _running ? null : () => _restore(v),
-                      child: Text('استرجاع'),
+                      child: Text(tr('استرجاع')),
                     ),
                   ],
                 ),
@@ -1126,10 +1127,10 @@ class _StageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = dept;
     final (color, label) = switch (stage.status) {
-      StageStatus.pending => (const Color(0xFF5B6673), 'بالانتظار'),
-      StageStatus.running => (kAccent, 'قيد التشغيل'),
-      StageStatus.done => (kGreen, 'انتهى'),
-      StageStatus.failed => (kRed, 'وقف'),
+      StageStatus.pending => (const Color(0xFF5B6673), tr('بالانتظار')),
+      StageStatus.running => (kAccent, tr('قيد التشغيل')),
+      StageStatus.done => (kGreen, tr('انتهى')),
+      StageStatus.failed => (kRed, tr('وقف')),
     };
 
     return Container(
@@ -1155,13 +1156,13 @@ class _StageCard extends StatelessWidget {
                   color: const Color(0xFF1B232C),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(d?.number ?? '·',
+                child: Text(tr(d?.number ?? '·'),
                     style: const TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w700)),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(d?.name ?? stage.deptId,
+                child: Text(tr(d?.name ?? stage.deptId),
                     style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w700)),
               ),
@@ -1212,7 +1213,7 @@ class _StageCard extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   constraints:
                       const BoxConstraints(minWidth: 30, minHeight: 30),
-                  tooltip: 'بلّغ عن هذا المخرج',
+                  tooltip: tr('بلّغ عن هذا المخرج'),
                   onPressed: onReport,
                   icon: const Icon(Icons.flag_outlined, size: 16, color: kDim),
                 ),
@@ -1226,10 +1227,10 @@ class _StageCard extends StatelessWidget {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _Meta(text: 'المزوّد: $providerName'),
-                if (stage.demo) _Meta(text: 'بدون مفتاح · نسخة تجريبية', warn: true),
+                _Meta(text: tr('المزوّد: $providerName')),
+                if (stage.demo) _Meta(text: tr('بدون مفتاح · نسخة تجريبية'), warn: true),
                 if (stage.ms > 0)
-                  _Meta(text: '${(stage.ms / 1000).toStringAsFixed(1)} ث'),
+                  _Meta(text: tr('${(stage.ms / 1000).toStringAsFixed(1)} ث')),
               ],
             ),
           ],
@@ -1244,7 +1245,7 @@ class _StageCard extends StatelessWidget {
                 child: ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   childrenPadding: const EdgeInsets.only(bottom: 6),
-                  title: Text('التفاصيل من المزوّد',
+                  title: Text(tr('التفاصيل من المزوّد'),
                       style: TextStyle(fontSize: 11, color: kDim)),
                   children: [
                     SelectableText(stage.errorRaw,
@@ -1270,7 +1271,7 @@ class _StageCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: busy ? null : onRunAlone,
                   icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: Text('شغّل هذا القسم بمفرده',
+                  label: Text(tr('شغّل هذا القسم بمفرده'),
                       style: TextStyle(fontSize: 12)),
                 ),
               ),
@@ -1279,7 +1280,7 @@ class _StageCard extends StatelessWidget {
                 child: FilledButton.tonalIcon(
                   onPressed: busy ? null : onRebuild,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text('أعد بناء الكل',
+                  label: Text(tr('أعد بناء الكل'),
                       style: TextStyle(fontSize: 12)),
                 ),
               ),
@@ -1315,7 +1316,7 @@ class _StageCard extends StatelessWidget {
                       TextButton.icon(
                         onPressed: onPlay,
                         icon: const Icon(Icons.volume_up_rounded, size: 16),
-                        label: Text('اقرأ'),
+                        label: Text(tr('اقرأ')),
                       ),
                       TextButton.icon(
                         onPressed: () async {
@@ -1323,10 +1324,10 @@ class _StageCard extends StatelessWidget {
                               ClipboardData(text: stage.output));
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('اننسخ')));
+                              SnackBar(content: Text(tr('اننسخ'))));
                         },
                         icon: const Icon(Icons.copy_rounded, size: 16),
-                        label: Text('انسخ'),
+                        label: Text(tr('انسخ')),
                       ),
                     ],
                   ),
@@ -1392,13 +1393,13 @@ class _BuildCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (phase) {
-      'commit' => (kAccent, 'يكتب الكود'),
-      'queued' => (kAccent, 'بالانتظار'),
-      'building' => (kAccent, 'يبني'),
-      'done' => (kGreen, 'انتهى'),
-      'failed' => (kRed, 'فشل'),
-      'norun' => (kRed, 'لا يوجد تشغيل'),
-      _ => (const Color(0xFF5B6673), 'ما بدأ'),
+      'commit' => (kAccent, tr('يكتب الكود')),
+      'queued' => (kAccent, tr('بالانتظار')),
+      'building' => (kAccent, tr('يبني')),
+      'done' => (kGreen, tr('انتهى')),
+      'failed' => (kRed, tr('فشل')),
+      'norun' => (kRed, tr('لا يوجد تشغيل')),
+      _ => (const Color(0xFF5B6673), tr('ما بدأ')),
     };
 
     return Container(
@@ -1417,7 +1418,7 @@ class _BuildCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text('بناء APK على GitHub',
+                child: Text(tr('بناء APK على GitHub'),
                     style:
                         TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
               ),
@@ -1447,8 +1448,8 @@ class _BuildCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             repoReady
-                ? 'المستودع: $repoName'
-                : 'لا يوجد مستودع أو توكن — أدخلهما في «المفاتيح».',
+                ? tr('المستودع: $repoName')
+                : tr('لا يوجد مستودع أو توكن — أدخلهما في «المفاتيح».'),
             style: const TextStyle(fontSize: 11, color: kDim),
           ),
           if (message.isNotEmpty) ...[
@@ -1481,10 +1482,10 @@ class _BuildCard extends StatelessWidget {
                 await Clipboard.setData(ClipboardData(text: log));
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text('اننسخ السجل')));
+                    .showSnackBar(SnackBar(content: Text(tr('اننسخ السجل'))));
               },
               icon: const Icon(Icons.copy_rounded, size: 16),
-              label: Text('انسخ السجل'),
+              label: Text(tr('انسخ السجل')),
             ),
           ],
           if (apkUrl.isNotEmpty) ...[
@@ -1500,7 +1501,7 @@ class _BuildCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('رابط الـAPK',
+                  Text(tr('رابط الـAPK'),
                       style: TextStyle(fontSize: 11, color: kDim)),
                   const SizedBox(height: 4),
                   SelectableText(apkUrl,
@@ -1512,10 +1513,10 @@ class _BuildCard extends StatelessWidget {
                         await Clipboard.setData(ClipboardData(text: apkUrl));
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('اننسخ الرابط')));
+                            SnackBar(content: Text(tr('اننسخ الرابط'))));
                       },
                       icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: Text('انسخ الرابط'),
+                      label: Text(tr('انسخ الرابط')),
                     ),
                   ),
                 ],
@@ -1526,7 +1527,7 @@ class _BuildCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: (!canBuild || busy) ? null : onBuild,
             icon: const Icon(Icons.cloud_upload_rounded, size: 18),
-            label: Text(canBuild ? 'ابنِ على GitHub' : 'يجب أن ينتهي قسم البرمجة أولًا'),
+            label: Text(canBuild ? tr('ابنِ على GitHub') : tr('يجب أن ينتهي قسم البرمجة أولًا')),
           ),
         ],
       ),
@@ -1551,7 +1552,7 @@ class _FilesBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accepts = deptAccepts[deptId] ?? 'ملفات';
+    final accepts = tr(deptAccepts[deptId] ?? 'ملفات');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1561,14 +1562,14 @@ class _FilesBlock extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                files.isEmpty ? 'لا توجد ملفات — يقبل: $accepts' : 'ملفات هذا القسم',
+                files.isEmpty ? tr('لا توجد ملفات — يقبل: $accepts') : tr('ملفات هذا القسم'),
                 style: const TextStyle(fontSize: 11.5, color: kDim),
               ),
             ),
             TextButton.icon(
               onPressed: busy ? null : onAdd,
               icon: const Icon(Icons.add_rounded, size: 16),
-              label: Text('أضف ملفًا', style: TextStyle(fontSize: 12)),
+              label: Text(tr('أضف ملفًا'), style: TextStyle(fontSize: 12)),
             ),
           ],
         ),
@@ -1606,7 +1607,7 @@ class _FilesBlock extends StatelessWidget {
                   IconButton(
                     onPressed: busy ? null : () => onRemove(f.id),
                     icon: const Icon(Icons.close_rounded, size: 15),
-                    tooltip: 'إزالة',
+                    tooltip: tr('إزالة'),
                     visualDensity: VisualDensity.compact,
                   ),
                 ],
@@ -1650,11 +1651,10 @@ class _SharedCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('ورقة الأسلوب والصورة المرجعية (مشتركة)',
+          Text(tr('ورقة الأسلوب والصورة المرجعية (مشتركة)'),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text('تذهب هذه إلى كل قسم يُنتج واجهات أو شكلًا (الفن، البرمجة، الجودة). '
-            'ولا يراها أي قسم آخر.',
+          Text(tr('تذهب هذه إلى كل قسم يُنتج واجهات أو شكلًا (الفن، البرمجة، الجودة). ' 'ولا يراها أي قسم آخر.'),
             style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 10),
@@ -1666,8 +1666,8 @@ class _SharedCard extends StatelessWidget {
             onTapOutside: (_) => onStyleDone(),
             style: const TextStyle(fontSize: 12.5, height: 1.6),
             decoration: InputDecoration(
-              labelText: 'ورقة الأسلوب',
-              hintText: 'ألوان، وإحساس، ومراجع بصرية، وحجم الشخصيات…',
+              labelText: tr('ورقة الأسلوب'),
+              hintText: tr('ألوان، وإحساس، ومراجع بصرية، وحجم الشخصيات…'),
               isDense: true,
             ),
           ),
@@ -1688,8 +1688,7 @@ class _SharedCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: kRed.withValues(alpha: 0.3)),
               ),
-              child: Text('بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. '
-                'إذا تريد شكل معيّن، ارفع صورة أو اكتب الستايل.',
+              child: Text(tr('بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. ' 'إذا تريد شكل معيّن، ارفع صورة أو اكتب الستايل.'),
                 style: TextStyle(fontSize: 11, color: kRed, height: 1.6),
               ),
             ),
@@ -1732,7 +1731,7 @@ class _DirectionFieldState extends State<_DirectionField> {
     final ok = await _voice.init();
     if (!ok) {
       messenger.showSnackBar(SnackBar(
-          content: Text('الجهاز ما عنده محرّك تعرّف كلام مثبّت.')));
+          content: Text(tr('الجهاز ما عنده محرّك تعرّف كلام مثبّت.'))));
       return;
     }
     setState(() => _listening = true);
@@ -1764,12 +1763,12 @@ class _DirectionFieldState extends State<_DirectionField> {
       onTapOutside: (_) => widget.onDone(),
       style: const TextStyle(fontSize: 12.5, height: 1.6),
       decoration: InputDecoration(
-        labelText: 'توجيهك لهذا القسم',
-        hintText: 'اكتب أو تحدّث — يُحفظ وينتقل مع كل إعادة بناء',
+        labelText: tr('توجيهك لهذا القسم'),
+        hintText: tr('اكتب أو تحدّث — يُحفظ وينتقل مع كل إعادة بناء'),
         isDense: true,
         suffixIcon: IconButton(
           onPressed: widget.busy ? null : _toggle,
-          tooltip: _listening ? 'وقّف التسجيل' : 'تكلم',
+          tooltip: _listening ? tr('وقّف التسجيل') : tr('تكلم'),
           icon: Icon(
             _listening ? Icons.stop_circle_outlined : Icons.mic_none_rounded,
             color: _listening ? kRed : kDim,
@@ -1798,7 +1797,7 @@ class _FilesCard extends StatelessWidget {
     final ok = await launchUrl(Uri.parse(url),
         mode: LaunchMode.externalApplication);
     if (!ok) {
-      messenger.showSnackBar(SnackBar(content: Text('ما قدرت أفتح الرابط: $url')));
+      messenger.showSnackBar(SnackBar(content: Text(tr('ما قدرت أفتح الرابط: $url'))));
     }
   }
 
@@ -1808,18 +1807,18 @@ class _FilesCard extends StatelessWidget {
     for (final e in assets.entries) {
       final name = e.key.toLowerCase();
       if (name.endsWith('.apk')) {
-        rows.add(('التطبيق (APK)', 'نزّله وثبّته على الهاتف', e.value));
+        rows.add((tr('التطبيق (APK)'), tr('نزّله وثبّته على الهاتف'), e.value));
       } else if (name.endsWith('.aab')) {
-        rows.add(('حزمة Play (AAB)', 'هذا الملف يُرفع على Play Console', e.value));
+        rows.add((tr('حزمة Play (AAB)'), tr('هذا الملف يُرفع على Play Console'), e.value));
       } else if (name.endsWith('.zip')) {
-        rows.add(('الكود المصدري', 'كل ملفات المشروع مضغوطة', e.value));
+        rows.add((tr('الكود المصدري'), tr('كل ملفات المشروع مضغوطة'), e.value));
       }
     }
     if (releaseUrl.isNotEmpty) {
-      rows.add(('صفحة الإصدار', 'كل الملفات مع سجل التغييرات', releaseUrl));
+      rows.add((tr('صفحة الإصدار'), tr('كل الملفات مع سجل التغييرات'), releaseUrl));
     }
     if (playPackUrl.isNotEmpty) {
-      rows.add(('حزمة رفع Play', 'الخطوات والنصوص المطلوبة', playPackUrl));
+      rows.add((tr('حزمة رفع Play'), tr('الخطوات والنصوص المطلوبة'), playPackUrl));
     }
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1831,10 +1830,10 @@ class _FilesCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('ملفات هذا البناء',
+          Text(tr('ملفات هذا البناء'),
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text('كل ملف يُفتح على الهاتف مباشرة.',
+          Text(tr('كل ملف يُفتح على الهاتف مباشرة.'),
               style: TextStyle(fontSize: 11, color: kDim)),
           const SizedBox(height: 8),
           for (final r in rows)
@@ -1865,7 +1864,7 @@ class _FilesCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       onPressed: () => _open(context, r.$3),
-                      child: Text('افتح', style: TextStyle(fontSize: 12)),
+                      child: Text(tr('افتح'), style: TextStyle(fontSize: 12)),
                     ),
                   ),
                 ],
@@ -1905,8 +1904,8 @@ class _BudgetRow extends StatelessWidget {
             ),
             child: Text(
               e.value == null
-                  ? '${providerShort(e.key)}: بلا سقف'
-                  : '${providerShort(e.key)}: باقي ${e.value} اليوم',
+                  ? tr('${providerShort(e.key)}: بلا سقف')
+                  : tr('${providerShort(e.key)}: باقي ${e.value} اليوم'),
               style: TextStyle(
                 fontSize: 10.5,
                 color: (e.value != null && e.value! <= 3) ? kRed : kDim,
@@ -1942,16 +1941,16 @@ class _ManifestCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('البيان المشترك',
+              Text(tr('البيان المشترك'),
                   style:
                       TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
               const Spacer(),
-              Text('${filled.length}/${ProjectManifest.slots.length} خانة',
+              Text(tr('${filled.length}/${ProjectManifest.slots.length} خانة'),
                   style: const TextStyle(fontSize: 10.5, color: kDim)),
             ],
           ),
           const SizedBox(height: 4),
-          Text('خانات ثابتة يقرأها كل قسم ويكتب في خانته وحدها، بدل تبادل نصوص طويلة.',
+          Text(tr('خانات ثابتة يقرأها كل قسم ويكتب في خانته وحدها، بدل تبادل نصوص طويلة.'),
             style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 8),
@@ -1961,7 +1960,7 @@ class _ManifestCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(ProjectManifest.slotLabels[s] ?? s,
+                  Text(tr(ProjectManifest.slotLabels[s] ?? s),
                       style: const TextStyle(
                           fontSize: 11, color: kAccent, height: 1.4)),
                   Text(manifest[s],
@@ -1995,25 +1994,24 @@ class _PublishCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('النشر',
+              Text(tr('النشر'),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
               const Spacer(),
-              Text('٦ — من مخرجات الأقسام',
+              Text(tr('٦ — من مخرجات الأقسام'),
                   style: const TextStyle(fontSize: 10.5, color: kDim)),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'ملخّص عربي، ملخّص إنجليزي، ونص جاهز للنسخ إلى فيسبوك. '
-            'التطبيق لا ينشر تلقائيًا ولا يقرأ التعليقات — أنت من ينشر.',
+            tr('ملخّص عربي، ملخّص إنجليزي، ونص جاهز للنسخ إلى فيسبوك. ' 'التطبيق لا ينشر تلقائيًا ولا يقرأ التعليقات — أنت من ينشر.'),
             style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 10),
-          _publishBlock('الملخّص بالعربية', pack.summaryAr),
+          _publishBlock(tr('الملخّص بالعربية'), pack.summaryAr),
           const SizedBox(height: 10),
           _publishBlock('Summary in English', pack.summaryEn),
           const SizedBox(height: 10),
-          _publishBlock('نص جاهز لفيسبوك', pack.facebookPost),
+          _publishBlock(tr('نص جاهز لفيسبوك'), pack.facebookPost),
           if (pack.accessNote.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(pack.accessNote,
@@ -2030,11 +2028,11 @@ class _PublishCard extends StatelessWidget {
                         ClipboardData(text: pack.facebookPost));
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('نُسخ نص فيسبوك إلى الحافظة.')));
+                        SnackBar(
+                            content: Text(tr('نُسخ نص فيسبوك إلى الحافظة.'))));
                   },
                   icon: const Icon(Icons.copy_rounded, size: 16),
-                  label: const Text('انسخ نص فيسبوك',
+                  label: Text(tr('انسخ نص فيسبوك'),
                       style: TextStyle(fontSize: 12)),
                 ),
               ),
@@ -2050,7 +2048,7 @@ class _PublishCard extends StatelessWidget {
                     );
                   },
                   icon: const Icon(Icons.share_rounded, size: 16),
-                  label: const Text('مشاركة', style: TextStyle(fontSize: 12)),
+                  label: Text(tr('مشاركة'), style: TextStyle(fontSize: 12)),
                 ),
               ),
             ],
@@ -2077,7 +2075,7 @@ class _PublishCard extends StatelessWidget {
             border: Border.all(color: kLine),
           ),
           child: SelectableText(
-            body.trim().isEmpty ? 'لا يوجد مخرج بعد.' : body,
+            body.trim().isEmpty ? tr('لا يوجد مخرج بعد.') : body,
             style: const TextStyle(fontSize: 11.5, height: 1.65),
           ),
         ),

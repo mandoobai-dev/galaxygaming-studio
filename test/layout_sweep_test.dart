@@ -17,6 +17,7 @@ import 'package:game_studio/ui/project_page.dart';
 import 'package:game_studio/ui/settings_page.dart';
 
 import 'ui_harness.dart';
+import 'package:game_studio/l10n.dart';
 
 Project _p({bool review = false}) => Project(
       id: 'sweep',
@@ -52,21 +53,30 @@ Future<void> _sweep(WidgetTester tester, String name, Widget page,
   }
 }
 
+/// كل شاشة تُكنس بالعربية وبالإنجليزية: النص الإنجليزي أطول، وفيه تظهر الفيض.
+Future<void> _both(WidgetTester t, String name, Widget Function() page) async {
+  for (final lang in ['ar', 'en']) {
+    appLanguage = lang;
+    await _sweep(t, '$name/$lang', page());
+  }
+  appLanguage = 'ar';
+}
+
 void main() {
   setUpAll(loadRenderFonts);
 
-  testWidgets('home', (t) async => _sweep(t, 'home', const HomePage()));
-  testWidgets('settings', (t) async => _sweep(t, 'settings', const SettingsPage()));
-  testWidgets('limits', (t) async => _sweep(t, 'limits', const LimitsPage()));
-  testWidgets('library', (t) async => _sweep(t, 'library', const LibraryPage()));
-  testWidgets('onboarding', (t) async => _sweep(t, 'onboarding', const OnboardingPage()));
-  testWidgets('project', (t) async => _sweep(t, 'project', ProjectPage(project: _p())));
+  testWidgets('home', (t) async => _both(t, 'home', () => const HomePage()));
+  testWidgets('settings', (t) async => _both(t, 'settings', () => const SettingsPage()));
+  testWidgets('limits', (t) async => _both(t, 'limits', () => const LimitsPage()));
+  testWidgets('library', (t) async => _both(t, 'library', () => const LibraryPage()));
+  testWidgets('onboarding', (t) async => _both(t, 'onboarding', () => const OnboardingPage()));
+  testWidgets('project', (t) async => _both(t, 'project', () => ProjectPage(project: _p())));
   testWidgets('project running', (t) async =>
-      _sweep(t, 'project running', ProjectPage(project: _p(), debugRunning: true)));
-  testWidgets('project build', (t) async => _sweep(
+      _both(t, 'project running', () => ProjectPage(project: _p(), debugRunning: true)));
+  testWidgets('project build', (t) async => _both(
         t,
         'project build',
-        ProjectPage(
+        () => ProjectPage(
           project: _p(),
           debugAssets: const {
             'app-release.apk': 'https://example.com/a.apk',
@@ -81,6 +91,10 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final store = LockStore();
     await store.setPin('1234', biometric: true);
-    await _sweep(t, 'lock', LockPage(next: const SizedBox(), store: store));
+    for (final lang in ['ar', 'en']) {
+      appLanguage = lang;
+      await _sweep(t, 'lock/$lang', LockPage(next: const SizedBox(), store: store));
+    }
+    appLanguage = 'ar';
   });
 }

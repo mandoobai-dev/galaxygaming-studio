@@ -14,17 +14,25 @@ import 'ui/settings_page.dart';
 
 const String kVersion = '1.8.0';
 const int kBuildNumber = 22;
+// l10n:data
 const String kBuildLine = 'بناء ٢٢ · ١٤ كانون الأول ٢٠٢٦';
 
 /// لغة الواجهة — عربي افتراضي، وإنجليزي إذا اختاره.
 const Map<String, Map<String, String>> kStrings = {
   'ar': {
+    // l10n:content
     'settings': 'الإعدادات',
+    // l10n:content
     'home': 'الرئيسية',
+    // l10n:content
     'language': 'اللغة',
+    // l10n:content
     'sound': 'الصوت',
+    // l10n:content
     'projects': 'المشاريع',
+    // l10n:content
     'about': 'عن التطبيق',
+    // l10n:content
     'save': 'احفظ',
   },
   'en': {
@@ -67,7 +75,7 @@ class StudioApp extends StatelessWidget {
           appLanguage = lang;
           final rtl = lang != 'en';
           return MaterialApp(
-        title: 'استوديو الألعاب',
+        title: tr('استوديو الألعاب'),
         debugShowCheckedModeBanner: false,
         locale: Locale(lang),
         builder: (context, child) => Directionality(
@@ -123,12 +131,13 @@ class _ShellState extends State<Shell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-              icon: Icon(Icons.grid_view_rounded), label: 'الاستوديو'),
-          NavigationDestination(icon: Icon(Icons.key_rounded), label: 'المفاتيح'),
+              icon: Icon(Icons.grid_view_rounded), label: tr('الاستوديو')),
           NavigationDestination(
-              icon: Icon(Icons.rule_rounded), label: 'الحدود'),
+              icon: Icon(Icons.key_rounded), label: tr('المفاتيح')),
+          NavigationDestination(
+              icon: Icon(Icons.rule_rounded), label: tr('الحدود')),
         ],
       ),
     );

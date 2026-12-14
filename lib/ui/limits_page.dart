@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../main.dart';
 import '../theme.dart';
+import '../l10n.dart';
 
 class LimitsPage extends StatelessWidget {
   const LimitsPage({super.key});
@@ -11,65 +12,64 @@ class LimitsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
       children: [
-        Text('الحدود',
+        Text(tr('الحدود'),
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         SizedBox(height: 6),
-        Text('من يتولى ماذا، وما يفعله الوكيل فعلًا — مبني على العمل الفعلي لا على وعد.',
+        Text(tr('من يتولى ماذا، وما يفعله الوكيل فعلًا — مبني على العمل الفعلي لا على وعد.'),
           style: TextStyle(fontSize: 12.5, color: kDim, height: 1.7),
         ),
         SizedBox(height: 14),
-        Row(children: [
-          _Legend(color: kGreen, text: 'الوكيل بيعمله'),
-          SizedBox(width: 14),
-          _Legend(color: kAmber, text: 'جزئي'),
-          SizedBox(width: 14),
-          _Legend(color: kRed, text: 'ما لا يفعله'),
+        // Wrap لا Row: التسمية الإنجليزية أطول، وفيها تلتف بدل ما تفيض.
+        Wrap(spacing: 14, runSpacing: 8, children: [
+          _Legend(color: kGreen, text: tr('الوكيل بيعمله')),
+          _Legend(color: kAmber, text: tr('جزئي')),
+          _Legend(color: kRed, text: tr('ما لا يفعله')),
         ]),
         SizedBox(height: 18),
         _LimitCard(
-          title: '١ · تصميم اللعبة',
+          title: tr('١ · تصميم اللعبة'),
           color: kGreen,
           rows: [
-            ('الوكيل', 'التصميم والاقتصاد والمراحل وشغل الحساب والكتابة.'),
-            ('أنت', 'الذوق النهائي والقرار إذا اللعبة حلوة.'),
+            (tr('الوكيل'), tr('التصميم والاقتصاد والمراحل وشغل الحساب والكتابة.')),
+            (tr('أنت'), tr('الذوق النهائي والقرار إذا اللعبة حلوة.')),
           ],
         ),
         SizedBox(height: 10),
         _LimitCard(
-          title: '٢ · البرمجة والتطوير',
+          title: tr('٢ · البرمجة والتطوير'),
           color: kGreen,
           rows: [
-            ('الوكيل', 'Flutter و Kotlin، وأقوى قسم — مثبّت على مشاريعك.'),
-            ('أنت', 'تحدد ما تريد تغييره.'),
+            (tr('الوكيل'), tr('Flutter و Kotlin، وأقوى قسم — مثبّت على مشاريعك.')),
+            (tr('أنت'), tr('تحدد ما تريد تغييره.')),
           ],
         ),
         SizedBox(height: 10),
         _LimitCard(
-          title: '٣ · الفن والرسومات',
+          title: tr('٣ · الفن والرسومات'),
           color: kAmber,
           rows: [
-            ('الوكيل', 'أصول CC0 جاهزة من Kenney و KayKit، والواجهات — ممتازة.'),
-            ('لا يعمل', 'الرسم من الصفر والأنيميشن المعقّد — ضعيف.'),
+            (tr('الوكيل'), tr('أصول CC0 جاهزة من Kenney و KayKit، والواجهات — ممتازة.')),
+            (tr('لا يعمل'), tr('الرسم من الصفر والأنيميشن المعقّد — ضعيف.')),
           ],
         ),
         SizedBox(height: 10),
         _LimitCard(
-          title: '٤ · المؤثرات والموتيفات',
+          title: tr('٤ · المؤثرات والموتيفات'),
           color: kAmber,
           rows: [
-            ('الوكيل', 'مؤثرات وموسيقى CC0 من مصادر مجانية.'),
-            ('لا يعمل', 'موسيقى مخصصة على ذوقك.'),
+            (tr('الوكيل'), tr('مؤثرات وموسيقى CC0 من مصادر مجانية.')),
+            (tr('لا يعمل'), tr('موسيقى مخصصة على ذوقك.')),
           ],
         ),
         SizedBox(height: 10),
         _LimitCard(
-          title: '٥ · الجودة والإنتاج والتسويق',
+          title: tr('٥ · الجودة والإنتاج والتسويق'),
           color: kAmber,
           rows: [
-            ('مختبر جودة — أنت', 'تجرّب اللعبة وتلتقط الأخطاء وتتابع التقرير. وراك اختبار آلي وفريق مختبرين.'),
-            ('مدير مشروع ومنتج — الوكيل', 'بيشقّ الأقسام، وبيمسك الجدول والميزانية.'),
-            ('مسوّق وجلب مستخدمين — أنت', 'الحملات، الظهور في المتجر، وإيراد الإعلانات والمشتريات.'),
-            ('لا يعمل', 'لا يوجد وكيل يجلب تنزيلات، وهذا بالضبط ما أبقى الأعمال السابقة على صفر تنزيل.'),
+            (tr('مختبر جودة — أنت'), tr('تجرّب اللعبة وتلتقط الأخطاء وتتابع التقرير. وراك اختبار آلي وفريق مختبرين.')),
+            (tr('مدير مشروع ومنتج — الوكيل'), tr('بيشقّ الأقسام، وبيمسك الجدول والميزانية.')),
+            (tr('مسوّق وجلب مستخدمين — أنت'), tr('الحملات، الظهور في المتجر، وإيراد الإعلانات والمشتريات.')),
+            (tr('لا يعمل'), tr('لا يوجد وكيل يجلب تنزيلات، وهذا بالضبط ما أبقى الأعمال السابقة على صفر تنزيل.')),
           ],
         ),
         SizedBox(height: 18),
@@ -161,21 +161,18 @@ class _FootNote extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: kLine),
         ),
-        child: const Column(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('هذه النسخة',
+            Text(tr('هذه النسخة'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             SizedBox(height: 6),
             Text(
-              'الأقسام الخمسة بتشتغل على مشروعك بالترتيب وبتطلّع وثيقة تصميم، كود Flutter نصّي، خطة فن وأصول، خطة صوت، وخطة إنتاج وفحص ونص متجر.\n\n'
-              'بناء الـAPK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود اللعبة هناك ثم يعيد رابط التنزيل. '
-              'البناء نفسه على GitHub، لا على الهاتف.\n\n'
-              'تبقى المفاتيح على هاتفك. وإذا كان قسم بدون مفتاح، يعيد نسخة تجريبية محلية مكتوبًا عليها «بلا مفتاح» لرؤية الشكل فقط.',
+              tr('الأقسام الخمسة بتشتغل على مشروعك بالترتيب وبتطلّع وثيقة تصميم، كود Flutter نصّي، خطة فن وأصول، خطة صوت، وخطة إنتاج وفحص ونص متجر.\n\n' 'بناء الـAPK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود اللعبة هناك ثم يعيد رابط التنزيل. ' 'البناء نفسه على GitHub، لا على الهاتف.\n\n' 'تبقى المفاتيح على هاتفك. وإذا كان قسم بدون مفتاح، يعيد نسخة تجريبية محلية مكتوبًا عليها «بلا مفتاح» لرؤية الشكل فقط.'),
               style: TextStyle(fontSize: 12, color: kDim, height: 1.75),
             ),
             SizedBox(height: 10),
-            Text(kBuildLine, style: TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
+            Text(tr(kBuildLine), style: TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
           ],
         ),
       );
