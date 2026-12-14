@@ -76,8 +76,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
     return Scaffold(
       body: SafeArea(
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-              20, 24, 20, 24 + MediaQuery.of(context).viewInsets.bottom),
+          // لا نضيف ارتفاع الكيبورد هنا: Scaffold يقصّر الجسم بنفسه،
+          // وإضافته مرة ثانية كانت تسحق منطقة المحتوى إلى الصفر.
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
