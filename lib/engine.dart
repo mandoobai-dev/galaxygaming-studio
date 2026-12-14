@@ -39,7 +39,7 @@ const List<Department> departments = [
     id: 'design',
     number: '١',
     name: 'تصميم اللعبة',
-    note: 'التصميم والاقتصاد والمراحل وشغل الحساب. الذوق النهائي إلك.',
+    note: 'التصميم والاقتصاد والمراحل والحسابات. والذوق النهائي لك.',
     capability: Capability.works,
     defaultProvider: ProviderKind.openai,
     systemPrompt:
@@ -53,7 +53,7 @@ const List<Department> departments = [
     id: 'code',
     number: '٢',
     name: 'البرمجة والتطوير',
-    note: 'Flutter و Kotlin، ومثبّت فعلياً على مشاريعك. أقوى قسم.',
+    note: 'Flutter وKotlin، وهو أكثر الأقسام إثباتًا على مشاريعك.',
     capability: Capability.works,
     defaultProvider: ProviderKind.anthropic,
     systemPrompt:
@@ -79,7 +79,7 @@ const List<Department> departments = [
     id: 'audio',
     number: '٤',
     name: 'المؤثرات والموتيفات',
-    note: 'مؤثرات وموسيقى CC0 من مصادر مجانية. غير مخصصة لذوقك.',
+    note: 'مؤثرات وموسيقى CC0 من مصادر مجانية، وهي غير مخصصة لذوقك.',
     capability: Capability.partial,
     defaultProvider: ProviderKind.deepseek,
     systemPrompt:
@@ -91,7 +91,7 @@ const List<Department> departments = [
     id: 'quality',
     number: '٥',
     name: 'الجودة والإنتاج والتسويق',
-    note: 'إدارة المشروع والجدول والاختبار الآلي عند الوكيل. التجربة النهائية والحملات وجلب التنزيلات عندك.',
+    note: 'إدارة المشروع والجدول والاختبار الآلي عند الوكيل. أما التجربة النهائية والحملات وجلب التنزيلات فعندك.',
     capability: Capability.partial,
     defaultProvider: ProviderKind.custom,
     systemPrompt:
