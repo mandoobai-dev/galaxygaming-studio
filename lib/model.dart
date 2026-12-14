@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'manifest.dart';
+
 /// المزوّدون الخمسة اللي بيشتغل عليهم الاستوديو.
 enum ProviderKind { openai, anthropic, gemini, deepseek, custom }
 
@@ -665,6 +667,9 @@ class Project {
   /// جولات المراجعة، الأحدث بالآخر (بنسيح آخر ٥).
   final List<ReviewRound> reviews;
 
+  /// البيان المشترك: خانات ثابتة كل قسم بيقرأ ويكتب فيها.
+  final ProjectManifest manifest;
+
   Project({
     required this.id,
     required this.title,
@@ -676,6 +681,7 @@ class Project {
     this.files = const [],
     this.styleSheet = '',
     this.reviews = const [],
+    this.manifest = const ProjectManifest(),
   });
 
   factory Project.create(String title, String idea) => Project(
@@ -703,6 +709,7 @@ class Project {
         files: files,
         styleSheet: styleSheet,
         reviews: reviews,
+      manifest: manifest,
       );
 
   String directionFor(String deptId) => directions[deptId] ?? '';
@@ -726,6 +733,7 @@ class Project {
         files: [...files, f],
         styleSheet: styleSheet,
         reviews: reviews,
+      manifest: manifest,
       );
 
   Project withoutFile(String fileId) => Project(
@@ -739,6 +747,21 @@ class Project {
         files: [for (final f in files) if (f.id != fileId) f],
         styleSheet: styleSheet,
         reviews: reviews,
+      manifest: manifest,
+      );
+
+  Project withManifest(ProjectManifest m) => Project(
+        id: id,
+        title: title,
+        idea: idea,
+        createdAt: createdAt,
+        stages: stages,
+        directions: directions,
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
+        reviews: reviews,
+        manifest: m,
       );
 
   Project withReview(ReviewRound r) {
@@ -780,6 +803,7 @@ class Project {
         files: files,
         styleSheet: styleSheet,
         reviews: reviews,
+      manifest: manifest,
       );
 
   /// لقطة من الحالة الحالية قبل ما نلمسها.
@@ -808,6 +832,7 @@ class Project {
       files: files,
       styleSheet: styleSheet,
       reviews: reviews,
+      manifest: manifest,
     );
   }
 
@@ -822,6 +847,7 @@ class Project {
         files: files,
         styleSheet: styleSheet,
         reviews: reviews,
+      manifest: manifest,
         stages: [
           for (final s in stages)
             (v.outputs[s.deptId] ?? '').isEmpty
@@ -848,6 +874,7 @@ class Project {
         files: files,
         styleSheet: styleSheet,
         reviews: reviews,
+      manifest: manifest,
       );
 
   Map<String, dynamic> toJson() => {
@@ -861,6 +888,7 @@ class Project {
         'files': [for (final f in files) f.toJson()],
         'styleSheet': styleSheet,
         'reviews': [for (final r in reviews) r.toJson()],
+        'manifest': manifest.toJson(),
       };
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -892,6 +920,10 @@ class Project {
             if (raw is Map)
               ReviewRound.fromJson(Map<String, dynamic>.from(raw)),
         ],
+        manifest: (j['manifest'] is Map)
+            ? ProjectManifest.fromJson(
+                Map<String, dynamic>.from(j['manifest'] as Map))
+            : const ProjectManifest(),
       );
 
   String encode() => jsonEncode(toJson());

@@ -1,4 +1,5 @@
 import 'library.dart';
+import 'manifest.dart';
 import 'media.dart';
 import 'model.dart';
 import 'net.dart';
@@ -166,6 +167,12 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     }
   }
 
+  final manifestBlock = p.manifest.promptBlock(d.id);
+  if (manifestBlock.trim().isNotEmpty) {
+    b.writeln();
+    b.writeln(manifestBlock);
+  }
+
   final dir = p.directionFor(d.id).trim();
   if (dir.isNotEmpty) {
     b.writeln();
@@ -246,6 +253,12 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
     b.writeln('الستايل شيت المشترك (إلزامي):');
     b.writeln(p.styleSheet.trim());
   }
+  final manifestBlock = p.manifest.promptBlock(d.id);
+  if (manifestBlock.trim().isNotEmpty) {
+    b.writeln();
+    b.writeln(manifestBlock);
+  }
+
   final dir = p.directionFor(d.id).trim();
   if (dir.isNotEmpty) {
     b.writeln();
@@ -438,11 +451,16 @@ class StudioEngine {
       onUpdate?.call(p);
       final sw = Stopwatch()..start();
       try {
-        final text = cfg.ready
+        var text = cfg.ready
             ? await complete(transport, cfg, dept.systemPrompt,
                 revisionPrompt(dept, p, existing.output, own))
             : demoOutput(dept, p);
         if (cfg.ready) onCall?.call(cfg.kind, null);
+        final parsed = parseManifestBlock(text);
+        if (parsed.found) {
+          text = parsed.text;
+          p = p.withManifest(p.manifest.mergeWrites(dept.id, parsed.values));
+        }
         sw.stop();
         p = p.withStage(StageRun(
           deptId: dept.id,
@@ -524,6 +542,11 @@ class StudioEngine {
         } else {
           text = demoOutput(dept, p);
           demo = true;
+        }
+        final parsed = parseManifestBlock(text);
+        if (parsed.found) {
+          text = parsed.text;
+          p = p.withManifest(p.manifest.mergeWrites(dept.id, parsed.values));
         }
         sw.stop();
         p = p.withStage(StageRun(

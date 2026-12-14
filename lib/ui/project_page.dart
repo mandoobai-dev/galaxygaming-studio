@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../engine.dart';
 import '../github.dart';
+import '../manifest.dart';
 import '../media.dart';
 import '../model.dart';
 import '../net.dart';
@@ -666,6 +667,10 @@ class _ProjectPageState extends State<ProjectPage>
               releaseUrl: _releaseUrl,
               playPackUrl: _playPackUrl,
             ),
+          ],
+          if (!_p.manifest.isEmpty) ...[
+            const SizedBox(height: 14),
+            _ManifestCard(manifest: _p.manifest),
           ],
           const SizedBox(height: 18),
           for (final stage in _p.stages) ...[
@@ -1618,6 +1623,64 @@ class _BudgetRow extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+
+/// البيان المشترك: الخانات اللي كل قسم بيقرأها ويكتب فيها.
+class _ManifestCard extends StatelessWidget {
+  final ProjectManifest manifest;
+  const _ManifestCard({required this.manifest});
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = [
+      for (final s in ProjectManifest.slots)
+        if (manifest[s].isNotEmpty) s
+    ];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('البيان المشترك',
+                  style:
+                      TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Text('${filled.length}/${ProjectManifest.slots.length} خانة',
+                  style: const TextStyle(fontSize: 10.5, color: kDim)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'خانات ثابتة يقرأها كل قسم ويكتب فيها خانته هو بس — بدل ما يتناقلوا نصوص طويلة.',
+            style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+          ),
+          const SizedBox(height: 8),
+          for (final s in filled)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(ProjectManifest.slotLabels[s] ?? s,
+                      style: const TextStyle(
+                          fontSize: 11, color: kAccent, height: 1.4)),
+                  Text(manifest[s],
+                      style: const TextStyle(fontSize: 11.5, height: 1.6)),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
