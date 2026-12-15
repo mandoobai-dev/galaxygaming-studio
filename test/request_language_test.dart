@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:game_studio/engine.dart';
+import 'package:game_studio/gate.dart';
 import 'package:game_studio/github.dart';
 import 'package:game_studio/kind.dart';
 import 'package:game_studio/l10n.dart';
@@ -55,6 +56,8 @@ void main() {
     expect(arText.contains('Trial output'), isFalse);
   });
 
+  _typeWording();
+
   testWidgets('تغيير نوع المشروع من الشارة يثبت ويحفظ', (tester) async {
     final state = AppState(StudioStore());
     await state.load();
@@ -80,5 +83,19 @@ void main() {
 
     expect(state.projects.first.type, ProjectType.app);
     expect(appIdFor(state.projects.first).startsWith('com.galaxyapp.'), isTrue);
+  });
+}
+
+// كلام النوع: تحذير ما قبل الجودة لا يقول «اللاعب» في تطبيق أو أداة.
+void _typeWording() {
+  test('تحذير الجودة يستعمل كلام النوع', () {
+    final app = Project.create('Calc', 'A calculator', type: ProjectType.app);
+    final appIssues = qualityPreflight(app).join(' | ');
+    expect(appIssues.contains('ما يفعله المستخدم'), isTrue);
+    expect(appIssues.contains('ما يفعله اللاعب'), isFalse);
+
+    final game = Project.create('Tower', 'A tower game', type: ProjectType.game);
+    final gameIssues = qualityPreflight(game).join(' | ');
+    expect(gameIssues.contains('ما يفعله اللاعب'), isTrue);
   });
 }

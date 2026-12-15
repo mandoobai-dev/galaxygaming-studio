@@ -276,7 +276,9 @@ const Map<String, String> enStrings = {
   'خانة «الفكرة» في البيان المشترك فارغة.': 'The "Idea" slot in the shared manifest is empty.',
   'خانة «الحلقة الأساسية» فارغة — فلا تعرف الجودة ما يفعله اللاعب.': 'The "Core loop" slot is empty — quality cannot tell what the player does.',
   'لا يوجد كود من قسم البرمجة — والبناء يحتاج main.dart أولًا.': 'There is no code from the code department — a build needs main.dart first.',
-  'ردٌّ غير مفهوم من GitHub.': 'Unreadable response from GitHub.',
+
+  'خانة «الحلقة الأساسية» فارغة — فلا تعرف الجودة ما يفعله المستخدم.':
+      'The "Core loop" slot is empty — quality cannot tell what the user does.',  'ردٌّ غير مفهوم من GitHub.': 'Unreadable response from GitHub.',
   'تعذّر قراءة شجرة الكوميت.': 'Could not read the commit tree.',
   'تعذّر بناء الشجرة.': 'Could not build the tree.',
   'تعذّر تسجيل الكوميت.': 'Could not record the commit.',

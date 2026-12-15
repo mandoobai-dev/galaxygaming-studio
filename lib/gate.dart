@@ -22,7 +22,9 @@ String? buildGateProblem(Map<String, int> assets) {
 
 /// فحوص قبل تشغيل قسم الجودة: الجودة تقرأ كل اللي قبله، فإذا النص ناقص
 /// مخرجها بيطلع عام. نقول شنو الناقص قبل ما ينصرف أي طلب.
-List<String> qualityPreflight(Project p, {bool isGame = true}) {
+List<String> qualityPreflight(Project p, {bool? isGame}) {
+  // النوع من المشروع نفسه: تطبيق أو أداة لا نتكلّم عنهما بكلام اللاعب.
+  final game = isGame ?? (p.type == ProjectType.game);
   final issues = <String>[];
   String outOf(String id) {
     for (final s in p.stages) {
@@ -39,14 +41,16 @@ List<String> qualityPreflight(Project p, {bool isGame = true}) {
   if (outOf('code').isEmpty) {
     issues.add(tr('مخرج البرمجة ناقص — لا يوجد ما تُفحص جودته.'));
   }
-  if (isGame && outOf('art').isEmpty) {
+  if (game && outOf('art').isEmpty) {
     issues.add(tr('الاتجاه الفني ناقص — سيخرج نص المتجر بلا وصف بصري.'));
   }
   if (p.manifest['idea'].isEmpty) {
     issues.add(tr('خانة «الفكرة» في البيان المشترك فارغة.'));
   }
   if (p.manifest['loop'].isEmpty) {
-    issues.add(tr('خانة «الحلقة الأساسية» فارغة — فلا تعرف الجودة ما يفعله اللاعب.'));
+    issues.add(game
+        ? tr('خانة «الحلقة الأساسية» فارغة — فلا تعرف الجودة ما يفعله اللاعب.')
+        : tr('خانة «الحلقة الأساسية» فارغة — فلا تعرف الجودة ما يفعله المستخدم.'));
   }
   return issues;
 }
