@@ -1,0 +1,84 @@
+import 'package:flutter/material.dart';
+// لغة المخرجات تتبع لغة الطلب لا لغة واجهة الاستوديو.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:game_studio/engine.dart';
+import 'package:game_studio/github.dart';
+import 'package:game_studio/kind.dart';
+import 'package:game_studio/l10n.dart';
+import 'package:game_studio/main.dart';
+import 'package:game_studio/model.dart';
+import 'package:game_studio/store.dart';
+import 'package:game_studio/ui/project_page.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    appLanguage = 'ar';
+  });
+  tearDown(() => appLanguage = 'ar');
+
+  test('طلب إنجليزي وواجهة عربية: المطالبة تطلب تقريرًا إنجليزيًّا', () {
+    final p = Project.create('Scientific Calculator', 'A full scientific calculator with history.');
+    final prompt = buildUserPrompt(departments.first, p, const []);
+    expect(prompt.contains('Write this report in English.'), isTrue);
+    expect(prompt.contains('اكتب هذا التقرير بالعربية'), isFalse);
+  });
+
+  test('طلب عربي: المطالبة تطلب تقريرًا عربيًّا حتى لو الواجهة إنجليزية', () {
+    appLanguage = 'en';
+    final p = Project.create('آلة حاسبة علمية', 'حاسبة كاملة بسجل للعمليات.');
+    final prompt = buildUserPrompt(departments.first, p, const []);
+    expect(prompt.contains('اكتب هذا التقرير بالعربية الفصحى'), isTrue);
+    expect(prompt.contains('Write this report in English.'), isFalse);
+  });
+
+  test('طلب بلا حروف: نتبع لغة الواجهة', () {
+    final p = Project.create('123', '456 789');
+    expect(requestIsArabic(p), isTrue);
+    appLanguage = 'en';
+    expect(requestIsArabic(p), isFalse);
+  });
+
+  test('النسخة التجريبية بلغة الطلب ومعلَّمة بأنها تجريبية', () {
+    final en = Project.create('Scientific Calculator', 'A full scientific calculator.');
+    final enText = demoOutput(departments.first, en);
+    expect(enText.contains('Trial output'), isTrue);
+    expect(enText.contains('نسخة تجريبية'), isFalse);
+    expect(RegExp(r'[\u0600-\u06FF]').hasMatch(enText), isFalse,
+        reason: 'لا عربي في نسخة إنجليزية');
+
+    final ar = Project.create('آلة حاسبة علمية', 'حاسبة كاملة بسجل للعمليات.');
+    final arText = demoOutput(departments.first, ar);
+    expect(arText.contains('نسخة تجريبية'), isTrue);
+    expect(arText.contains('Trial output'), isFalse);
+  });
+
+  testWidgets('تغيير نوع المشروع من الشارة يثبت ويحفظ', (tester) async {
+    final state = AppState(StudioStore());
+    await state.load();
+    await state.markOnboarded();
+    final p = Project.create('آلة حاسبة علمية', 'حاسبة كاملة بسجل للعمليات.');
+    await state.upsertProject(p);
+
+    await tester.pumpWidget(AppScope(
+      state: state,
+      child: MaterialApp(home: ProjectPage(project: p)),
+    ));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(p.type, ProjectType.game);
+    await tester.tap(find.text('لعبة').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('نوع المشروع'), findsOneWidget);
+
+    await tester.tap(find.text('تطبيق').last);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.text('احفظ'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(state.projects.first.type, ProjectType.app);
+    expect(appIdFor(state.projects.first).startsWith('com.galaxyapp.'), isTrue);
+  });
+}

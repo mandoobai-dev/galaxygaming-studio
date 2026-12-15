@@ -1,5 +1,6 @@
-// اللغة مفصولة: تقرير الأقسام يتبع لغة الاستوديو، وواجهة التطبيق الناتج
-// تتبع طلب صاحب المشروع. الاختبار يقرأ الطلب الفعلي اللي بينبعث للمزوّد.
+// اللغة مفصولة: تقرير الأقسام يتبع **لغة الطلب** لا لغة واجهة الاستوديو،
+// وواجهة التطبيق الناتج تتبع الطلب أيضًا. الاختبار يقرأ الطلب الفعلي
+// اللي بينبعث للمزوّد.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_studio/engine.dart';
 import 'package:game_studio/l10n.dart';
@@ -16,18 +17,19 @@ String _promptFor(Project p, String deptId) {
 void main() {
   tearDown(() => appLanguage = 'ar');
 
-  group('لغة التقرير تتبع الاستوديو', () {
-    test('استوديو إنجليزي: التقرير إنجليزي', () {
-      appLanguage = 'en';
+  group('لغة التقرير تتبع لغة الطلب', () {
+    test('طلب إنجليزي + استوديو عربي: التقرير إنجليزي', () {
+      appLanguage = 'ar';
       final prompt = _promptFor(_p('Calc', 'A calculator'), 'design');
       expect(prompt, contains('Write this report in English.'));
       expect(prompt.contains('اكتب هذا التقرير بالعربية'), isFalse);
     });
 
-    test('استوديو عربي: التقرير عربي', () {
-      appLanguage = 'ar';
-      final prompt = _promptFor(_p('Calc', 'A calculator'), 'design');
+    test('طلب عربي + استوديو إنجليزي: التقرير عربي', () {
+      appLanguage = 'en';
+      final prompt = _promptFor(_p('آلة حاسبة', 'آلة حاسبة علمية للطلاب'), 'design');
       expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
+      expect(prompt.contains('Write this report in English.'), isFalse);
     });
 
     test('مطالبة القسم ما بتفرض لغة ثابتة من عندها', () {
@@ -37,17 +39,17 @@ void main() {
   });
 
   group('لغة واجهة التطبيق تتبع الطلب', () {
-    test('فكرة عربية + استوديو إنجليزي: الواجهة عربية والتقرير إنجليزي', () {
+    test('فكرة عربية + استوديو إنجليزي: الواجهة عربية والتقرير عربي', () {
       appLanguage = 'en';
       final prompt = _promptFor(_p('آلة حاسبة', 'آلة حاسبة علمية للطلاب'), 'code');
-      expect(prompt, contains('Write this report in English.'));
-      expect(prompt, contains('بالعربية الفصحى'));
+      expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
+      expect(prompt, contains('واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالعربية'));
     });
 
-    test('فكرة إنجليزية + استوديو عربي: الواجهة إنجليزية والتقرير عربي', () {
+    test('فكرة إنجليزية + استوديو عربي: الواجهة إنجليزية والتقرير إنجليزي', () {
       appLanguage = 'ar';
       final prompt = _promptFor(_p('Calc', 'A scientific calculator'), 'code');
-      expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
+      expect(prompt, contains('Write this report in English.'));
       expect(prompt, contains('واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالإنجليزية'));
     });
 
@@ -82,8 +84,8 @@ void main() {
     test('مطالبة مراجعة الجودة فيها السطرين', () {
       appLanguage = 'en';
       final prompt = reviewNotesPrompt(_p('آلة حاسبة', 'آلة حاسبة علمية'));
-      expect(prompt, contains('Write this report in English.'));
-      expect(prompt, contains('بالعربية الفصحى'));
+      expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
+      expect(prompt, contains('بالعربية'));
     });
   });
 

@@ -77,6 +77,10 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'تغيير نوع المشروع': 'Change the project type',
+  'نوع المشروع': 'Project type',
+  'تغيير النوع يغيّر معرّف حزمة التطبيق، فيصير البناء تطبيقًا منفصلًا على الهاتف.':
+      'Changing the type changes the app package id, so the build becomes a separate app on the phone.',
   'بلا مزوّد · نسخة تجريبية': 'No provider · demo output',
   'نزّل الـAPK على الهاتف': 'Download the APK to your phone',
   'افتح الرابط في المتصفح': 'Open the link in the browser',

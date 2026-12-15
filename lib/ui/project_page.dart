@@ -961,6 +961,56 @@ class _ProjectPageState extends State<ProjectPage>
     }
   }
 
+  /// تغيير نوع المشروع: النوع يقود الأقسام والمطالبات ومعرّف الحزمة،
+  /// فالمشروع القديم بلا نوع محفوظ يُقرأ لعبة، وهذا الزر يصحّحه.
+  Future<void> _pickType() async {
+    var sel = _p.type;
+    final chosen = await showDialog<ProjectType>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: kCard,
+          title: Text(tr('نوع المشروع')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final t in ProjectType.values)
+                    ChoiceChip(
+                      label: Text(t.labelAr,
+                          style: const TextStyle(fontSize: 12)),
+                      selected: sel == t,
+                      onSelected: (_) => setLocal(() => sel = t),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tr('تغيير النوع يغيّر معرّف حزمة التطبيق، فيصير البناء تطبيقًا منفصلًا على الهاتف.'),
+                style: const TextStyle(fontSize: 11, color: kDim, height: 1.5),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: Text(tr('إلغاء'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, sel), child: Text(tr('احفظ'))),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || chosen == _p.type) return;
+    final app = AppScope.of(context);
+    final next = _p.withType(chosen);
+    await app.upsertProject(next);
+    if (!mounted) return;
+    setState(() => _p = next);
+  }
+
   Future<void> _persist() async {
     final app = AppScope.of(context);
     await app.upsertProject(_p);
@@ -1003,14 +1053,22 @@ class _ProjectPageState extends State<ProjectPage>
             Flexible(
                 child: Text(_p.title, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: kAccent.withValues(alpha: 0.15),
+            Tooltip(
+              message: tr('تغيير نوع المشروع'),
+              child: InkWell(
                 borderRadius: BorderRadius.circular(20),
+                onTap: _pickType,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: kAccent.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(isEnglish ? _p.type.labelEn : _p.type.labelAr,
+                      style: const TextStyle(fontSize: 10, color: kAccent)),
+                ),
               ),
-              child: Text(isEnglish ? _p.type.labelEn : _p.type.labelAr,
-                  style: const TextStyle(fontSize: 10, color: kAccent)),
             ),
           ],
         ),

@@ -184,10 +184,22 @@ const String codeFilesInstruction = '''
 
 /// لغة التقارير: تتبع لغة الاستوديو نفسها، مش لغة التطبيق الناتج.
 // l10n:content — مطالبة مزوّد، ليست نص واجهة.
-String reportLanguageLine() => isEnglish
-    ? 'Write this report in English.'
+/// لغة التقرير من **لغة الطلب** (عنوان المشروع وفكرته)، لا من لغة واجهة
+/// الاستوديو: طلب بالإنجليزية وواجهة عربية يجب أن يخرج تقريره إنجليزيًّا.
+/// وبلا حروف في الطلب نتبع لغة الواجهة.
+String reportLanguageLine(Project p) => requestIsArabic(p)
     // l10n:content — مطالبة مزوّد، ليست نص واجهة.
-    : 'اكتب هذا التقرير بالعربية الفصحى، بلا كلمات عامية.';
+    ? 'اكتب هذا التقرير بالعربية الفصحى، بلا كلمات عامية.'
+    : 'Write this report in English.';
+
+/// هل طلب صاحب المشروع مكتوب بالعربية؟ (العنوان + الفكرة)
+bool requestIsArabic(Project p) {
+  final t = '${p.title} ${p.idea}';
+  final ar = RegExp(r'[\u0600-\u06FF]').allMatches(t).length;
+  final lat = RegExp(r'[A-Za-z]').allMatches(t).length;
+  if (ar == 0 && lat == 0) return !isEnglish;
+  return ar >= lat;
+}
 
 /// لغة واجهة التطبيق الناتج: من طلب صاحب المشروع لا من لغة الاستوديو.
 // l10n:content — مطالبة مزوّد، ليست نص واجهة.
@@ -292,7 +304,7 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     b.writeln(codeFilesInstruction);
   }
   b.writeln();
-  b.writeln(reportLanguageLine());
+  b.writeln(reportLanguageLine(p));
   if (uiWritingDepartments.contains(d.id)) {
     b.writeln(uiLanguageLine(p));
   }
@@ -374,7 +386,7 @@ String reviewNotesPrompt(Project p, {int shots = 0, bool seesShots = false}) {
     b.writeln(p.styleSheet.trim());
   }
   b.writeln();
-  b.writeln(reportLanguageLine());
+  b.writeln(reportLanguageLine(p));
   b.writeln(uiLanguageLine(p));
   if (shots > 0 && seesShots) {
     // l10n:content
@@ -948,8 +960,337 @@ class StudioEngine {
 /// مخرجات تجريبية بلا مفتاح — عشان الواحد يشوف الشكل ويمشي على الخمسة.
 /// النسخة التجريبية تحكي نوع المشروع أيضًا: أداة لا تُعطى وثيقة تصميم لعبة.
 String demoOutput(Department d, Project p) {
+  // النسخة التجريبية بلغة الطلب أيضًا: طلب إنجليزي لا يستلم مخرجًا عربيًّا.
+  if (!requestIsArabic(p)) {
+    return p.type == ProjectType.game ? _demoGameEn(d, p) : _demoProductEn(d, p);
+  }
   if (p.type == ProjectType.game) return _demoGame(d, p);
   return _demoProduct(d, p);
+}
+
+/// النسخة التجريبية الإنجليزية للعبة. نفس بنية العربية، ومعلَّمة صراحةً
+/// بأنها مخرجات محلية لا مخرج مزوّد.
+String _demoGameEn(Department d, Project p) {
+  // l10n:content
+  final title = p.title.isEmpty ? 'Untitled game' : p.title;
+  // l10n:content
+  final idea = p.idea.isEmpty ? 'The game idea' : p.idea;
+  switch (d.id) {
+    case 'design':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Design document: $title
+
+## The idea in one line
+$idea
+
+## Core loop (every ten seconds)
+The player taps, the state changes, the result shows at once, then they repeat. The goal is a fast sense of improvement before anything else.
+
+## Progression
+- Stage 1: the basic loop, one clear goal.
+- Stage 2: a new element that raises difficulty gradually.
+- Stage 3: a faster rhythm and a reward for accuracy.
+
+## Economy
+- Currency: one simple point.
+- Income: from finishing a round.
+- Spend: one upgrade at a time, with a visible price.
+
+## What this document leaves to you
+Names, art direction and the final call on whether the game feels good.''';
+    case 'code':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Flutter project skeleton: $title
+
+- pubspec.yaml — a plain Flutter project, no external packages
+- lib/main.dart — the play screen and the counter
+- lib/game.dart — the core loop logic
+- test/game_test.dart — logic tests
+
+## main.dart (short)
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: PlayPage()));
+
+class PlayPage extends StatefulWidget {
+  const PlayPage({super.key});
+  @override
+  State<PlayPage> createState() => _PlayPageState();
+}
+
+class _PlayPageState extends State<PlayPage> {
+  int score = 0;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('\$score', style: const TextStyle(fontSize: 64)),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => setState(() => score += 1),
+                child: const Text('Tap'),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+```
+
+## Next step
+Replace the counter with the real loop from the design document, then add the upgrade screen.''';
+    case 'art':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Art: $title
+
+## Direction
+One strong accent colour, a dark background, and a single shape language: rounded squares with wide corners.
+
+## Palette
+| Use | Colour |
+| --- | --- |
+| Background | near-black |
+| Surface | dark grey |
+| Accent | warm amber |
+| Success | green |
+
+## Assets
+| Need | Size | Source |
+| --- | --- | --- |
+| Buttons and icons | 128×128 | KayKit (CC0) |
+| Character or piece | 256×256 | KayKit (CC0) |
+| Complex animation | — | outside the agent's scope |
+
+## Store screenshots
+1. The first play screen with the big number.
+2. The reward moment after a good round.
+3. The upgrade screen with a clear price.
+
+## Honestly
+Ready-made assets and interfaces are strong here. Drawing from scratch and complex animation are weak, and a project that needs them needs an artist.''';
+    case 'audio':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Sound: $title
+
+## Mood
+Light and close, with short cues that stay pleasant if the player leaves sound on for an hour.
+
+## Effects
+- Tap → a short click → Kenney Audio (CC0)
+- Round won → a rising note → Kenney Audio (CC0)
+- Round lost → a soft falling note → Kenney Audio (CC0)
+- Upgrade → a metal ring → freesound (CC0)
+- Counter → a tick each second → freesound (CC0)
+
+## Motif
+Three notes on a simple instrument (marimba), at 100 BPM, rising a semitone every three rounds.
+
+## Honestly
+The sources are free and CC0, but they are not tailored to your taste; custom music needs a composer.''';
+    case 'quality':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Production: $title
+
+## Stage plan
+| Stage | Time | Output |
+| --- | --- | --- |
+| Core loop | 2 days | One screen and one working loop |
+| Content and economy | 3 days | Three stages and an upgrade |
+| Sound and visuals | 2 days | Assets wired in |
+| Test and fix | 2 days | A shippable build |
+
+## Quality check (12 items)
+1. The app opens without crashing.
+2. Play works with no network.
+3. The score survives a restart.
+4. Every button responds.
+5. Text is readable at a glance.
+6. Sound stops when the game leaves the screen.
+7. No ad in the first minute of play.
+8. The layout holds on 6" and 6.7" screens.
+9. No memory leak after 10 rounds.
+10. Leaving and returning restores the same state.
+11. No errors in the system log.
+12. A signed build ready to upload.
+
+## Store text
+$title — short rounds, one clear goal, no clutter.
+
+## Ad ideas
+1. A 15-second video: the first round and the first upgrade.
+2. A before/after shot of the number.
+3. A challenge: how far in 60 seconds.
+
+## Honestly
+Downloads and campaigns are your job, not the agent's. The agent prepares the text and the plan.''';
+  }
+  return '';
+}
+
+/// النسخة التجريبية الإنجليزية للتطبيق والأداة.
+String _demoProductEn(Department d, Project p) {
+  final isTool = p.type == ProjectType.tool;
+  // l10n:content
+  final title = p.title.isEmpty ? (isTool ? 'Untitled tool' : 'Untitled app') : p.title;
+  // l10n:content
+  final idea = p.idea.isEmpty ? (isTool ? 'The tool task' : 'The app idea') : p.idea;
+  // l10n:content
+  final kindName = isTool ? 'tool' : 'app';
+  switch (d.id) {
+    case 'design':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# $kindName design document: $title
+
+## The idea in one line
+$idea
+
+## User and task
+Someone opens the $kindName to finish one task and closes it having done that. No time spent exploring the interface.
+
+## Screens
+- Main screen: inputs on top, the result in the middle, one primary button.
+- Result or details screen: what was done, and what can follow.
+- A short settings screen: language, backup, delete.
+
+## Flow
+Open → enter what is needed → read the result → save or share. One screen between opening and the answer.
+
+## What this document leaves to you
+The name, the visual direction, and the final call on whether it feels right.''';
+    case 'code':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Flutter project skeleton: $title
+
+- pubspec.yaml — a plain Flutter project, no external packages
+- lib/main.dart — the input screen and the result
+- lib/logic.dart — the calculation or task logic
+- test/logic_test.dart — logic tests
+
+## main.dart (short)
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: CalcPage()));
+
+class CalcPage extends StatefulWidget {
+  const CalcPage({super.key});
+  @override
+  State<CalcPage> createState() => _CalcPageState();
+}
+
+class _CalcPageState extends State<CalcPage> {
+  final input = TextEditingController();
+  String result = '';
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: [
+              TextField(controller: input),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => setState(() => result = input.text.trim()),
+                child: const Text('Run'),
+              ),
+              const SizedBox(height: 12),
+              Text(result, style: const TextStyle(fontSize: 24)),
+            ],
+          ),
+        ),
+      );
+}
+```
+
+## Next step
+Move the real logic into lib/logic.dart and cover it with tests before wiring more screens.''';
+    case 'art':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Look and identity: $title
+
+## Direction
+Calm and legible: one accent colour, generous spacing, and type that stays readable at a glance.
+
+## Palette
+| Use | Colour |
+| --- | --- |
+| Background | near-black |
+| Surface | dark grey |
+| Accent | warm amber |
+| Muted text | grey |
+
+## Assets
+| Need | Size | Source |
+| --- | --- | --- |
+| Icons | 24×24 | Material icons |
+| Illustration (optional) | 512×512 | CC0 packs |
+
+## Honestly
+The interface can be strong without custom art. A distinctive illustration or animation needs an artist.''';
+    case 'audio':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Sound: $title
+
+## Does it need sound
+A $kindName rarely needs sound; a short confirmation cue is enough.
+
+## Effects
+- Done → a short soft click → Kenney Audio (CC0)
+- Error → a low short tone → Kenney Audio (CC0)
+
+## Honestly
+Keep it optional and off by default; sound in a utility is noise unless it confirms something.''';
+    case 'quality':
+      // l10n:content
+      return '''Trial output — no key. This is local demo content, not a provider result.
+
+# Production: $title
+
+## Stage plan
+| Stage | Time | Output |
+| --- | --- | --- |
+| Core screen and logic | 2 days | One working task end to end |
+| Polish | 1 day | Empty states, errors, dark mode |
+| Test and fix | 1 day | A shippable build |
+
+## Quality check
+1. The app opens without crashing.
+2. The main task completes without network where possible.
+3. Input survives a rotation.
+4. Every button responds.
+5. Errors say what to do next.
+6. The layout holds on 6" and 6.7" screens.
+7. No errors in the system log.
+8. A signed build ready to upload.
+
+## Store text
+$title — one task, done quickly, without clutter.
+
+## Honestly
+Downloads and campaigns are your job. The agent prepares the text and the plan.''';
+  }
+  return '';
 }
 
 String _demoGame(Department d, Project p) {
