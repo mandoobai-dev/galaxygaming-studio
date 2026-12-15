@@ -113,7 +113,7 @@ const Map<String, String> enStrings = {
   'المشاريع — تصدير واستيراد': 'Projects — export and import',
   'مسح البيانات': 'Delete data',
   'امسح كل البيانات': 'Erase all data',
-  'امسح كل البيانات؟': 'Erase all data?',
+  'امسح كل البيانات؟': 'Erase all data?', // l10n:unused
   'تم مسح كل شيء.': 'Everything has been erased.',
   'عن التطبيق': 'About',
   'الإصدار': 'Version',
@@ -127,7 +127,7 @@ const Map<String, String> enStrings = {
   'العنوان (Base URL)': 'Base URL',
   'المفتاح': 'API key',
   'معرّف الموديل': 'Model id',
-  'أعِد الافتراضي': 'Reset to default',
+  'أعِد الافتراضي': 'Reset to default', // l10n:unused
   'مستودع الكود (عام)': 'Source repository (public)',
   'مستودع أعمالك (خاص)': 'Your work repository (private)',
   'أي مزوّد يخدم أي قسم': 'Which provider serves which department',
@@ -154,7 +154,7 @@ const Map<String, String> enStrings = {
   'شغّل هذا القسم بمفرده': 'Run this department alone',
   'أعد بناء الكل': 'Rebuild everything',
   'أعد بناء الكل من البداية': 'Rebuild everything from the start',
-  'شغّل الأقسام الخمسة': 'Run the five departments',
+  'شغّل الأقسام الخمسة': 'Run the five departments', // l10n:unused?
   'قيد التشغيل…': 'Running…',
   'ملفات هذا القسم': 'This department’s files',
   'أضف ملفًا': 'Add a file',
@@ -164,7 +164,7 @@ const Map<String, String> enStrings = {
   'مراجعة الأقسام (٥ طلبات كحد أقصى)': 'Department review (5 calls max)',
   'المراجعة قيد التشغيل…': 'Review running…',
   'يصلح الكود': 'Fixing the code',
-  'بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. إذا تريد شكل معيّن، ارفع صورة أو اكتب الستايل.':
+  'بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. إذا أردت مظهرًا معيّنًا، فارفع صورة أو اكتب وصف الأسلوب.':
       'Without a style sheet or a reference image the output comes out generic and does not look like a specific game. If you want a particular look, upload an image or write the style.',
   'انسخ الرابط': 'Copy the link',
   'انسخ السجل': 'Copy the log',
@@ -196,7 +196,7 @@ const Map<String, String> enStrings = {
   'بناء APK على GitHub': 'Build the APK on GitHub',
   'ابنِ على GitHub': 'Build on GitHub',
   'يجب أن ينتهي قسم البرمجة أولًا': 'The code department must finish first',
-  'رابط APK': 'APK link',
+  'رابط APK': 'APK link', // l10n:unused
   'ملفات هذا البناء': 'Files from this build',
   'صور المتجر': 'Store screenshots',
   'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — لم يُخزَّن أي شيء. أعد تشغيل القسم.':
@@ -227,8 +227,8 @@ const Map<String, String> enStrings = {
   'جولات المراجعة': 'Review rounds',
   'النسخ المحفوظة': 'Saved versions',
   'التشخيص': 'Diagnosis',
-  'حلّل الفشل بالعربية': 'Analyse the failure in Arabic',
-  'أضفه إلى توجيه قسم البرمجة': 'Add it to the code department’s direction',
+  'حلّل الفشل بالعربية': 'Analyse the failure in Arabic', // l10n:unused?
+  'أضفه إلى توجيه قسم البرمجة': 'Add it to the code department’s direction', // l10n:unused
   'التفاصيل من المزوّد': 'Details from the provider',
   'نسخة تجريبية': 'Demo output',
   'بدون مفتاح · نسخة تجريبية': 'No key · demo version',
@@ -298,10 +298,10 @@ const Map<String, String> enStrings = {
   '١٥ كانون الأول ٢٠٢٦': '15 December 2026',
   'سبب التوقف': 'What stopped',
   'بلا رسالة': 'no message',
-  'انبنى الـAPK، والجودة لم تراجعه — البناء ليس دليل جودة.': 'The APK is built and Quality has not reviewed it — a build is not proof of quality.',
-  'انبنى الـAPK، لكن قسم الجودة فشل — فلا مراجعة لهذا البناء.': 'The APK is built, but the Quality department failed — so this build has no review.',
-  'قسم الجودة قيد التشغيل على هذا البناء.': 'The Quality department is running on this build.',
-  'انبنى الـAPK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا البناء.': 'The APK is built and Quality wrote its output without a review round on this build.',
+  'انبنى الـAPK، والجودة لم تراجعه — البناء ليس دليل جودة.': 'The APK is built and Quality has not reviewed it — a build is not proof of quality.', // l10n:unused
+  'انبنى الـAPK، لكن قسم الجودة فشل — فلا مراجعة لهذا البناء.': 'The APK is built, but the Quality department failed — so this build has no review.', // l10n:unused
+  'قسم الجودة قيد التشغيل على هذا البناء.': 'The Quality department is running on this build.', // l10n:unused
+  'انبنى الـAPK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا البناء.': 'The APK is built and Quality wrote its output without a review round on this build.', // l10n:unused
   'المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو بدّل المزوّد.': 'The provider refused the request (429) and says the quota or balance is used up — retrying will not help. Check your balance there or switch provider.',
   'المزوّد رفض الطلب (429) ولم يذكر أنه حدّ مؤقت، فلم تُعَد المحاولة. راجع حساب المزوّد أو أعد المحاولة بعد قليل.': 'The provider refused the request (429) without saying it is a temporary limit, so it was not retried. Check the provider account or try again later.',
   'خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.': 'The provider\'s service is down right now. Try again in a few minutes.',
@@ -327,25 +327,25 @@ const Map<String, String> enStrings = {
   'مثال: برج الأرقام': 'Example: Number Tower',
   'اكتب فكرتك بحريتك — جملة أو فقرة.': 'Write your idea freely — a sentence or a paragraph.',
   'أنشئ': 'Create',
-  'لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة لعبتك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\n': 'No projects yet. Tap "New project", write your game idea, and let the five departments work on it in order.\n\n',
+  'لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة لعبتك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\n': 'No projects yet. Tap "New project", write your game idea, and let the five departments work on it in order.\n\n', // l10n:unused
   'افتح الرابط وحمّل ملف APK الجديد بدل النسخة القديمة.': 'Open the link and install the new APK over the old one.',
   'نسخ الرابط': 'Link copied',
   'كل أصل هنا انقرأ ترخيصه من صفحة مصدره: هل التجاري مسموح، وهل النسب مطلوب. ': 'Every asset here had its licence read from its source page: whether commercial use is allowed, and whether credit is required. ',
   'من يتولى ماذا، وما يفعله الوكيل فعلًا — مبني على العمل الفعلي لا على وعد.': 'Who does what, and what the agent actually does — built on real work, not on a promise.',
   'ما يفعله الوكيل': 'The agent does it',
   'ما لا يفعله': 'What it does not do',
-  '١ · تصميم اللعبة': '1 · Game design',
+  '١ · تصميم اللعبة': '1 · Game design', // l10n:unused
   'الوكيل': 'The agent',
-  'التصميم والاقتصاد والمراحل والحسابات والكتابة.': 'Design, economy, levels, the numbers and the writing.',
-  'الذوق النهائي والقرار في جودة اللعبة.': 'The final taste, and the call on whether the game is good.',
+  'التصميم والاقتصاد والمراحل والحسابات والكتابة.': 'Design, economy, levels, the numbers and the writing.', // l10n:unused
+  'الذوق النهائي والقرار في جودة اللعبة.': 'The final taste, and the call on whether the game is good.', // l10n:unused
   '٢ · البرمجة والتطوير': '2 · Code and development',
   'Flutter وKotlin، وهو أكثر الأقسام إثباتًا على مشاريعك.': 'Flutter and Kotlin, the department with the most proof on your projects.',
   'تحدد ما تريد تغييره.': 'You decide what should change.',
-  '٣ · الفن والرسومات': '3 · Art and graphics',
+  '٣ · الفن والرسومات': '3 · Art and graphics', // l10n:unused
   'أصول CC0 جاهزة من Kenney و KayKit، والواجهات — ممتازة.': 'Ready CC0 assets from Kenney and KayKit, and the interfaces — excellent.',
   'لا يفعله الوكيل': 'Not done by the agent',
   'الرسم من الصفر والأنيميشن المعقّد — ضعيف.': 'Drawing from scratch and complex animation — weak.',
-  '٤ · المؤثرات والموتيفات': '4 · Sound effects and motifs',
+  '٤ · المؤثرات والموتيفات': '4 · Sound effects and motifs', // l10n:unused
   'مؤثرات وموسيقى CC0 من مصادر مجانية.': 'CC0 effects and music from free sources.',
   'موسيقى مخصصة على ذوقك.': 'Custom music to your taste.',
   '٥ · الجودة والإنتاج والتسويق': '5 · Quality, production and marketing',
@@ -357,7 +357,7 @@ const Map<String, String> enStrings = {
   'الحملات، الظهور في المتجر، وإيراد الإعلانات والمشتريات.': 'Campaigns, store visibility, and revenue from ads and purchases.',
   'لا يوجد وكيل يجلب تنزيلات، وهذا بالضبط ما أبقى الأعمال السابقة على صفر تنزيل.': 'No agent brings downloads, and that is exactly what kept earlier work at zero downloads.',
   'هذه النسخة': 'This build',
-  'تعمل الأقسام الخمسة على مشروعك بالترتيب، وتُخرج وثيقة تصميم، وكود Flutter نصّيًّا، وخطة فن وأصول، وخطة صوت، وخطة إنتاج وفحص ونص متجر.\n\n': 'The five departments work on your project in order and produce a design document, textual Flutter code, an art and assets plan, a sound plan, and a production, QA and store-text plan.\n\n',
+  'تعمل الأقسام الخمسة على مشروعك بالترتيب، وتُخرج وثيقة تصميم، وكود Flutter نصّيًّا، وخطة فن وأصول، وخطة صوت، وخطة إنتاج وفحص ونص متجر.\n\n': 'The five departments work on your project in order and produce a design document, textual Flutter code, an art and assets plan, a sound plan, and a production, QA and store-text plan.\n\n', // l10n:unused
   'افتح استوديو الألعاب': 'Unlock Game Studio',
   'البصمة غير متاحة على هذا الجهاز — استخدم الرمز.': 'Fingerprint is not available on this device — use the PIN.',
   'الرمز غير صحيح.': 'Wrong PIN.',
@@ -366,14 +366,14 @@ const Map<String, String> enStrings = {
   'البصمة': 'Fingerprint',
   'ما اسم التطبيق؟': 'What is the app called?',
   'ما اسم الأداة؟': 'What is the tool called?',
-  'لعبة: الأقسام الخمسة تعمل، والفن والصوت جزء من التجربة.': 'Game: all five departments run; art and audio are part of the experience.',
-  'تطبيق: التصميم والبرمجة والجودة. الفن والصوت اختياريان.': 'App: design, code and quality. Art and audio are optional.',
-  'أداة: التصميم والبرمجة والجودة. الفن والصوت اختياريان.': 'Tool: design, code and quality. Art and audio are optional.',
+  'لعبة: الأقسام الخمسة تعمل، والفن والصوت جزء من التجربة.': 'Game: all five departments run; art and audio are part of the experience.', // l10n:unused
+  'تطبيق: التصميم والبرمجة والجودة. الفن والصوت اختياريان.': 'App: design, code and quality. Art and audio are optional.', // l10n:unused
+  'أداة: التصميم والبرمجة والجودة. الفن والصوت اختياريان.': 'Tool: design, code and quality. Art and audio are optional.', // l10n:unused
   'حرفان على الأقل': 'At least two characters',
   'ما الذي يفعله هذا المنتج؟': 'What does this product do?',
   'لعبة قصيرة: جولة، ونقاط، وترقية.': 'A short game: a round, points, an upgrade.',
-  'بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب.': 'After you start: each department has its own direction and files, and "Rebuild everything" walks the five departments in order.',
-  'تمّ — ملف APK جاهز.': 'Done — the APK is ready.',
+  'بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب.': 'After you start: each department has its own direction and files, and "Rebuild everything" walks the five departments in order.', // l10n:unused
+  'تمّ — ملف APK جاهز.': 'Done — the APK is ready.', // l10n:unused
   'تم بناء ملف APK': 'Built',
   'تم بناء ملف APK. حمّل الملف وثبّته على جهازك لتجربته.': 'The APK is built. Download the file and install it on your phone to try it.',
   'تم بناء ملف APK، والجودة لم تراجعه — البناء ليس دليل جودة.': 'The APK is built and Quality has not reviewed it — a build is not proof of quality.',
@@ -384,7 +384,7 @@ const Map<String, String> enStrings = {
   'الصوت مكتوم. فعّله من صفحة المفاتيح ← الصوت.': 'Sound is muted. Turn it on in Keys → Sound.',
   'بلّغ عن هذا المخرج': 'Report this output',
   'تفاصيل (اختياري)': 'Details (optional)',
-  'يُحفظ البلاغ على هذا الهاتف فقط. ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا مستقبل للبلاغات. ': 'The report is kept on this phone only. The app sends it nowhere — there is no server and no one to receive it. ',
+  'يُحفظ البلاغ على هذا الهاتف فقط. ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا مستقبل للبلاغات. ': 'The report is kept on this phone only. The app sends it nowhere — there is no server and no one to receive it. ', // l10n:unused
   'سجّل البلاغ': 'Save the report',
   'حُفظ البلاغ على هذا الهاتف، ولم يُرسل إلى أي جهة.': 'The report was saved on this phone and sent nowhere.',
   'يلزم توكن ومستودع في «المفاتيح» أولًا.': 'A token and a repository are needed in "Keys" first.',
@@ -402,7 +402,7 @@ const Map<String, String> enStrings = {
   'احفظ المشروع على GitHub': 'Save the project to GitHub',
   'أعِد من البداية': 'Restart from scratch',
   'سيتوقّف بعد القسم الحالي…': 'Stopping after the current department…',
-  'الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة. وكل قسم يأخذ مخرجات ما قبله.': 'The order is fixed: design → code → art → sound → quality. Each department takes the output of the one before it.',
+  'الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة. وكل قسم يأخذ مخرجات ما قبله.': 'The order is fixed: design → code → art → sound → quality. Each department takes the output of the one before it.', // l10n:unused
   'تكتب الجودة ملاحظات لكل قسم، ولا يعدّل كل قسم إلا على ملاحظاته هو. وتحت كل جولة: مخرج كل قسم قبل المراجعة وبعدها.': 'Quality writes notes for each department, and each department changes only its own notes. Under each round: every department\'s output before and after.',
   'لم تصلها ملاحظات — لم تُمَسّ': 'Received no notes — left untouched',
   'تُحفظ هنا نسخة من كل إعادة بناء قبل أن تتغيّر — ارجع إلى أي نسخة إذا كانت التي بعدها أفضل.': 'Every rebuild is saved here before it changes — step back to any version if the next one turns out better.',
@@ -460,7 +460,7 @@ const Map<String, String> enStrings = {
   'الافتراضي: التصميم ChatGPT، والبرمجة Claude، والفن Gemini، والصوت DeepSeek، والجودة والإنتاج رابط مخصص. غيّرها متى شئت.': 'Default: design ChatGPT, code Claude, art Gemini, sound DeepSeek, quality and production a custom endpoint. Change them whenever you like.',
   'استرجاع الافتراضي': 'Reset to default',
   'موديل': 'Model',
-  'التبديل يغيّر عناوين الواجهة والأزرار. تبقى نصوص الأقسام ومطالباتها عربية، لأنها مكتوبة للعربي.': 'The switch changes interface titles and buttons. Department outputs and prompts stay Arabic, because they are written for Arabic.',
+  'التبديل يغيّر عناوين الواجهة والأزرار. تبقى نصوص الأقسام ومطالباتها عربية، لأنها مكتوبة للعربي.': 'The switch changes interface titles and buttons. Department outputs and prompts stay Arabic, because they are written for Arabic.', // l10n:unused
   'بصوت الجهاز العربي. لا يُقرأ الكود — بل ملخّص قصير، ويُذكر أنه ملخّص.': 'In the device\'s Arabic voice. Code is not read aloud — a short summary is, and it says it is a summary.',
   'يوقف القراءة فورًا، ويكتم أي صوت لاحق.': 'Stops reading immediately and mutes any later sound.',
   'لا توجد موسيقى في هذه النسخة، فلا يوجد خيار لتشغيلها. لم أضف زرًّا بلا وظيفة.': 'There is no music in this build, so there is no switch for it. I did not add a control with no function.',
@@ -486,7 +486,7 @@ const Map<String, String> enStrings = {
   'التوكن يفتح للمطبيق مستودعين: مستودع الكود العام، ومستودع أعمالك الخاص. ': 'The token gives the app two repositories: the public code repository, and your private work repository. ',
   'التوكن (PAT)': 'Token (PAT)',
   'اتركه فارغًا ليُشتق تلقائيًا: owner/repo-work': 'Leave it empty and it is derived automatically: owner/repo-work',
-  'مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. ': 'Your projects and games are written here only, and this repository is always private. ',
+  'مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. ': 'Your projects and games are written here only, and this repository is always private. ', // l10n:unused
   'مستودع خاص': 'Private repository',
   'العام: دقائق Actions مجانية بلا حد. والخاص: تُخصم من رصيد حسابك الشهري (١٢ دولارًا على الخطة المجانية).': 'Public: Actions minutes are free with no limit. Private: minutes are charged against your monthly allowance (\$12 on the free plan).',
   'لا توجد مشاريع بعد': 'No projects yet',
@@ -550,7 +550,7 @@ const Map<String, String> enStrings = {
   'خط عربي هندسي واضح، أوزانه متعددة.': 'A clear geometric Arabic typeface with several weights.',
   'نسخ تقليدي، مناسب للنصوص الطويلة.': 'A traditional naskh, suited to long texts.',
   'محرّك ألعاب 2D لـFlutter؛ MIT يتطلّب إبقاء نص الترخيص.': 'A 2D game engine for Flutter; MIT asks for the licence text to be kept.',
-  'بناء ٢٤ · ١٤ كانون الأول ٢٠٢٦': 'Build 24 · 14 December 2026',
+  'بناء ٢٤ · ١٤ كانون الأول ٢٠٢٦': 'Build 24 · 14 December 2026', // l10n:unused
   'استخدام تجاري مسموح': 'commercial use allowed',
   'تجاري ممنوع': 'commercial use not allowed',
   'نسب المؤلف مطلوب': 'credit required',
@@ -565,20 +565,20 @@ const Map<String, String> enStrings = {
   'غيّره إلى خاص أو احذفه، فينشئ التطبيق واحدًا خاصًّا.': 'Make it private or delete it, and the app creates a private one.',
   'ولا يُرسل المفتاح على اتصال غير مشفّر.': 'and the key is not sent over an unencrypted connection.',
   'بلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوبًا عليها «بلا مفتاح».': 'With no keys, every department returns a local demo copy so you can see the shape, marked "No key".',
-  'لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة لعبتك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\nبلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوب عليها «بلا مفتاح».': 'No projects yet. Tap "New project", write your game idea, and let the five departments work on it in order.\n\nWith no keys, every department returns a local demo copy so you can see the shape, marked "No key".',
+  'لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة لعبتك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\nبلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوب عليها «بلا مفتاح».': 'No projects yet. Tap "New project", write your game idea, and let the five departments work on it in order.\n\nWith no keys, every department returns a local demo copy so you can see the shape, marked "No key".', // l10n:unused
   'أي أصل لم يُقرأ ترخيصه لا يُدرَج في المكتبة — النقص أهون من الخطأ. ': 'Any asset whose licence has not been read is left out of the library — a gap is better than a mistake.',
   'تطّلع أقسام الفن والصوت على هذه اللائحة وتسمّي منها أصولًا حقيقية.': 'The art and sound departments read this list and name real assets from it.',
   'كل أصل هنا انقرأ ترخيصه من صفحة مصدره: هل التجاري مسموح، وهل النسب مطلوب. أي أصل لم يُقرأ ترخيصه لا يُدرَج في المكتبة — النقص أهون من الخطأ. تطّلع أقسام الفن والصوت على هذه اللائحة وتسمّي منها أصولًا حقيقية.': 'Every asset here had its licence read from its source page: whether commercial use is allowed, and whether credit is required. Any asset whose licence has not been read is left out of the library — a gap is better than a mistake. The art and sound departments read this list and name real assets from it.',
-  'بناء الـAPK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود اللعبة هناك ثم يعيد رابط التنزيل. ': 'The APK is built on GitHub Actions: you enter a token and a repository in "Keys", the app writes the game code there, then returns the download link.',
+  'بناء الـAPK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود اللعبة هناك ثم يعيد رابط التنزيل. ': 'The APK is built on GitHub Actions: you enter a token and a repository in "Keys", the app writes the game code there, then returns the download link.', // l10n:unused
   'البناء نفسه على GitHub، لا على الهاتف.\n\n': 'The build itself runs on GitHub, not on the phone.\n\n',
   'تبقى المفاتيح على هاتفك. وإذا كان قسم بدون مفتاح، يعيد نسخة تجريبية محلية مكتوبًا عليها «بلا مفتاح» لرؤية الشكل فقط.': 'Keys stay on your phone. If a department has no key, it returns a local demo copy marked "No key", only so you can see the shape.',
-  'تعمل الأقسام الخمسة على مشروعك بالترتيب، وتُخرج وثيقة تصميم، وكود Flutter نصّيًّا، وخطة فن وأصول، وخطة صوت، وخطة إنتاج وفحص ونص متجر.\n\nبناء APK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود اللعبة هناك ثم يعيد رابط التنزيل. البناء نفسه على GitHub، لا على الهاتف.\n\nتبقى المفاتيح على هاتفك. وإذا كان قسم بدون مفتاح، يعيد نسخة تجريبية محلية مكتوب عليها «بلا مفتاح» لرؤية الشكل فقط.': 'The five departments work on your project in order and produce a design document, textual Flutter code, an art and assets plan, a sound plan, and a production, QA and store-text plan.\n\nThe APK is built on GitHub Actions: you enter a token and a repository in "Keys", the app writes the game code there, then returns the download link. The build itself runs on GitHub, not on the phone.\n\nKeys stay on your phone. If a department has no key, it returns a local demo copy marked "No key", only so you can see the shape.',
-  'لو المخرج نفسه غير لائق، امسحه من نفس المشروع.': 'If the output itself is inappropriate, delete it from the same project.',
+  'تعمل الأقسام الخمسة على مشروعك بالترتيب، وتُخرج وثيقة تصميم، وكود Flutter نصّيًّا، وخطة فن وأصول، وخطة صوت، وخطة إنتاج وفحص ونص متجر.\n\nبناء APK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود اللعبة هناك ثم يعيد رابط التنزيل. البناء نفسه على GitHub، لا على الهاتف.\n\nتبقى المفاتيح على هاتفك. وإذا كان قسم بدون مفتاح، يعيد نسخة تجريبية محلية مكتوب عليها «بلا مفتاح» لرؤية الشكل فقط.': 'The five departments work on your project in order and produce a design document, textual Flutter code, an art and assets plan, a sound plan, and a production, QA and store-text plan.\n\nThe APK is built on GitHub Actions: you enter a token and a repository in "Keys", the app writes the game code there, then returns the download link. The build itself runs on GitHub, not on the phone.\n\nKeys stay on your phone. If a department has no key, it returns a local demo copy marked "No key", only so you can see the shape.', // l10n:unused
+  'لو المخرج نفسه غير لائق، امسحه من نفس المشروع.': 'If the output itself is inappropriate, delete it from the same project.', // l10n:unused
   'يُحفظ البلاغ على هذا الهاتف فقط، ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا جهة تستقبله. وإذا كان المخرج نفسه غير لائق، فامسحه من المشروع نفسه.': 'The report is kept on this phone only. The app sends it nowhere — there is no server and no one to receive it. If the output itself is inappropriate, delete it from the same project.',
   'ولا يراها أي قسم آخر.': 'No other department sees them.',
   'تذهب هذه إلى كل قسم يُنتج واجهات أو شكلًا (الفن، البرمجة، الجودة). ولا يراها أي قسم آخر.': 'These go to every department that produces interfaces or visuals (art, code, quality). No other department sees them.',
-  'إذا تريد شكل معيّن، ارفع صورة أو اكتب الستايل.': 'If you want a particular look, upload an image or write the style.',
-  'بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. إذا أردت مظهرًا معيّنًا، فارفع صورة أو اكتب وصف الأسلوب.': 'Without a style sheet or a reference image the output is generic and resembles no particular game. If you want a particular look, upload an image or write the style.',
+  'إذا أردت مظهرًا معيّنًا، فارفع صورة أو اكتب وصف الأسلوب.': 'If you want a particular look, upload an image or write the style.',
+  'بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. إذا أردت مظهرًا معيّنًا، ارفع صورة أو اكتب وصف الأسلوب.': 'Without a style sheet or a reference image the output is generic and resembles no particular game. If you want a particular look, upload an image or write the style.', // l10n:unused
   'التطبيق لا ينشر تلقائيًا ولا يقرأ التعليقات — أنت من ينشر.': 'The app does not publish on its own and does not read comments — you publish.',
   'ملخّص عربي، ملخّص إنجليزي، ونص جاهز للنسخ إلى فيسبوك. التطبيق لا ينشر تلقائيًا ولا يقرأ التعليقات — أنت من ينشر.': 'An Arabic summary, an English summary, and text ready to copy into Facebook. The app does not publish on its own and does not read comments — you publish.',
   'أنشئه مرة واحدة من المتصفح (فارغًا، ومع README)، ثم ارجع إلى هنا.': 'Create it once from the browser (empty, with a README), then come back here.',
@@ -591,11 +591,11 @@ const Map<String, String> enStrings = {
   'من هنا يصبح القسم الخامس حقيقيًا، ويدخل أي مزوّد جديد دون تحديث التطبيق.': 'This makes the fifth department real, and brings in any new provider without updating the app.',
   'أي خدمة تتحدث صيغة OpenAI: اسم تختاره أنت، وعنوان، ومفتاح، ومعرّف الموديل. من هنا يصبح القسم الخامس حقيقيًا، ويدخل أي مزوّد جديد دون تحديث التطبيق.': 'Any service that speaks the OpenAI format: a name you choose, an address, a key, and a model id. This makes the fifth department real, and brings in any new provider without updating the app.',
   'المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. ': 'The key is kept in your private work repository, and its password in GitHub secrets, not in any file.',
-  'لو ضاع المفتاح أو كلمة سرّه: يرفض أندرويد تثبيت أي تحديث فوق النسخة المثبتة، ': 'If the key or its password is lost, Android refuses to install any update over the installed version,',
-  'ويرفض Google Play أي رفع جديد — النسخة القديمة تبقى كما هي إلى الأبد. ': 'and Google Play refuses any new upload — the old version stays as it is for good.',
+  'لو ضاع المفتاح أو كلمة سرّه: يرفض أندرويد تثبيت أي تحديث فوق النسخة المثبتة، ': 'If the key or its password is lost, Android refuses to install any update over the installed version,', // l10n:unused
+  'ويرفض Google Play أي رفع جديد — النسخة القديمة تبقى كما هي إلى الأبد. ': 'and Google Play refuses any new upload — the old version stays as it is for good.', // l10n:unused
   'الحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. ': 'The answer: do not delete the work repository, do not delete the GitHub secrets, and keep access to your account.',
-  'وإذا نُشر التطبيق على جوجل بلاي مع «توقيع التطبيق من جوجل»، فجوجل تحتفظ بمفتاح التطبيق الأصلي ': 'If the app is published on Google Play with Play App Signing, Google keeps the original app key',
-  'والمفتاح عندك يصير مفتاح رفع فقط، وساعتها يمكن إعادة ضبطه من Play Console لو ضاع.': 'and your key becomes an upload key only, which can then be reset from Play Console if it is lost.',
+  'وإذا نُشر التطبيق على جوجل بلاي مع «توقيع التطبيق من جوجل»، فجوجل تحتفظ بمفتاح التطبيق الأصلي ': 'If the app is published on Google Play with Play App Signing, Google keeps the original app key', // l10n:unused
+  'والمفتاح عندك يصير مفتاح رفع فقط، وساعتها يمكن إعادة ضبطه من Play Console لو ضاع.': 'and your key becomes an upload key only, which can then be reset from Play Console if it is lost.', // l10n:unused
   'كل نسخة من هذا التطبيق تُوقَّع بمفتاح واحد اسمه مفتاح التوقيع. المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. إذا ضاع المفتاح أو كلمة سرّه، رفض أندرويد تثبيت أي تحديث فوق النسخة المثبتة، ورفض Google Play أي رفع جديد — وتبقى النسخة القديمة كما هي إلى الأبد. والحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. وإذا نُشر التطبيق على Google Play مع «توقيع التطبيق من Google»، فتحتفظ Google بمفتاح التطبيق الأصلي، ويصبح مفتاحك مفتاح رفع فقط، ويمكن عندها إعادة ضبطه من Play Console إذا ضاع.': 'Every build of this app is signed with one key, called the signing key. The key is kept in your private work repository, and its password in GitHub secrets, never in a file. If the key or its password is lost, Android refuses to install any update over the installed version, and Google Play refuses any new upload — the old version stays as it is for good. What to do: do not delete the work repository, do not delete the GitHub secrets, and keep access to your account. If the app is published on Google Play with Play App Signing, Google keeps the original app signing key, and your key becomes an upload key only, which can then be reset from Play Console if it is lost.',
   'أعطه أضيق صلاحية تكفي: Contents و Actions و Workflows على المستودعين.': 'Give it the narrowest scope that works: Contents, Actions and Workflows on both repositories.',
   'التوكن يفتح للمطبيق مستودعين: مستودع الكود العام، ومستودع أعمالك الخاص. أعطه أضيق صلاحية تكفي: Contents و Actions و Workflows على المستودعين.': 'The token gives the app two repositories: the public code repository, and your private work repository. Give it the narrowest scope that works: Contents, Actions and Workflows on both repositories.',
@@ -689,8 +689,8 @@ const Map<String, String> enStrings = {
   'الذوق النهائي والقرار في جودة المشروع.': 'Final taste and the call on the project\'s quality.',
   '٣ · الشكل والهوية': '3 · Look and identity',
   '٤ · الصوت': '4 · Sound',
-  'لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة مشروعك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\nبلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوبًا عليها «بلا مفتاح».': 'No projects yet. Tap «New project», write your idea, and let the five departments work through it in order.\n\nWith no keys: each department returns a local demo so you can see the shape, marked «no key».',
-  'تعمل الأقسام الخمسة على مشروعك بالترتيب، وتُخرج وثيقة تصميم، وكود Flutter نصّيًّا، وخطة شكل وهوية، وخطة صوت، وخطة إنتاج وفحص ونص متجر — وكل قسم يُسأل بكلام نوع المشروع: لعبة أو تطبيق أو أداة.\n\nبناء الـAPK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود المشروع هناك ثم يعيد رابط التنزيل. البناء نفسه على GitHub، لا على الهاتف.\n\nتبقى المفاتيح على هاتفك. وإذا كان قسم بدون مفتاح، يعيد نسخة تجريبية محلية مكتوبًا عليها «بلا مفتاح» لرؤية الشكل فقط.': 'The five departments work through your project in order and produce a design document, Flutter code as text, a look-and-identity plan, a sound plan, and a production plan with a quality check and store text — each department asked in the words of the project type: game, app or tool.\n\nThe APK build runs on GitHub Actions: you enter a token and a repository under «Keys», the app writes the project\'s code there and returns a download link. The build itself is on GitHub, not on the phone.\n\nKeys stay on your phone. If a department has no key, it returns a local demo marked «no key» so you can see the shape only.',
+  'لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة مشروعك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\nبلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوبًا عليها «بلا مفتاح».': 'No projects yet. Tap «New project», write your idea, and let the five departments work through it in order.\n\nWith no keys: each department returns a local demo so you can see the shape, marked «no key».', // l10n:unused
+  'تعمل الأقسام الخمسة على مشروعك بالترتيب، وتُخرج وثيقة تصميم، وكود Flutter نصّيًّا، وخطة شكل وهوية، وخطة صوت، وخطة إنتاج وفحص ونص متجر — وكل قسم يُسأل بكلام نوع المشروع: لعبة أو تطبيق أو أداة.\n\nبناء الـAPK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود المشروع هناك ثم يعيد رابط التنزيل. البناء نفسه على GitHub، لا على الهاتف.\n\nتبقى المفاتيح على هاتفك. وإذا كان قسم بدون مفتاح، يعيد نسخة تجريبية محلية مكتوبًا عليها «بلا مفتاح» لرؤية الشكل فقط.': 'The five departments work through your project in order and produce a design document, Flutter code as text, a look-and-identity plan, a sound plan, and a production plan with a quality check and store text — each department asked in the words of the project type: game, app or tool.\n\nThe APK build runs on GitHub Actions: you enter a token and a repository under «Keys», the app writes the project\'s code there and returns a download link. The build itself is on GitHub, not on the phone.\n\nKeys stay on your phone. If a department has no key, it returns a local demo marked «no key» so you can see the shape only.', // l10n:unused
 };
 
 const Map<String, String> enPatterns = {
