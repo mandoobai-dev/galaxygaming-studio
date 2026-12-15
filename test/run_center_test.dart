@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 // مركز التشغيل: شاشة واحدة تشغّل الأقسام الخمسة وتبني الـAPK.
 // الاختبارات هنا تشغّل الأزرار فعلًا بنقل وهمي — لا نداء حقيقي لمزوّد ولا GitHub.
 import 'dart:async';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:game_studio/apk_to_phone.dart';
 import 'package:game_studio/l10n.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/net.dart';
@@ -396,7 +398,7 @@ void main() {
             poll: Duration.zero)));
     await tester.pumpAndSettle();
     expect(fake.providerCalls, 0, reason: 'ما انصرف أي طلب مزوّد');
-    expect(find.text('تحميل ملف APK'), findsOneWidget);
+    expect(find.text('نزّل الـAPK على الهاتف'), findsOneWidget);
     expect(find.textContaining('app-release.apk'), findsOneWidget);
   });
 
@@ -422,7 +424,7 @@ void main() {
         RunCenterPage(
             project: reviewed, transport: fake, poll: Duration.zero)));
     await tester.pumpAndSettle();
-    expect(find.text('تحميل ملف APK'), findsOneWidget);
+    expect(find.text('نزّل الـAPK على الهاتف'), findsOneWidget);
     expect(
         find.text(
             'هذا ملف بناء سابق — جودة هذا الملف غير مؤكدة، والكود الحالي قد يكون تغيّر بعده.'),
@@ -497,13 +499,13 @@ void main() {
         find.text(
             'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/$slug-7.apk'),
         findsOneWidget);
-    expect(find.text('تحميل ملف APK'), findsOneWidget);
+    expect(find.text('نزّل الـAPK على الهاتف'), findsOneWidget);
     // المشروع انحفظ بحالاته
     final saved = state.projects.first;
     expect(saved.doneCount, 5);
   });
 
-  testWidgets('زر التنزيل يفتح رابط الـAPK فعلًا', (tester) async {
+  testWidgets('زر التنزيل ينزّل الـAPK ويحفظه على الهاتف', (tester) async {
     _phone(tester);
     final state = await _state();
     final slug = state.projects.first.repoSlug;
@@ -518,12 +520,72 @@ void main() {
     await tester.tap(find.text('شغّل الكل'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('تحميل ملف APK'));
+    // نستبدل الشبكة ومنتقي الملفات: الاختبار لا يلمس هاتفًا ولا GitHub.
+    String? fetchedUrl;
+    String? fetchedToken;
+    String? savedName;
+    var savedBytes = 0;
+    apkFetcher = (url, token) async {
+      fetchedUrl = url;
+      fetchedToken = token;
+      return Uint8List.fromList(List<int>.filled(2048, 7));
+    };
+    apkSaver = (name, bytes) async {
+      savedName = name;
+      savedBytes = bytes.length;
+      return '/storage/emulated/0/Download/$name';
+    };
+    addTearDown(() {
+      apkFetcher = defaultApkFetcher;
+      apkSaver = defaultApkSaver;
+    });
+
+    await tester.tap(find.text('نزّل الـAPK على الهاتف'));
     await tester.pumpAndSettle();
 
-    expect(launched, isNotEmpty);
-    expect(launched.first.contains('$slug-7.apk'), isTrue,
-        reason: launched.join(' | '));
+    expect(fetchedUrl!.contains('$slug-7.apk'), isTrue, reason: fetchedUrl);
+    expect(fetchedToken, isNotNull);
+    expect(savedName, '$slug-7.apk');
+    expect(savedBytes, 2048);
+    expect(
+        find.textContaining('/storage/emulated/0/Download/$slug-7.apk'),
+        findsOneWidget);
+    // الرابط لم يُفتح في المتصفح: التنزيل صار داخل التطبيق.
+    expect(launched.where((u) => u.contains('.apk')), isEmpty);
+  });
+
+  testWidgets('فشل تنزيل الـAPK يقول ذلك بلا حفظ', (tester) async {
+    _phone(tester);
+    final state = await _state();
+    final slug = state.projects.first.repoSlug;
+    final fake = _githubFake(slug);
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: state.projects.first,
+            transport: fake,
+            poll: Duration.zero)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شغّل الكل'));
+    await tester.pumpAndSettle();
+
+    var saverCalled = false;
+    apkFetcher = (url, token) async => null;
+    apkSaver = (name, bytes) async {
+      saverCalled = true;
+      return '/x';
+    };
+    addTearDown(() {
+      apkFetcher = defaultApkFetcher;
+      apkSaver = defaultApkSaver;
+    });
+
+    await tester.tap(find.text('نزّل الـAPK على الهاتف'));
+    await tester.pumpAndSettle();
+
+    expect(saverCalled, isFalse);
+    expect(find.text('تعذّر تنزيل ملف الـAPK. تحقّق من الاتصال ثم أعد المحاولة.'),
+        findsOneWidget);
   });
 
   testWidgets('زر «صفحة الإصدار» وزر نسخ الرابط يعملان', (tester) async {
@@ -615,7 +677,7 @@ void main() {
         find.text(
             'لا يوجد توكن أو مستودع — أدخلهما في «المفاتيح» ليُبنى الـAPK.'),
         findsOneWidget);
-    expect(find.text('تحميل ملف APK'), findsNothing);
+    expect(find.text('نزّل الـAPK على الهاتف'), findsNothing);
     expect(fake.urls.any((u) => u.contains('api.github.com')), isFalse);
   });
 

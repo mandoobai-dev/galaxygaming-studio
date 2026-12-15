@@ -767,12 +767,25 @@ String? extractBlock(String text, List<String> langs) {
 /// اسم مجلد آمن من عنوان المشروع (المشاريع القديمة بلا مفتاح مثبّت).
 String slugFor(String title, String id) => slugFromTitle(title, id);
 
-/// معرّف أندرويد ثابت وفريد لكل مشروع.
+/// بادئة معرّف أندرويد بحسب نوع المشروع: لعبة أو تطبيق أو أداة.
+String androidPrefixFor(ProjectType t) => switch (t) {
+      ProjectType.game => 'com.galaxygaming',
+      ProjectType.app => 'com.galaxyapp',
+      ProjectType.tool => 'com.galaxytool',
+    };
+
+/// معرّف أندرويد لكل مشروع: البادئة بحسب النوع ثم اسم المشروع بحروف لاتينية.
 ///
-/// مشتق من معرّف المشروع لا من عنوانه: تغيير العنوان ما بيغيّر الهوية،
-/// ومشروعان بنفس الاسم بياخذوا معرّفين مختلفين، والتحديث بيوصل لنفس التطبيق.
-/// لا يعتمد على namespace ولا على حزمة Kotlin — applicationId وحده يكفي.
-String appIdFor(Project p) => 'com.mandoobai.a${_base36(p.id)}';
+/// مثال: مشروع لعبة اسمه «حارس الكنز» يصير com.galaxygaming.haresalkanz.
+/// الشرطة والمسافات تُحذف لأن معرّف الحزمة لا يقبلها، وإن لم يكن في الاسم
+/// حرف لاتيني نرجع لمعرّف المشروع كي لا يبقى المعرّف ناقصًا.
+String appIdFor(Project p) {
+  final slug = slugFromTitle(p.title, p.id);
+  var seg = slug.replaceAll(RegExp(r'[^a-z0-9]+'), '');
+  if (seg.isEmpty) seg = 'a${_base36(p.id)}';
+  if (RegExp(r'^[0-9]').hasMatch(seg)) seg = 'a$seg';
+  return '${androidPrefixFor(p.type)}.$seg';
+}
 
 /// اسم حزمة Dart للمشروع المولَّد: حروف صغيرة وأرقام وشرطة سفلية.
 String dartPackageFor(Project p) => 'app_a${_base36(p.id)}';

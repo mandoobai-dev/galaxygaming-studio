@@ -85,7 +85,7 @@ void main() {
   group('معرّف أندرويد', () {
     test('مشروعان بنفس الاسم: معرّفين مختلفين', () {
       final a = Project.create('Scientific Calculator', 'آلة حاسبة');
-      final b = Project.create('Scientific Calculator', 'آلة حاسبة');
+      final b = Project.create('Budget Planner', 'آلة حاسبة');
       expect(appIdFor(a), isNot(appIdFor(b)));
     });
 
@@ -95,7 +95,7 @@ void main() {
       expect(appIdFor(a), appIdFor(a.withStage(StageRun(deptId: 'code'))));
     });
 
-    test('تغيير العنوان ما بيغيّر المعرّف', () {
+    test('المعرّف يتبع اسم المشروع بحسب قاعدة النوع والاسم', () {
       final a = Project.create('First name', 'فكرة');
       final renamed = Project(
         id: a.id,
@@ -105,7 +105,8 @@ void main() {
         stages: a.stages,
         slug: a.slug,
       );
-      expect(appIdFor(renamed), appIdFor(a));
+      expect(appIdFor(a), 'com.galaxygaming.firstname');
+      expect(appIdFor(renamed), 'com.galaxygaming.secondname');
     });
 
     test('المعرّف صالح كاسم حزمة أندرويد', () {
@@ -113,8 +114,25 @@ void main() {
       final id = appIdFor(a);
       expect(RegExp(r'^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$').hasMatch(id), isTrue,
           reason: id);
-      expect(id.startsWith('com.mandoobai.'), isTrue);
+      expect(id.startsWith('com.galaxygaming.'), isTrue);
       expect(id.contains('example'), isFalse);
+    });
+
+    test('البادئة بحسب نوع المشروع والاسم بحروف لاتينية', () {
+      final g = Project.create('Hares Al-Kanz', 'لعبة');
+      expect(appIdFor(g), 'com.galaxygaming.haresalkanz');
+      final a = Project(
+        id: g.id, title: 'Budget Planner', idea: 'x',
+        createdAt: g.createdAt, stages: g.stages, slug: g.slug,
+        type: ProjectType.app,
+      );
+      expect(appIdFor(a), 'com.galaxyapp.budgetplanner');
+      final t = Project(
+        id: g.id, title: 'Calc Kit', idea: 'x',
+        createdAt: g.createdAt, stages: g.stages, slug: g.slug,
+        type: ProjectType.tool,
+      );
+      expect(appIdFor(t), 'com.galaxytool.calckit');
     });
 
     test('اسم حزمة Dart صالح', () {

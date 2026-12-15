@@ -77,6 +77,12 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'بلا مزوّد · نسخة تجريبية': 'No provider · demo output',
+  'نزّل الـAPK على الهاتف': 'Download the APK to your phone',
+  'افتح الرابط في المتصفح': 'Open the link in the browser',
+  'تعذّر تنزيل ملف الـAPK. تحقّق من الاتصال ثم أعد المحاولة.':
+      'Could not download the APK. Check the connection and try again.',
+  'أُلغي الحفظ.': 'Save cancelled.',
   // عام
   'احفظ': 'Save',
   'تم الحفظ': 'Saved',
@@ -295,8 +301,8 @@ const Map<String, String> enStrings = {
   'المزوّد يطلب رصيدًا — انتهى الرصيد أو رُفضت البطاقة.': 'The provider wants credit — the balance is empty or the card was declined.',
   'الموديل أو العنوان غير موجود. راجع اسم الموديل.': 'The model or the address does not exist. Check the model name.',
   'الطلب أكبر من المسموح. أزل ملفًا أو اختصر التوجيه.': 'The request is larger than allowed. Remove a file or shorten the direction.',
-  'انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ من عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.': 'You have reached today\'s limit at this provider, or it caps requests. Try again shortly or switch provider.',
-  'المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. جرّب بعد قليل.': 'The provider hit its per-minute token limit and refused the request. Try again shortly.',
+  'انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ من عدد الطلبات. أعد المحاولة بعد قليل أو غيّر المزوّد.': 'You have reached today\'s limit at this provider, or it caps requests. Try again shortly or switch provider.',
+  'المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. أعد المحاولة بعد قليل.': 'The provider hit its per-minute token limit and refused the request. Try again shortly.',
   '١٥ كانون الأول ٢٠٢٦': '15 December 2026',
   'سبب التوقف': 'What stopped',
   'بلا رسالة': 'no message',
@@ -304,7 +310,7 @@ const Map<String, String> enStrings = {
   'انبنى الـAPK، لكن قسم الجودة فشل — فلا مراجعة لهذا البناء.': 'The APK is built, but the Quality department failed — so this build has no review.', // l10n:unused
   'قسم الجودة قيد التشغيل على هذا البناء.': 'The Quality department is running on this build.', // l10n:unused
   'انبنى الـAPK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا البناء.': 'The APK is built and Quality wrote its output without a review round on this build.', // l10n:unused
-  'المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو بدّل المزوّد.': 'The provider refused the request (429) and says the quota or balance is used up — retrying will not help. Check your balance there or switch provider.',
+  'المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو غيّر المزوّد.': 'The provider refused the request (429) and says the quota or balance is used up — retrying will not help. Check your balance there or switch provider.',
   'المزوّد رفض الطلب (429) ولم يذكر أنه حدّ مؤقت، فلم تُعَد المحاولة. راجع حساب المزوّد أو أعد المحاولة بعد قليل.': 'The provider refused the request (429) without saying it is a temporary limit, so it was not retried. Check the provider account or try again later.',
   'خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.': 'The provider\'s service is down right now. Try again in a few minutes.',
   'لم ينجح الطلب عند المزوّد.': 'The request did not succeed at the provider.',
@@ -702,6 +708,9 @@ const Map<String, String> enPatterns = {
   'تم بناء ملف APK، والجودة راجعته في الجولة «» — راجع الملاحظات قبل أن تعتبره جاهزًا.': 'The APK is built and Quality reviewed it in round «1» — read the notes before calling it ready.',
   'الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.':
       'Order: «1» — each department takes the output of the ones before it.',
+  'حُفظ الملف على هاتفك: «» — افتحه لتثبيت التطبيق.':
+      'Saved on your phone: «1» — open it to install the app.',
+  'تعذّر حفظ ملف الـAPK: «»': 'Could not save the APK file: «1»',
   'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',
   'الحزمة جاهزة ناقصة — تعذّر تنزيل: «»':
       'The pack is ready but incomplete — did not download: «1»',
@@ -784,5 +793,5 @@ const Map<String, String> enPatterns = {
   'يجب أن يكون الاتصال https. العنوان الحالي: «»:// — ولا يُرسل المفتاح على اتصال غير مشفّر.': 'The connection must be https. The current address is «1»:// — and the key is not sent over an unencrypted connection.',
   'التوكن يعمل لحساب «» · المستودع «»/«» غير موجود. أنشئه مرة واحدة من المتصفح (فارغًا، ومع README)، ثم ارجع إلى هنا.': 'Token works for account «1» · repository «2»/«3» does not exist. Create it once from the browser (empty, with a README), then come back here.',
   'المزوّد طلب الانتظار «» ثانية قبل إعادة المحاولة — أطول من الحد الذي يقبله الاستوديو. جرّب بعد هذا الوقت.': 'The provider asked us to wait «1» seconds before retrying, which is longer than the Studio accepts. Try again after that.',
-  'المزوّد حدّ عدد الرموز بالدقيقة: انتظرنا «» ثانية وأعدنا نفس الطلب «» مرة، وما زال يرفض. جرّب بعد دقيقة.': 'The provider hit its per-minute token limit: we waited «1» seconds and retried the same request «2» times, and it still refused. Try again in a minute.',
+  'المزوّد حدّ عدد الرموز بالدقيقة: انتظرنا «» ثانية وأعدنا نفس الطلب «» مرة، وما زال يرفض. أعد المحاولة بعد دقيقة.': 'The provider hit its per-minute token limit: we waited «1» seconds and retried the same request «2» times, and it still refused. Try again in a minute.',
 };

@@ -59,7 +59,7 @@ class HomePage extends StatelessWidget {
         _SectionTitle(tr('الأقسام الخمسة')),
         const SizedBox(height: 10),
         for (final d in departments) ...[
-          _DepartmentRow(dept: d, assigned: app.settings.assignment[d.id]),
+          _DepartmentRow(dept: d, cfg: app.settings.providerFor(d.id)),
           const SizedBox(height: 10),
         ],
         const SizedBox(height: 16),
@@ -174,12 +174,15 @@ class _SectionTitle extends StatelessWidget {
 
 class _DepartmentRow extends StatelessWidget {
   final Department dept;
-  final ProviderKind? assigned;
-  const _DepartmentRow({required this.dept, this.assigned});
+  final ProviderConfig cfg;
+  const _DepartmentRow({required this.dept, required this.cfg});
 
   @override
   Widget build(BuildContext context) {
-    final provider = assigned ?? dept.defaultProvider;
+    // لا نسمّي مزوّدًا لم يُضبط مفتاحه: القسم يعمل عندها بنسخة تجريبية محلية.
+    final providerLine = cfg.ready
+        ? tr('المزوّد: ${cfg.label.isEmpty ? providerLabel(cfg.kind) : cfg.label}')
+        : tr('بلا مزوّد · نسخة تجريبية');
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -221,7 +224,7 @@ class _DepartmentRow extends StatelessWidget {
                     style:
                         const TextStyle(fontSize: 12, color: kDim, height: 1.5)),
                 const SizedBox(height: 8),
-                Text(tr('المزوّد: ${providerLabel(provider)}'),
+                Text(providerLine,
                     style: const TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
               ],
             ),

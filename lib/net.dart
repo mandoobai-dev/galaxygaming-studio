@@ -164,7 +164,7 @@ String plainProviderError(int status) {
   if (status == 404) return tr('الموديل أو العنوان غير موجود. راجع اسم الموديل.');
   if (status == 413) return tr('الطلب أكبر من المسموح. أزل ملفًا أو اختصر التوجيه.');
   if (status == 429) {
-    return tr('انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ من عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.');
+    return tr('انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ من عدد الطلبات. أعد المحاولة بعد قليل أو غيّر المزوّد.');
   }
   if (status >= 500) return tr('خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.');
   return tr('لم ينجح الطلب عند المزوّد.');
@@ -632,7 +632,7 @@ ApiException _notTemporary(HttpResult res, RateLimitKind kind) {
   final raw = rawProviderError(res.status, json, res.body);
   if (kind == RateLimitKind.exhausted) {
     return ApiException(
-        tr('المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو بدّل المزوّد.'),
+        tr('المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو غيّر المزوّد.'),
         raw: raw);
   }
   return ApiException(
@@ -658,12 +658,12 @@ ApiException _rateLimited(HttpResult res, List<Duration> waits,
   }
   if (waits.isEmpty) {
     return ApiException(
-        tr('المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. جرّب بعد قليل.'),
+        tr('المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. أعد المحاولة بعد قليل.'),
         raw: raw);
   }
   final total = waits.fold(Duration.zero, (a, b) => a + b);
   return ApiException(
-      tr('المزوّد حدّ عدد الرموز بالدقيقة: انتظرنا ${_seconds(total)} ثانية وأعدنا نفس الطلب ${waits.length} مرة، وما زال يرفض. جرّب بعد دقيقة.'),
+      tr('المزوّد حدّ عدد الرموز بالدقيقة: انتظرنا ${_seconds(total)} ثانية وأعدنا نفس الطلب ${waits.length} مرة، وما زال يرفض. أعد المحاولة بعد دقيقة.'),
       raw: raw);
 }
 

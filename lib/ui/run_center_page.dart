@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../engine.dart';
 import '../gate.dart';
+import '../apk_to_phone.dart';
 import '../github.dart';
 import '../l10n.dart';
 import '../model.dart';
@@ -50,6 +51,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
   String _buildMsg = '';
   String _buildLog = '';
   String _apkUrl = '';
+  bool _savingApk = false;
   String _releaseUrl = '';
 
   /// فشل من نوع إعداد (توكن/صلاحية/مستودع) — يعني الحل في صفحة المفاتيح.
@@ -378,6 +380,38 @@ class _RunCenterPageState extends State<RunCenterPage> {
     }
   }
 
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// ينزّل الـAPK على الهاتف ويحفظه بمنتقي النظام، ثم يقول أين صار.
+  Future<void> _saveApkToPhone() async {
+    if (_apkUrl.isEmpty || _savingApk) return;
+    setState(() => _savingApk = true);
+    try {
+      final gh = AppScope.of(context).settings.github;
+      final bytes = await apkFetcher(_apkUrl, gh.token);
+      if (!mounted) return;
+      if (bytes == null || bytes.isEmpty) {
+        setState(() => _savingApk = false);
+        _toast(tr('تعذّر تنزيل ملف الـAPK. تحقّق من الاتصال ثم أعد المحاولة.'));
+        return;
+      }
+      final path = await apkSaver(apkFileName(_apkUrl), bytes);
+      if (!mounted) return;
+      setState(() => _savingApk = false);
+      _toast(path == null || path.isEmpty
+          ? tr('أُلغي الحفظ.')
+          : tr('حُفظ الملف على هاتفك: $path — افتحه لتثبيت التطبيق.'));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _savingApk = false);
+      _toast(tr('تعذّر حفظ ملف الـAPK: $e'));
+    }
+  }
+
   Future<void> _copy(String text, String done) async {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
@@ -480,7 +514,9 @@ class _RunCenterPageState extends State<RunCenterPage> {
             log: _buildLog,
             apkUrl: _apkUrl,
             releaseUrl: _releaseUrl,
-            onDownload: () => _open(_apkUrl),
+            onDownload: _saveApkToPhone,
+            onOpenInBrowser: () => _open(_apkUrl),
+            savingApk: _savingApk,
             onRelease: () => _open(_releaseUrl),
             onCopyApk: () => _copy(_apkUrl, tr('انسخ الرابط')),
             onCopyLog: () => _copy(_buildLog, tr('انسخ السجل')),
@@ -607,9 +643,12 @@ class _DeptRow extends StatelessWidget {
                         fontSize: 13.5, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Text(
-                  model.isEmpty
-                      ? providerShort(config.kind)
-                      : '${providerShort(config.kind)} · $model',
+                  // لا نسمّي مزوّدًا بلا مفتاح: القسم يعمل عندها بنسخة تجريبية.
+                  !config.ready
+                      ? tr('بلا مزوّد · نسخة تجريبية')
+                      : (model.isEmpty
+                          ? providerShort(config.kind)
+                          : '${providerShort(config.kind)} · $model'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: kDim),
@@ -661,6 +700,8 @@ class _ResultCard extends StatelessWidget {
   final String apkUrl;
   final String releaseUrl;
   final VoidCallback onDownload;
+  final VoidCallback onOpenInBrowser;
+  final bool savingApk;
   final VoidCallback onRelease;
   final VoidCallback onCopyApk;
   final VoidCallback onCopyLog;
@@ -684,6 +725,8 @@ class _ResultCard extends StatelessWidget {
     required this.apkUrl,
     required this.releaseUrl,
     required this.onDownload,
+    required this.onOpenInBrowser,
+    this.savingApk = false,
     required this.onRelease,
     required this.onCopyApk,
     required this.onCopyLog,
@@ -826,8 +869,21 @@ class _ResultCard extends StatelessWidget {
             const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: onDownload,
-              icon: const Icon(Icons.download_rounded),
-              label: Text(tr('تحميل ملف APK')),
+              icon: savingApk
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.download_rounded),
+              label: Text(tr('نزّل الـAPK على الهاتف')),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: onOpenInBrowser,
+                icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                label: Text(tr('افتح الرابط في المتصفح')),
+              ),
             ),
             if (releaseUrl.isNotEmpty)
               Align(
