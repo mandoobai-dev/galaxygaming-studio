@@ -1,13 +1,15 @@
-// اللغة مفصولة: تقرير الأقسام يتبع **لغة الطلب** لا لغة واجهة الاستوديو،
-// وواجهة التطبيق الناتج تتبع الطلب أيضًا. الاختبار يقرأ الطلب الفعلي
-// اللي بينبعث للمزوّد.
+// لغة واحدة للمشروع كله: إعداد محفوظ مع المشروع (`Project.lang`)،
+// يأتي من لغة الاستوديو وقت الإنشاء، ويقرأه كل قسم. لا استنتاج لكل قسم،
+// ولا مخرجات بلغتين.
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_studio/engine.dart';
 import 'package:game_studio/l10n.dart';
 import 'package:game_studio/model.dart';
 
-Project _p(String title, String idea, {String uiLang = 'auto'}) =>
-    Project.create(title, idea).withUiLang(uiLang);
+Project _p(String title, String idea, {String? lang, String uiLang = 'auto'}) =>
+    Project.create(title, idea, lang: lang).withUiLang(uiLang);
 
 String _promptFor(Project p, String deptId) {
   final dept = departmentFor(p.type, deptId)!;
@@ -17,87 +19,88 @@ String _promptFor(Project p, String deptId) {
 void main() {
   tearDown(() => appLanguage = 'ar');
 
-  group('لغة التقرير تتبع لغة الطلب', () {
-    test('طلب إنجليزي + استوديو عربي: التقرير إنجليزي', () {
+  group('لغة واحدة محفوظة مع المشروع', () {
+    test('استوديو عربي: المشروع عربي حتى لو الفكرة إنجليزية', () {
       appLanguage = 'ar';
-      final prompt = _promptFor(_p('Calc', 'A calculator'), 'design');
-      expect(prompt, contains('Write this report in English.'));
-      expect(prompt.contains('اكتب هذا التقرير بالعربية'), isFalse);
+      final p = Project.create('Calc', 'A calculator');
+      expect(p.lang, 'ar');
+      final prompt = _promptFor(p, 'design');
+      expect(prompt, contains('لغة هذا المشروع كلها عربية واحدة'));
+      expect(prompt.contains('Write every part of your output in English only'),
+          isFalse);
     });
 
-    test('طلب عربي + استوديو إنجليزي: التقرير عربي', () {
+    test('استوديو إنجليزي: المشروع إنجليزي حتى لو الفكرة عربية', () {
       appLanguage = 'en';
-      final prompt = _promptFor(_p('آلة حاسبة', 'آلة حاسبة علمية للطلاب'), 'design');
-      expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
-      expect(prompt.contains('Write this report in English.'), isFalse);
+      final p = Project.create('آلة حاسبة', 'آلة حاسبة علمية');
+      expect(p.lang, 'en');
+      expect(_promptFor(p, 'design'),
+          contains('Write every part of your output in English only'));
     });
 
-    test('مطالبة القسم ما بتفرض لغة ثابتة من عندها', () {
-      final dept = departmentFor(ProjectType.game, 'design')!;
-      expect(dept.systemPrompt.contains('اكتب بالعربية'), isFalse);
-    });
-  });
-
-  group('لغة واجهة التطبيق تتبع الطلب', () {
-    test('فكرة عربية + استوديو إنجليزي: الواجهة عربية والتقرير عربي', () {
-      appLanguage = 'en';
-      final prompt = _promptFor(_p('آلة حاسبة', 'آلة حاسبة علمية للطلاب'), 'code');
-      expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
-      expect(prompt, contains('واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالعربية'));
-    });
-
-    test('فكرة إنجليزية + استوديو عربي: الواجهة إنجليزية والتقرير إنجليزي', () {
+    test('تبديل لغة المشروع يغيّر كل الأقسام مرة واحدة', () {
       appLanguage = 'ar';
-      final prompt = _promptFor(_p('Calc', 'A scientific calculator'), 'code');
-      expect(prompt, contains('Write this report in English.'));
-      expect(prompt, contains('واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالإنجليزية'));
+      final p = Project.create('Calc', 'A calculator').withLang('en');
+      for (final id in ['design', 'code', 'art', 'audio', 'quality']) {
+        final prompt = _promptFor(p, id);
+        expect(prompt,
+            contains('Write every part of your output in English only'),
+            reason: id);
+        expect(prompt.contains('لغة هذا المشروع كلها عربية'), isFalse,
+            reason: id);
+      }
     });
 
-    test('اختيار صريح بيغلب نص الفكرة', () {
-      final p = _p('Calc', 'آلة حاسبة علمية', uiLang: 'en');
-      expect(p.arabicUi, isFalse);
-      expect(p.uiLangCode, 'en');
-      expect(_promptFor(p, 'code'), contains('بالإنجليزية'));
+    test('لا لغتين: النص ينهى عن الفقرة الثانية والقائمة بلغتين', () {
+      appLanguage = 'ar';
+      final prompt = _promptFor(Project.create('Calc', 'A calculator'), 'quality');
+      expect(prompt, contains('ولا فقرة بلغة ثانية'));
+      expect(prompt, contains('ولا قائمة متجر بلغتين'));
+      expect(prompt, contains('ولا عنوان إنجليزي مع وصف عربي'));
     });
 
-    test('الاختيار الصريح بالعربي بيغلب فكرة إنجليزية', () {
-      final p = _p('Calc', 'A calculator', uiLang: 'ar');
-      expect(p.arabicUi, isTrue);
-      expect(_promptFor(p, 'code'), contains('بالعربية'));
+    test('البيان المشترك يتبع لغة المشروع', () {
+      expect(Project.create('Calc', 'A calculator', lang: 'ar')
+          .manifest
+          .promptBlock('design', arabic: true), contains('عربية'));
+      expect(Project.create('Calc', 'A calculator', lang: 'en')
+          .manifest
+          .promptBlock('design', arabic: false), contains('English'));
+    });
+
+    test('اللغة تُحفظ مع المشروع وتعود بعد الحفظ', () {
+      final p = Project.create('Calc', 'A calculator', lang: 'en');
+      final back = Project.fromJson(
+          jsonDecode(jsonEncode(p.toJson())) as Map<String, dynamic>);
+      expect(back.lang, 'en');
+      expect(back.outputLang, 'en');
+    });
+
+    test('مشروع قديم بلا حقل اللغة: تُشتق مرة واحدة من نص الطلب', () {
+      final p = Project.create('آلة حاسبة', 'آلة حاسبة علمية').withLang('');
+      expect(p.outputLang, 'ar');
+      expect(Project.create('Calc', 'A calculator').withLang('').outputLang, 'en');
     });
 
     test('الأقسام اللي ما بتكتب واجهة ما بتاخذ سطر لغة الواجهة', () {
       for (final id in ['design', 'audio']) {
-        final prompt = _promptFor(_p('Calc', 'A calculator'), id);
+        final prompt = _promptFor(_p('Calc', 'A calculator', lang: 'en'), id);
         expect(prompt.contains('واجهة التطبيق الناتج'), isFalse, reason: id);
       }
     });
 
     test('البرمجة والفن والجودة بياخذوا سطر لغة الواجهة', () {
       for (final id in ['code', 'art', 'quality']) {
-        expect(_promptFor(_p('Calc', 'A calculator'), id),
+        expect(_promptFor(_p('Calc', 'A calculator', lang: 'en'), id),
             contains('واجهة التطبيق الناتج'),
             reason: id);
       }
     });
 
-    test('مطالبة مراجعة الجودة فيها السطرين', () {
-      appLanguage = 'en';
-      final prompt = reviewNotesPrompt(_p('آلة حاسبة', 'آلة حاسبة علمية'));
-      expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
-      expect(prompt, contains('بالعربية'));
-    });
-  });
-
-  group('الافتراضي', () {
-    test('مشروع جديد: auto، واللغة من نص الفكرة', () {
-      expect(Project.create('Calc', 'A calculator').uiLang, 'auto');
-      expect(Project.create('Calc', 'A calculator').arabicUi, isFalse);
-      expect(Project.create('آلة', 'آلة حاسبة').arabicUi, isTrue);
-    });
-
-    test('عنوان عربي وفكرة إنجليزية: عربية، لأن العنوان جزء من الطلب', () {
-      expect(Project.create('آلة حاسبة', 'A calculator').arabicUi, isTrue);
+    test('مطالبة مراجعة الجودة بلغة المشروع', () {
+      appLanguage = 'ar';
+      final prompt = reviewNotesPrompt(Project.create('Calc', 'A calculator'));
+      expect(prompt, contains('لغة هذا المشروع كلها عربية واحدة'));
     });
   });
 

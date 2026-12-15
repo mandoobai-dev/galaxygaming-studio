@@ -453,14 +453,37 @@ class _ProjectPageState extends State<ProjectPage>
       if (!mounted) return;
     }
     if (run == null) {
-      if (!mounted) return;
+      // سير العمل مقيَّد بـpaths: كوميت بلا تغيير في مجلد المشروع لا يشغّله.
+      // نشغّله يدويًّا بدلًا من التوقف عند «لا يوجد تشغيل».
+      final wfName = plan.workflowPath.split('/').last;
       setState(() {
-        _buildBusy = false;
-        _buildPhase = 'norun';
-        _buildMsg =
-            tr('سُجّل الكوميت، لكن لم يظهر أي تشغيل خلال ٩٠ ثانية. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف .github/workflows/build-apk.yml على الفرع main.');
+        _buildPhase = 'queued';
+        _buildMsg = tr('لم يظهر تشغيل للكوميت — أشغّل سير العمل $wfName يدويًّا…');
       });
-      return;
+      var dispatched = false;
+      try {
+        await client.dispatchWorkflow(repo, wfName);
+        dispatched = true;
+      } catch (_) {}
+      if (dispatched) {
+        for (var i = 0; i < 15 && run == null; i++) {
+          await Future<void>.delayed(const Duration(seconds: 6));
+          if (!mounted) return;
+          try {
+            final list = await client.runs(repo, branch: 'main');
+            if (list.isNotEmpty) run = list.first;
+          } catch (_) {}
+        }
+      }
+      if (run == null) {
+        if (!mounted) return;
+        setState(() {
+          _buildBusy = false;
+          _buildPhase = 'norun';
+          _buildMsg = tr('لم يظهر أي تشغيل ولم أقدر أشغّل $wfName يدويًّا. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف ${plan.workflowPath} على الفرع main.');
+        });
+        return;
+      }
     }
 
     setState(() {
@@ -1274,6 +1297,7 @@ class _ProjectPageState extends State<ProjectPage>
           ],
           const SizedBox(height: 14),
           _PublishCard(
+            arabic: _p.isArabicOutput,
             pack: buildPublishPack(
               _p,
               privateRepo: app.settings.github.privateRepo,
@@ -2437,7 +2461,10 @@ class _ManifestCard extends StatelessWidget {
 /// لا تنشر شيئًا بنفسها: تنسخ أو تفتح ورقة المشاركة فيُختار التطبيق بيد المستخدم.
 class _PublishCard extends StatelessWidget {
   final PublishPack pack;
-  const _PublishCard({required this.pack});
+
+  /// لغة المشروع الواحدة: تُعرض كتلة ملخّص واحدة فقط.
+  final bool arabic;
+  const _PublishCard({required this.pack, this.arabic = true});
 
   @override
   Widget build(BuildContext context) {
@@ -2465,13 +2492,12 @@ class _PublishCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            tr('ملخّص عربي، ملخّص إنجليزي، ونص جاهز للنسخ إلى فيسبوك. ' 'التطبيق لا ينشر تلقائيًا ولا يقرأ التعليقات — أنت من ينشر.'),
+            tr('ملخّص بلغة المشروع، ونص جاهز للنسخ إلى فيسبوك. ' 'التطبيق لا ينشر تلقائيًا ولا يقرأ التعليقات — أنت من ينشر.'),
             style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 10),
-          _publishBlock(tr('الملخّص بالعربية'), pack.summaryAr),
-          const SizedBox(height: 10),
-          _publishBlock('Summary in English', pack.summaryEn),
+          // لغة واحدة للمشروع: كتلة ملخّص واحدة بلغة المشروع، لا لغتين.
+          _publishBlock(tr('الملخّص'), arabic ? pack.summaryAr : pack.summaryEn),
           const SizedBox(height: 10),
           _publishBlock(tr('نص جاهز لفيسبوك'), pack.facebookPost),
           if (pack.accessNote.isNotEmpty) ...[

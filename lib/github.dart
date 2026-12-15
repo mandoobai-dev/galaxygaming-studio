@@ -501,6 +501,11 @@ class GitHubClient {
     if (tj is! Map || tj['sha'] is! String) {
       throw ApiException(tr('تعذّر بناء الشجرة.'));
     }
+    // لا كوميت فارغ: لو الشجرة مطابقة لشجرة الفرع فما في شيء يتغيّر،
+    // والكوميت الفارغ لا يشغّل سير العمل (مقيَّد بـpaths) فينتظر المستخدم عبثًا.
+    if (parent != null && baseTree != null && tj['sha'] == baseTree) {
+      return parent;
+    }
 
     final commitRes = await transport.post(
       '$apiBase/repos/$repo/git/commits',
@@ -552,6 +557,20 @@ class GitHubClient {
   }
 
   /// التشغيل اللي طلع من كوميتنا وبسير العمل الخاص بنا، لا أي تشغيل في المستودع.
+  /// تشغيل سير العمل يدويًّا. لازم حين لا يولّد الكوميت تشغيلًا تلقائيًّا:
+  /// سير العمل مقيَّد بـpaths، فكوميت بلا تغيير في مجلد المشروع لا يشغّله.
+  Future<void> dispatchWorkflow(String repo, String workflowFile,
+      {String ref = 'main'}) async {
+    final r = await transport.post(
+        '$apiBase/repos/$repo/actions/workflows/$workflowFile/dispatches',
+        _headers,
+        jsonEncode({'ref': ref}));
+    if (r.status != 204 && (r.status < 200 || r.status >= 300)) {
+      throw ApiException(
+          tr('تعذّر تشغيل سير العمل $workflowFile يدويًّا (HTTP ${r.status}).'));
+    }
+  }
+
   Future<RunInfo?> runForCommit(
     String repo, {
     required String sha,

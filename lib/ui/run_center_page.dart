@@ -288,13 +288,35 @@ class _RunCenterPageState extends State<RunCenterPage> {
       } catch (_) {}
     }
     if (run == null) {
-      if (!mounted) return;
+      // سير العمل مقيَّد بـpaths: كوميت بلا تغيير في مجلد المشروع لا يشغّله.
+      final wfName = plan.workflowPath.split('/').last;
       setState(() {
-        _buildPhase = 'norun';
-        _buildMsg =
-            tr('سُجّل الكوميت، لكن لم يظهر أي تشغيل خلال ٩٠ ثانية. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف .github/workflows/build-apk.yml على الفرع main.');
+        _buildPhase = 'queued';
+        _buildMsg = tr('لم يظهر تشغيل للكوميت — أشغّل سير العمل $wfName يدويًّا…');
       });
-      return;
+      var dispatched = false;
+      try {
+        await client.dispatchWorkflow(workRepo, wfName);
+        dispatched = true;
+      } catch (_) {}
+      if (dispatched) {
+        for (var i = 0; i < 15 && run == null; i++) {
+          await Future<void>.delayed(const Duration(seconds: 6));
+          if (!mounted) return;
+          try {
+            final list = await client.runs(workRepo, branch: 'main');
+            if (list.isNotEmpty) run = list.first;
+          } catch (_) {}
+        }
+      }
+      if (run == null) {
+        if (!mounted) return;
+        setState(() {
+          _buildPhase = 'norun';
+          _buildMsg = tr('لم يظهر أي تشغيل ولم أقدر أشغّل $wfName يدويًّا. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف ${plan.workflowPath} على الفرع main.');
+        });
+        return;
+      }
     }
     if (!mounted) return;
     setState(() {

@@ -95,7 +95,7 @@ class ProjectManifest {
       });
 
   /// النص اللي بينحط بمطالبة القسم: الخانات اللي بيقرأها بس.
-  String promptBlock(String deptId) {
+  String promptBlock(String deptId, {bool arabic = true}) {
     final read = readsFor(deptId);
     final b = StringBuffer();
     final filled = [
@@ -123,7 +123,11 @@ class ProjectManifest {
       b.writeln('}');
       b.writeln('MANIFEST>>>');
       // l10n:content
-      b.writeln('القيم قصيرة (سطر أو سطرين لكل خانة)، وبالعربية. البلوك ما بينكتب للمستخدم.');
+      b.writeln(arabic
+          // l10n:content — مطالبة مزوّد
+          ? 'القيم قصيرة (سطر أو سطرين لكل خانة)، وبلغغة المشروع نفسها (عربية). البلوك ما بينكتب للمستخدم.'
+          // l10n:content — مطالبة مزوّد
+          : 'Values are short (a line or two per slot), in the project language (English). The block is never shown to the user.');
     }
     return b.toString();
   }

@@ -187,19 +187,18 @@ const String codeFilesInstruction = '''
 /// لغة التقرير من **لغة الطلب** (عنوان المشروع وفكرته)، لا من لغة واجهة
 /// الاستوديو: طلب بالإنجليزية وواجهة عربية يجب أن يخرج تقريره إنجليزيًّا.
 /// وبلا حروف في الطلب نتبع لغة الواجهة.
-String reportLanguageLine(Project p) => requestIsArabic(p)
+String reportLanguageLine(Project p) => p.isArabicOutput
     // l10n:content — مطالبة مزوّد، ليست نص واجهة.
-    ? 'اكتب هذا التقرير بالعربية الفصحى، بلا كلمات عامية.'
-    : 'Write this report in English.';
+    ? 'لغة هذا المشروع كلها عربية واحدة، محفوظة مع المشروع: اكتب كل مخرجاتك بالعربية الفصحى وحدها. '
+        'لا كلمات إنجليزية، ولا عنوان إنجليزي مع وصف عربي، ولا فقرة بلغة ثانية، '
+        'ولا نسخة ثنائية اللغة، ولا قائمة متجر بلغتين. الأسماء الرسمية للمنتجات تُترك كما هي فقط عند الضرورة.'
+    // l10n:content — مطالبة مزوّد، ليست نص واجهة.
+    : 'The whole project has one language, stored with it: English. Write every part of your output in English only. '
+        'No Arabic words, no English title with an Arabic description, no block in another language, '
+        'no bilingual version, no bilingual store listing. Keep official product names as they are.';
 
-/// هل طلب صاحب المشروع مكتوب بالعربية؟ (العنوان + الفكرة)
-bool requestIsArabic(Project p) {
-  final t = '${p.title} ${p.idea}';
-  final ar = RegExp(r'[\u0600-\u06FF]').allMatches(t).length;
-  final lat = RegExp(r'[A-Za-z]').allMatches(t).length;
-  if (ar == 0 && lat == 0) return !isEnglish;
-  return ar >= lat;
-}
+/// هل لغة المشروع عربية؟ تُقرأ من إعداد المشروع المحفوظ، لا تُستنتج لكل قسم.
+bool requestIsArabic(Project p) => p.isArabicOutput;
 
 /// لغة واجهة التطبيق الناتج: من طلب صاحب المشروع لا من لغة الاستوديو.
 // l10n:content — مطالبة مزوّد، ليست نص واجهة.
@@ -272,7 +271,8 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     }
   }
 
-  final manifestBlock = p.manifest.promptBlock(d.id);
+  final manifestBlock =
+      p.manifest.promptBlock(d.id, arabic: p.isArabicOutput);
   if (manifestBlock.trim().isNotEmpty) {
     b.writeln();
     b.writeln(manifestBlock);
@@ -428,7 +428,8 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
     b.writeln(profileFor(p.type).sheetPromptLabel);
     b.writeln(p.styleSheet.trim());
   }
-  final manifestBlock = p.manifest.promptBlock(d.id);
+  final manifestBlock =
+      p.manifest.promptBlock(d.id, arabic: p.isArabicOutput);
   if (manifestBlock.trim().isNotEmpty) {
     b.writeln();
     b.writeln(manifestBlock);
