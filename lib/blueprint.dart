@@ -134,6 +134,25 @@ class Blueprint {
         'الشاشات بالترتيب: ${screens.map((s) => '${s.name} (${s.purpose})').join(' ← ')}.',
       ].join(' ');
 
+  /// واجهة ملف السمة بالحرف — تُعطى لكل قسم يكتب كودًا، فلا يخترع عضوًا
+  /// غير موجود (AppTheme.light/dark كانت اختراعًا). مشتقّة من نفس القيم.
+  String themeInterface() {
+    final colors = [primary, ...palette];
+    final b = StringBuffer();
+    b.writeln('class AppTheme {');
+    b.writeln('  static const Color primary; // ${colors.first}');
+    for (var i = 0; i < colors.length && i < 4; i++) {
+      b.writeln('  static const Color color$i; // ${colors[i]}');
+    }
+    b.writeln('  static const double radius; // $radius');
+    b.writeln('  static const double gap; // $spacing');
+    b.writeln('  static const String direction; // \"$direction\"');
+    // l10n:content — واجهة كود مولَّد
+    b.writeln('  static ThemeData theme(); // السمة الوحيدة الجاهزة');
+    b.writeln('}');
+    return b.toString().trimRight();
+  }
+
   /// ملف السمة الواحد الذي تستورده كل الشاشات.
   String themeFile() {
     final colors = [primary, ...palette];

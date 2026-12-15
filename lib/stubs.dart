@@ -18,6 +18,7 @@ enum CompletenessKind {
   unusedSettings,
   neverFilled,
   deadCode,
+  unknownImport,
 }
 
 /// نقص واحد، بمكانه في الملفات، وبكلام عربي صريح.
@@ -313,8 +314,25 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     }
   }
 
+  // ٩) استيراد حزمة ليست في pubspec: الموديل يخترع حزمًا، والبناء يسقط عند analyze.
+  final pkgRe = RegExp(r"^\s*import\s+['\x22]package:([A-Za-z0-9_]+)/");
+  for (final e in dart.entries) {
+    final lines = e.value.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final m = pkgRe.firstMatch(lines[i]);
+      if (m == null) continue;
+      final pkg = m.group(1)!;
+      if (pkg == 'flutter') continue;
+      if (deps.contains(pkg)) continue;
+      issues.add(CompletenessIssue(CompletenessKind.unknownImport, e.key, i + 1,
+          // l10n:content
+          'استيراد حزمة «$pkg» غير موجودة في pubspec.yaml'));
+    }
+  }
+
   return issues;
 }
+
 
 List<String> _plannedScreens(String design) {
   final out = <String>[];

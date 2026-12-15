@@ -109,4 +109,44 @@ void main() {
     expect(s, contains('الرئيسية'));
     expect(s, contains('الإضافة'));
   });
+
+  test('المخطط يبقى بعد كل تعديل على المشروع — لا يُمحى بتشغيل قسم', () {
+    final base = Project(
+      id: 'p2',
+      title: 'مذكرة',
+      idea: 'ملاحظات',
+      createdAt: DateTime.utc(2026, 1, 1),
+      stages: const [
+        StageRun(deptId: 'design'),
+        StageRun(deptId: 'code'),
+      ],
+    ).withBlueprint(_sample(), approved: true);
+
+    void keeps(Project p, String what) {
+      expect(p.blueprint, isNotNull, reason: 'المخطط ضاع بعد $what');
+      expect(p.blueprintApproved, isTrue, reason: 'الاعتماد ضاع بعد $what');
+    }
+
+    keeps(base.withStage(const StageRun(deptId: 'code', status: StageStatus.done)), 'withStage');
+    keeps(base.withStyleSheet('ورقة'), 'withStyleSheet');
+    keeps(base.withDirection('code', 'توجيه'), 'withDirection');
+    keeps(base.withLang('en'), 'withLang');
+    keeps(base.withUiLang('en'), 'withUiLang');
+    keeps(base.withFallbackOn(false), 'withFallbackOn');
+    keeps(base.cleared(), 'cleared');
+  });
+
+  test('واجهة ملف السمة المعلنة تطابق ما يكتبه الملف فعلًا', () {
+    final b = _sample();
+    final iface = b.themeInterface();
+    final file = b.themeFile();
+    // كل عضو معلن موجود في الملف، ولا عضو في الملف غير معلن.
+    for (final member in ['primary', 'color0', 'color1', 'color2', 'color3', 'radius', 'gap', 'direction', 'theme()']) {
+      expect(iface, contains(member), reason: 'الواجهة تنقصها $member');
+      expect(file, contains(member), reason: 'الملف ينقصه $member');
+    }
+    expect(iface, isNot(contains('light')));
+    expect(iface, isNot(contains('dark')));
+    expect(file, isNot(contains('light()')));
+  });
 }

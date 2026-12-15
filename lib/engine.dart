@@ -189,6 +189,18 @@ const String codeFilesInstruction = '''
 وابقِ main.dart يشتغل. لا تكتب مسار الملف داخل بلوك الكود ولا في سطر المعلومات بعده.
 ''';
 
+/// قاعدة الاستيراد: لا حزمة إلا ما في pubspec. أي استيراد مخترع يُسقط البناء.
+// l10n:content — مطالبة مزوّد
+const String importsRule = '''
+الاستيرادات — قاعدة صارمة:
+- المسموح فقط: dart:core وdart:math وdart:convert وdart:async وdart:collection وdart:typed_data،
+  وpackage:flutter/… (material وwidgets وservices وfoundation).
+- ممنوع أي package آخر: لا package:path ولا package:provider ولا package:hive ولا غيرها،
+  لأنها غير مذكورة في pubspec.yaml ولن تُبنى.
+- إن احتجت وظيفة من حزمة غير مسموحة، نفّذها بنفسك بكود Dart عادي (مسار، تخزين، حالة) بلا حزمة.
+- لا تكتب استيرادًا لملف غير موجود في مخرجك.
+''';
+
 /// يستخرج أول كائن JSON من نص الموديل (قد يكون محاطًا بكلام أو سياج كود).
 Map<String, dynamic>? extractJsonObject(String text) {
   final start = text.indexOf('{');
@@ -453,6 +465,8 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   if (d.id == 'code') {
     b.writeln();
     b.writeln(codeFilesInstruction);
+    b.writeln();
+    b.writeln(importsRule);
   }
   b.writeln();
   b.writeln(reportLanguageLine(p));
@@ -461,6 +475,12 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     b.writeln(p.blueprint!.summary);
     // l10n:content — مطالبة مزوّد
     b.writeln('استورد الشكل من lib/theme/app_theme.dart، ولا تكتب ألوانًا ولا أنصاف أقطار من عندك.');
+    // l10n:content — مطالبة مزوّد: الواجهة بالحرف، لا اختراع
+    b.writeln('هذه واجهة الملف بالحرف، وما عداها غير موجود:');
+    b.writeln(p.blueprint!.themeInterface());
+    // l10n:content — مطالبة مزوّد
+    b.writeln('استعمل AppTheme.theme() وحدها للسمة. لا تكتب AppTheme.light() ولا AppTheme.dark() '
+        'ولا أي عضو آخر لم يُذكر أعلاه — لن يُبنى الكود إن اخترعت عضوًا.');
   }
   if (uiWritingDepartments.contains(d.id)) {
     b.writeln(uiLanguageLine(p));

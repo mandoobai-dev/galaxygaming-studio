@@ -77,6 +77,9 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'البناء متوقف': 'Build is on hold',
+  'بانتظار شرط': 'Waiting for a condition',
+  'البناء متوقف — راجع السبب أعلاه': 'Build is on hold — see the reason above',
   'الشاشة ناقصة، وما في حصة عند المزوّد لإصلاحها الآن — البناء متوقف، ولم يُسلَّم تطبيقًا ناقصًا.': 'The screen is incomplete and there is no provider quota to fix it now — the build stopped, and no half-finished app was handed over.',
   'يفتحها: مفتاح مزوّد آخر من شاشة «المفاتيح»، أو الانتظار إلى الغد حين تتجدّد الحصة المجانية.': 'What unblocks it: another provider key from the Keys screen, or waiting until tomorrow when the free quota renews.',
   'داكن هادئ': 'Calm dark',

@@ -255,12 +255,39 @@ class _ProjectPageState extends State<ProjectPage>
   String _releaseUrl = '';
   String _debugPlayPackUrl = '';
   bool _buildBusy = false;
+  String _lastGateMsg = '';
   bool _packBusy = false;
   String _packMsg = '';
 
-  bool get _canBuild {
+  bool get _codeReady {
     final code = _p.stages.where((s) => s.deptId == 'code');
     return code.isNotEmpty && code.first.status == StageStatus.done;
+  }
+
+  /// سبب إيقاف البناء محسوبًا من الحالة الآن، لا مخزَّنًا من محاولة سابقة.
+  /// اعتماد المخطط أو إدخال التوكن يزيل السبب فورًا، بلا إعادة تحميل الصفحة.
+  String _blockReason(GitHubConfig gh) {
+    if (!gh.ready) return tr('يلزم توكن ومستودع في «المفاتيح» أولًا.');
+    if (gh.workRepoEffective.isEmpty) {
+      return tr('لا يوجد مستودع عمل. أدخل اسم المستودع في «المفاتيح».');
+    }
+    if (_p.blueprint == null || !_p.blueprintApproved) {
+      return tr('قبل البناء: اقترح المخطط واعتمده من بطاقة «المخطط» في هذه الصفحة — بطاقة واحدة تحدّد الشكل والشاشات.');
+    }
+    final pre = buildPreflight(_p);
+    if (pre.isNotEmpty) return pre.join(' ');
+    if (!_codeReady) return tr('يجب أن ينتهي قسم البرمجة أولًا');
+    return '';
+  }
+
+  /// بعد أي تغيير في الحالة قد يرفع الإيقاف: لا نُبقي «فشل» قديمًا على الشاشة.
+  void _clearBlocked() {
+    if (_buildPhase == 'blocked' || _buildPhase == 'failed') {
+      if (_buildPhase == 'blocked' || _buildMsg == _lastGateMsg) {
+        _buildPhase = 'idle';
+        _buildMsg = '';
+      }
+    }
   }
 
   /// بلاغ عن مخرج مولّد: ينحفظ على الجهاز، والتطبيق يقول بصراحة إنه ما بيرسله
@@ -338,38 +365,18 @@ class _ProjectPageState extends State<ProjectPage>
     final gh = app.settings.github;
     // كل بناء يبدأ من زر صاحبه: إصلاح تلقائي واحد فقط لكل بناء.
     if (!retry) _autoFixPasses = 0;
-    if (!gh.ready) {
+    // كل إيقاف سببه حالة قابلة للتغيير: يُعرض محسوبًا لا مخزَّنًا، فيزول بزواله.
+    final blocked = _blockReason(gh);
+    if (blocked.isNotEmpty) {
       setState(() {
-        _buildPhase = 'failed';
-        _buildMsg = tr('يلزم توكن ومستودع في «المفاتيح» أولًا.');
-      });
-      return;
-    }
-    var workRepo = gh.workRepoEffective;
-    if (workRepo.isEmpty) {
-      setState(() {
-        _buildPhase = 'failed';
-        _buildMsg = tr('لا يوجد مستودع عمل. أدخل اسم المستودع في «المفاتيح».');
-      });
-      return;
-    }
-    // لا كود قبل اعتماد المخطط.
-    if (_p.blueprint == null || !_p.blueprintApproved) {
-      setState(() {
-        _buildPhase = 'failed';
-        _buildMsg = tr('قبل البناء: اقترح المخطط واعتمده من بطاقة «المخطط» في هذه الصفحة — بطاقة واحدة تحدّد الشكل والشاشات.');
-      });
-      return;
-    }
-    final pre = buildPreflight(_p);
-    if (pre.isNotEmpty) {
-      setState(() {
-        _buildPhase = 'failed';
-        _buildMsg = pre.join(' ');
+        _buildPhase = 'blocked';
+        _buildMsg = '';
+        _lastGateMsg = blocked;
         _buildLog = '';
       });
       return;
     }
+    var workRepo = gh.workRepoEffective;
     final codeOutput =
         _p.stages.firstWhere((s) => s.deptId == 'code').output;
     final plan = planRepoFiles(codeOutput, _p.repoSlug,
@@ -1070,7 +1077,10 @@ class _ProjectPageState extends State<ProjectPage>
     final next = _p.withFallbackOn(!_p.fallbackOn);
     await app.upsertProject(next);
     if (!mounted) return;
-    setState(() => _p = next);
+    setState(() {
+      _p = next;
+      _clearBlocked();
+    });
   }
 
 
@@ -1089,6 +1099,7 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _p = next;
       _blueprintBusy = false;
+      _clearBlocked();
     });
   }
 
@@ -1097,7 +1108,10 @@ class _ProjectPageState extends State<ProjectPage>
     final next = _p.withBlueprint(b, approved: true);
     await app.upsertProject(next);
     if (!mounted) return;
-    setState(() => _p = next);
+    setState(() {
+      _p = next;
+      _clearBlocked();
+    });
   }
 
   Future<void> _unapproveBlueprint() async {
@@ -1284,6 +1298,19 @@ class _ProjectPageState extends State<ProjectPage>
             ),
           ),
           const SizedBox(height: 12),
+          _BlueprintCard(
+            blueprint: _p.blueprint,
+            approved: _p.blueprintApproved,
+            busy: _blueprintBusy,
+            onSuggest: _suggestBlueprint,
+            onApprove: () {
+              final b = _p.blueprint;
+              if (b != null) _approveBlueprint(b);
+            },
+            onUnapprove: _unapproveBlueprint,
+            onEdit: (b) {},
+          ),
+          const SizedBox(height: 12),
           _SharedCard(
             type: _p.type,
             styleCtrl: _styleCtrl,
@@ -1384,7 +1411,9 @@ class _ProjectPageState extends State<ProjectPage>
             lastBuild: _lastBuildLine,
             log: _buildLog,
             busy: _buildBusy,
-            canBuild: _canBuild,
+            canBuild: _codeReady && _blockReason(app.settings.github).isEmpty,
+            codeReady: _codeReady,
+            blockReason: _blockReason(app.settings.github),
             repoReady: app.settings.github.ready,
             repoName: app.settings.github.workRepoEffective,
             notice: _repoNotice,
@@ -1421,19 +1450,6 @@ class _ProjectPageState extends State<ProjectPage>
                   : 'https://github.com/${app.settings.github.workRepoEffective}',
               releaseUrl: _releaseUrl,
             ),
-          ),
-          const SizedBox(height: 14),
-          _BlueprintCard(
-            blueprint: _p.blueprint,
-            approved: _p.blueprintApproved,
-            busy: _blueprintBusy,
-            onSuggest: _suggestBlueprint,
-            onApprove: () {
-              final b = _p.blueprint;
-              if (b != null) _approveBlueprint(b);
-            },
-            onUnapprove: _unapproveBlueprint,
-            onEdit: (b) {},
           ),
           const SizedBox(height: 18),
           for (final stage in _p.stages) ...[
@@ -1899,6 +1915,12 @@ class _BuildCard extends StatelessWidget {
   final String log;
   final bool busy;
   final bool canBuild;
+
+  /// سبب الإيقاف الآن — يُعرض بلا تخزين، فيزول حين يزول سببه.
+  final String blockReason;
+
+  /// هل انتهى قسم البرمجة؟ يحدّد نص الزر حين يتوقف البناء.
+  final bool codeReady;
   final bool repoReady;
   final String repoName;
 
@@ -1920,6 +1942,8 @@ class _BuildCard extends StatelessWidget {
     required this.log,
     required this.busy,
     required this.canBuild,
+    this.blockReason = '',
+    this.codeReady = false,
     required this.repoReady,
     required this.repoName,
     this.notice = '',
@@ -1936,6 +1960,7 @@ class _BuildCard extends StatelessWidget {
       'analyzing' => (kAccent, tr('يصلح الكود')),
       'done' => (kGreen, tr('انتهى')),
       'failed' => (kRed, tr('فشل')),
+      'blocked' => (kAmber, tr('بانتظار شرط')),
       'norun' => (kRed, tr('لا يوجد تشغيل')),
       _ => (const Color(0xFF5B6673), tr('لم يبدأ')),
     };
@@ -1994,7 +2019,13 @@ class _BuildCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(lastBuild, style: const TextStyle(fontSize: 11, color: kDim)),
           ],
-          if (message.isNotEmpty) ...[
+          if (blockReason.isNotEmpty && phase != 'done') ...[
+            const SizedBox(height: 8),
+            Text(blockReason,
+                style: const TextStyle(
+                    fontSize: 12, color: kAmber, height: 1.6)),
+          ],
+          if (message.isNotEmpty && message != blockReason) ...[
             const SizedBox(height: 8),
             Text(message,
                 style: TextStyle(
@@ -2062,7 +2093,11 @@ class _BuildCard extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: (!canBuild || busy) ? null : onBuild,
             icon: const Icon(Icons.cloud_upload_rounded, size: 18),
-            label: Text(canBuild ? tr('ابنِ على GitHub') : tr('يجب أن ينتهي قسم البرمجة أولًا')),
+            label: Text(canBuild
+                ? tr('ابنِ على GitHub')
+                : codeReady
+                    ? tr('البناء متوقف')
+                    : tr('يجب أن ينتهي قسم البرمجة أولًا')),
           ),
         ],
       ),
@@ -2792,9 +2827,13 @@ class _BlueprintCard extends StatelessWidget {
                       border: Border.all(color: kLine),
                     ),
                   ),
-                const Spacer(),
-                Text('${tr('زوايا')} ${b.radius} · ${tr('تباعد')} ${b.spacing}',
-                    style: const TextStyle(fontSize: 10.5, color: kDim)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('${tr('زوايا')} ${b.radius} · ${tr('تباعد')} ${b.spacing}',
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10.5, color: kDim)),
+                ),
               ],
             ),
             const SizedBox(height: 8),
