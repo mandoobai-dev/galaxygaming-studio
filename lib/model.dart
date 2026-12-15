@@ -549,7 +549,7 @@ String stageStatusLabel(StageStatus s) => switch (s) {
       StageStatus.pending => tr('بالانتظار'),
       StageStatus.running => tr('قيد التشغيل'),
       StageStatus.done => tr('انتهى'),
-      StageStatus.failed => tr('وقف'),
+      StageStatus.failed => tr('متوقّف'),
     };
 
 class StageRun {

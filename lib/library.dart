@@ -100,7 +100,7 @@ const List<AssetEntry> assetLibrary = [
     attribution: true,
     category: AssetCategory.art2d,
     // l10n:data
-    note: 'أيقونات خطية نظيفة؛ ISC بيطلب إبقاء نص الترخيص.',
+    note: 'أيقونات خطية نظيفة؛ ISC يتطلّب إبقاء نص الترخيص.',
   ),
   AssetEntry(
     name: 'Material Icons / Symbols',
@@ -162,7 +162,7 @@ const List<AssetEntry> assetLibrary = [
     attribution: false,
     category: AssetCategory.fonts,
     // l10n:data
-    note: 'خط عربي حديث بلا أسنان، مناسب للواجهات والأرقام.',
+    note: 'خط عربي حديث بلا حواف زخرفية (sans-serif)، مناسب للواجهات والأرقام.',
   ),
   AssetEntry(
     name: 'Tajawal',
@@ -196,7 +196,7 @@ const List<AssetEntry> assetLibrary = [
     attribution: true,
     category: AssetCategory.templates,
     // l10n:data
-    note: 'محرّك ألعاب 2D لـFlutter؛ MIT بيطلب إبقاء نص الترخيص.',
+    note: 'محرّك ألعاب 2D لـFlutter؛ MIT يتطلّب إبقاء نص الترخيص.',
   ),
 ];
 

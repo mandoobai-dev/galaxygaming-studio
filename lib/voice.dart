@@ -108,7 +108,7 @@ String codeSummary(String text) {
       .take(4)
       .join(tr('، '));
   final b = StringBuffer(tr('هذا الجواب كود، فسأقول ملخّصًا صوتيًّا بدل قراءته كاملًا. '));
-  b.write(tr('فيه حوالي $lines سطر. '));
+  b.write(tr('يحتوي على نحو ${lines} سطرًا. '));
   if (firstFile.isNotEmpty) b.write(tr('الملفات المذكورة: $firstFile. '));
   b.write(tr('افتح النص وراجعه.'));
   return b.toString();

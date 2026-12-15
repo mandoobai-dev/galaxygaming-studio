@@ -169,7 +169,7 @@ class _ProjectPageState extends State<ProjectPage>
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _packMsg = tr('ما قدرت أجهّز الحزمة: $e');
+        _packMsg = tr('تعذّر تجهيز الحزمة: ${e}');
       });
     } finally {
       if (mounted) setState(() => _packBusy = false);
@@ -281,7 +281,7 @@ class _ProjectPageState extends State<ProjectPage>
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  tr('يُحفظ البلاغ على هذا الهاتف فقط. ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا مستقبل للبلاغات. ' 'لو المخرج نفسه غير لائق، امسحه من نفس المشروع.'),
+                  tr('يُحفظ البلاغ على هذا الهاتف فقط، ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا جهة تستقبله. وإذا كان المخرج نفسه غير لائق، فامسحه من المشروع نفسه.'),
                   style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
                 ),
               ],
@@ -323,7 +323,7 @@ class _ProjectPageState extends State<ProjectPage>
     if (!gh.ready) {
       setState(() {
         _buildPhase = 'failed';
-        _buildMsg = tr('لا يوجد توكن أو مستودع — أدخلهما في المفاتيح أولًا.');
+        _buildMsg = tr('يلزم توكن ومستودع في «المفاتيح» أولًا.');
       });
       return;
     }
@@ -608,17 +608,17 @@ class _ProjectPageState extends State<ProjectPage>
                         style: const TextStyle(fontSize: 12.5, height: 1.5)),
                   ),
                 const SizedBox(height: 6),
-                Text(tr('يمكنك المتابعة، لكن اعلم أن الخطة ستكون بلا أساس كامل.'),
+                Text(tr('يمكنك المتابعة، لكن اعلم أن الخطة لن تكون قائمة على أساس كامل.'),
                     style: TextStyle(fontSize: 11, color: kAmber, height: 1.5)),
               ],
             ),
             actions: [
               TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text(tr('رجّعني'))),
+                  child: Text(tr('رجوع'))),
               FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: Text(tr('كمّل'))),
+                  child: Text(tr('متابعة'))),
             ],
           ),
         );
@@ -974,7 +974,7 @@ class _ProjectPageState extends State<ProjectPage>
             icon: const Icon(Icons.cloud_upload_outlined),
           ),
           IconButton(
-            tooltip: tr('أعد من الأول'),
+            tooltip: tr('أعِد من البداية'),
             onPressed: _running ? null : _reset,
             icon: const Icon(Icons.restart_alt_rounded),
           ),
@@ -1158,7 +1158,7 @@ class _ProjectPageState extends State<ProjectPage>
             Text(tr('جولات المراجعة'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text(tr('تكتب الجودة ملاحظات لكل قسم، ولا يعدّل كل قسم إلا على ملاحظاته هو. وتحت كل جولة: قبل كل قسم وبعده.'),
+            Text(tr('تكتب الجودة ملاحظات لكل قسم، ولا يعدّل كل قسم إلا على ملاحظاته هو. وتحت كل جولة: مخرج كل قسم قبل المراجعة وبعدها.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
             const SizedBox(height: 8),
@@ -1236,7 +1236,7 @@ class _ProjectPageState extends State<ProjectPage>
             Text(tr('النسخ المحفوظة'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text(tr('كل إعادة بناء تُحفظ هنا قبل أن تتغيّر — ارجع إلى أي نسخة إذا كان ما بعدها أفضل.'),
+            Text(tr('تُحفظ هنا نسخة من كل إعادة بناء قبل أن تتغيّر — ارجع إلى أي نسخة إذا كانت التي بعدها أفضل.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
             const SizedBox(height: 8),
@@ -1314,7 +1314,7 @@ class _StageCard extends StatelessWidget {
       StageStatus.pending => (const Color(0xFF5B6673), tr('بالانتظار')),
       StageStatus.running => (kAccent, tr('قيد التشغيل')),
       StageStatus.done => (kGreen, tr('انتهى')),
-      StageStatus.failed => (kRed, tr('وقف')),
+      StageStatus.failed => (kRed, tr('متوقّف')),
     };
 
     return Container(
@@ -1417,7 +1417,7 @@ class _StageCard extends StatelessWidget {
                   _Meta(text: tr('${(stage.ms / 1000).toStringAsFixed(1)} ث')),
                 // الرد المقطوع يُكمَل على أكثر من مرة — نقولها له بصراحة.
                 if (stage.passes > 1)
-                  _Meta(text: tr('اكتمل الرد على ${stage.passes} مرات')),
+                  _Meta(text: tr('اكتمل الرد في ${stage.passes} جولات')),
               ],
             ),
           ],
@@ -1512,7 +1512,7 @@ class _StageCard extends StatelessWidget {
                               ClipboardData(text: stage.output));
                           if (!context.mounted) return;
                           ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(tr('اننسخ'))));
+                              SnackBar(content: Text(tr('نسخ'))));
                         },
                         icon: const Icon(Icons.copy_rounded, size: 16),
                         label: Text(tr('انسخ')),
@@ -1581,14 +1581,14 @@ class _BuildCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (phase) {
-      'commit' => (kAccent, tr('يكتب الكود')),
+      'commit' => (kAccent, tr('قيد الكتابة')),
       'queued' => (kAccent, tr('بالانتظار')),
-      'building' => (kAccent, tr('يبني')),
+      'building' => (kAccent, tr('قيد البناء')),
       'analyzing' => (kAccent, tr('يصلح الكود')),
       'done' => (kGreen, tr('انتهى')),
       'failed' => (kRed, tr('فشل')),
       'norun' => (kRed, tr('لا يوجد تشغيل')),
-      _ => (const Color(0xFF5B6673), tr('ما بدأ')),
+      _ => (const Color(0xFF5B6673), tr('لم يبدأ')),
     };
 
     return Container(
@@ -1638,7 +1638,7 @@ class _BuildCard extends StatelessWidget {
           Text(
             repoReady
                 ? tr('المستودع: $repoName')
-                : tr('لا يوجد مستودع أو توكن — أدخلهما في «المفاتيح».'),
+                : tr('يلزم توكن ومستودع في «المفاتيح» أولًا.'),
             style: const TextStyle(fontSize: 11, color: kDim),
           ),
           if (message.isNotEmpty) ...[
@@ -1671,7 +1671,7 @@ class _BuildCard extends StatelessWidget {
                 await Clipboard.setData(ClipboardData(text: log));
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(tr('اننسخ السجل'))));
+                    .showSnackBar(SnackBar(content: Text(tr('نسخ السجل'))));
               },
               icon: const Icon(Icons.copy_rounded, size: 16),
               label: Text(tr('انسخ السجل')),
@@ -1690,7 +1690,7 @@ class _BuildCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(tr('رابط الـAPK'),
+                  Text(tr('رابط APK'),
                       style: TextStyle(fontSize: 11, color: kDim)),
                   const SizedBox(height: 4),
                   SelectableText(apkUrl,
@@ -1702,7 +1702,7 @@ class _BuildCard extends StatelessWidget {
                         await Clipboard.setData(ClipboardData(text: apkUrl));
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(tr('اننسخ الرابط'))));
+                            SnackBar(content: Text(tr('نسخ الرابط'))));
                       },
                       icon: const Icon(Icons.copy_rounded, size: 16),
                       label: Text(tr('انسخ الرابط')),
@@ -1877,7 +1877,7 @@ class _SharedCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: kRed.withValues(alpha: 0.3)),
               ),
-              child: Text(tr('بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. ' 'إذا تريد شكل معيّن، ارفع صورة أو اكتب الستايل.'),
+              child: Text(tr('بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. إذا أردت مظهرًا معيّنًا، فارفع صورة أو اكتب وصف الأسلوب.'),
                 style: TextStyle(fontSize: 11, color: kRed, height: 1.6),
               ),
             ),
@@ -1957,7 +1957,7 @@ class _DirectionFieldState extends State<_DirectionField> {
         isDense: true,
         suffixIcon: IconButton(
           onPressed: widget.busy ? null : _toggle,
-          tooltip: _listening ? tr('وقّف التسجيل') : tr('تكلم'),
+          tooltip: _listening ? tr('وقّف التسجيل') : tr('تحدّث'),
           icon: Icon(
             _listening ? Icons.stop_circle_outlined : Icons.mic_none_rounded,
             color: _listening ? kRed : kDim,
@@ -2129,7 +2129,7 @@ class _FilesCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            tr('يجمع الحزمة والصور والنصوص في زيب واحد ويفتح المشاركة. لا يرفع إلى Play بنفسه.'),
+            tr('يجمع الحزمة والصور والنصوص في ملف ZIP واحد ويفتح المشاركة. لا يرفع إلى Play بنفسه.'),
             style: const TextStyle(fontSize: 10.5, color: kDim, height: 1.5),
           ),
           if (packMsg.isNotEmpty) ...[

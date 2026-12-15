@@ -326,7 +326,7 @@ class _EmptyProjects extends StatelessWidget {
           border: Border.all(color: kLine),
         ),
         child: Text(
-          tr('لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة لعبتك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\n' 'بلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوبًا عليها «بلا مفتاح».'),
+          tr('لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة لعبتك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\nبلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوب عليها «بلا مفتاح».'),
           style: TextStyle(fontSize: 13, color: kDim, height: 1.7),
         ),
       );
@@ -380,7 +380,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
               style: const TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.w700, color: kAccent)),
           const SizedBox(height: 4),
-          Text(tr('افتح الرابط ونزّل الـAPK الجديد فوق القديم.'),
+          Text(tr('افتح الرابط ونزّل ملف APK الجديد بدل النسخة القديمة.'),
               style: TextStyle(fontSize: 11, color: kDim)),
           const SizedBox(height: 6),
           Row(
@@ -397,7 +397,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
                   await Clipboard.setData(ClipboardData(text: i.url));
                   if (!context.mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr('نُسخ الرابط'))));
+                      SnackBar(content: Text(tr('نسخ الرابط'))));
                 },
               ),
             ],

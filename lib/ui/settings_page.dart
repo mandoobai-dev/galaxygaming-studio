@@ -360,7 +360,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final gh = app.settings.github;
     if (!gh.ready) {
       messenger.showSnackBar(SnackBar(
-          content: Text(tr('لازم توكن ومستودع في بطاقة GitHub أولاً.'))));
+          content: Text(tr('يلزم توكن ومستودع في بطاقة GitHub أولًا.'))));
       return;
     }
     messenger.showSnackBar(SnackBar(content: Text(tr('جاري القراءة من GitHub…'))));
@@ -404,7 +404,7 @@ class _SettingsPageState extends State<SettingsPage> {
         backgroundColor: kCard,
         title: Text(tr('هل تريد مسح كل البيانات؟')),
         content: Text(
-          tr('يُمحى كل شيء من هذا الهاتف:\n' '• كل المشاريع ومخرجاتها ونسخها\n' '• توجيهاتك وملفاتك المرفوعة\n' '• مفاتيح المزوّدين وإعداداتها\n' '• سجل الاستخدام اليومي\n\n' 'لا توجد نسخة احتياطية عندنا، ولا يُستعاد شيء بعد المسح.'),
+          tr('يُمحى كل شيء من هذا الهاتف:\n• كل المشاريع ومخرجاتها ونسخها\n• توجيهاتك وملفاتك المرفوعة\n• مفاتيح المزوّدين وإعداداتها\n• سجل الاستخدام اليومي\n\nلا توجد نسخة احتياطية عندنا، ولا يُستعاد شيء بعد المسح.'),
           style: TextStyle(fontSize: 12.5, height: 1.7),
         ),
         actions: [
@@ -530,7 +530,7 @@ class _SettingsPageState extends State<SettingsPage> {
     if (ok != true) return;
     if (name.text.trim().isEmpty || model.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr('الاسم ومعرّف الموديل مطلوبين.'))));
+          content: Text(tr('الاسم ومعرّف الموديل مطلوبان.'))));
       return;
     }
     final baseProblem = baseUrlProblem(base.text);
@@ -667,7 +667,7 @@ class _SettingsPageState extends State<SettingsPage> {
           if (_customs.isEmpty)
             Padding(
               padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
-              child: Text(tr('ما أضفت ولا موديل بعد.'),
+              child: Text(tr('لم تُضف أي موديل بعد.'),
                   style: TextStyle(fontSize: 11.5, color: Color(0xFF5B6673))),
             ),
           for (final c in _customs)
@@ -851,7 +851,7 @@ class _SettingsPageState extends State<SettingsPage> {
             enabled: false,
             title: Text(tr('موسيقى الخلفية'),
                 style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-            subtitle: Text(tr('لا توجد موسيقى في هذه النسخة، فلا يوجد خيار لتشغيلها. لم أضع مفتاحًا بلا وظيفة.'),
+            subtitle: Text(tr('لا توجد موسيقى في هذه النسخة، فلا يوجد خيار لتشغيلها. لم أضف زرًّا بلا وظيفة.'),
               style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
           ),
@@ -888,7 +888,7 @@ class _SettingsPageState extends State<SettingsPage> {
               },
               title: Text(tr('البصمة أيضًا'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              subtitle: Text(tr('إن كان التلفون فيه بصمة مسجّلة.'),
+              subtitle: Text(tr('إذا كان الهاتف يحتوي على بصمة مسجّلة.'),
                   style: TextStyle(fontSize: 11.5, color: kDim)),
             ),
             const Divider(height: 1),
@@ -941,21 +941,7 @@ class _SettingsPageState extends State<SettingsPage> {
           Padding(
             padding: EdgeInsets.fromLTRB(14, 0, 14, 6),
             child: Text(
-              tr('كل نسخة من هذا التطبيق تُوقَّع بمفتاح واحد اسمه مفتاح التوقيع. ' 'المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. ' 'لو ضاع المفتاح أو كلمة سرّه: يرفض أندرويد تثبيت أي تحديث فوق النسخة المثبتة، ' 'ويرفض Google Play أي رفع جديد — النسخة القديمة تبقى كما هي إلى الأبد. ' 'الحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. ' 'وإذا نُشر التطبيق على جوجل بلاي مع «توقيع التطبيق من جوجل»، فجوجل تحتفظ بمفتاح التطبيق الأصلي ' 'والمفتاح عندك يصير مفتاح رفع فقط، وساعتها يمكن إعادة ضبطه من Play Console لو ضاع.'),
-              style: TextStyle(fontSize: 11, color: kDim, height: 1.65),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: Text(
-              'Every release of this app is signed with one key, the signing key. '
-              'The key is kept in your private work repository and its password in GitHub Actions secrets, never in a file. '
-              'If the key or its password is lost: Android will refuse to install any update over the copy already installed, '
-              'and Google Play will refuse any new upload — the existing version stays frozen for good. '
-              'What to do: do not delete the work repository, do not delete the GitHub secrets, and keep access to your account. '
-              'If the app is published on Google Play with Play App Signing enabled, Google holds the app signing key and yours is only '
-              'the upload key, which can be reset in the Play Console if it is lost.',
-              textDirection: TextDirection.ltr,
+              tr('كل نسخة من هذا التطبيق تُوقَّع بمفتاح واحد اسمه مفتاح التوقيع. المفتاح محفوظ في مستودع العمل الخاص بك، وكلمة سرّه في أسرار GitHub لا في أي ملف. إذا ضاع المفتاح أو كلمة سرّه، رفض أندرويد تثبيت أي تحديث فوق النسخة المثبتة، ورفض Google Play أي رفع جديد — وتبقى النسخة القديمة كما هي إلى الأبد. والحل: لا تحذف مستودع العمل، ولا تحذف أسرار GitHub، واحتفظ بصلاحية الدخول إلى حسابك. وإذا نُشر التطبيق على Google Play مع «توقيع التطبيق من Google»، فتحتفظ Google بمفتاح التطبيق الأصلي، ويصبح مفتاحك مفتاح رفع فقط، ويمكن عندها إعادة ضبطه من Play Console إذا ضاع.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.65),
             ),
           ),
@@ -1217,7 +1203,7 @@ class _GitHubCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(tr('GitHub — بناء الـAPK'),
+                child: Text(tr('GitHub — بناء APK'),
                     style:
                         TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
               ),
@@ -1280,7 +1266,7 @@ class _GitHubCard extends StatelessWidget {
           ),
           Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text(tr('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. ' 'إذا لم يستطع التطبيق إنشاءه، يتوقف ويوضح السبب، ولا يكتب شيئًا في المستودع العام.'),
+            child: Text(tr('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائمًا. إذا لم يستطع التطبيق إنشاءه، يتوقف ويوضح السبب، ولا يكتب شيئًا في المستودع العام.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),
@@ -1374,7 +1360,7 @@ class _ProjectsCard extends StatelessWidget {
         leading: const Icon(Icons.cloud_download_outlined, size: 18, color: kDim),
         title: Text(tr('استرجع من GitHub'),
             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-        subtitle: Text(tr('يقرأ المشاريع المحفوظة بمستودعك وياسترجاعها لتلفونك'),
+        subtitle: Text(tr('يقرأ المشاريع المحفوظة في مستودعك ويسترجعها إلى هاتفك'),
             style: TextStyle(fontSize: 11.5, color: kDim)),
         onTap: onRestore,
       ),
