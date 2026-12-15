@@ -245,7 +245,7 @@ class _ProjectPageState extends State<ProjectPage>
   String _buildLog = '';
 
   /// أصلحنا الكود مرة واحدة تلقائيًا بسبب dart analyze في هذا البناء؟
-  bool _autoFixTried = false;
+  int _autoFixPasses = 0;
   Map<String, String> _assets = {};
   String _diagnosis = '';
   bool _analysing = false;
@@ -334,7 +334,7 @@ class _ProjectPageState extends State<ProjectPage>
     final app = AppScope.of(context);
     final gh = app.settings.github;
     // كل بناء يبدأ من زر صاحبه: إصلاح تلقائي واحد فقط لكل بناء.
-    if (!retry) _autoFixTried = false;
+    if (!retry) _autoFixPasses = 0;
     if (!gh.ready) {
       setState(() {
         _buildPhase = 'failed';
@@ -542,14 +542,14 @@ class _ProjectPageState extends State<ProjectPage>
       // dart analyze رفض الكود قبل البناء: الأخطاء ترجع ملاحظة إصلاح لقسم
       // البرمجة، ونعيد البناء مرة واحدة — «حلّل الفشل» لكن قبل الفشل.
       final note = analyzeNoteFromLog(log);
-      if (!_autoFixTried && note.isNotEmpty) {
-        _autoFixTried = true;
+      if (shouldAutoFixAgain(_autoFixPasses, note)) {
+        _autoFixPasses++;
         if (!mounted) return;
         setState(() {
           _buildBusy = true;
           _buildPhase = 'analyzing';
           _buildMsg = tr(
-              'dart analyze رفض الكود — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.');
+              'dart analyze رفض الكود (المحاولة $_autoFixPasses من $autoFixMaxPasses) — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.');
           _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
         });
         try {
@@ -575,8 +575,9 @@ class _ProjectPageState extends State<ProjectPage>
       setState(() {
         _buildBusy = false;
         _buildPhase = 'failed';
-        _buildMsg =
-            tr('التشغيل رقم ${cur!.runNumber} فشل (${cur.conclusion.isEmpty ? tr('بدون نتيجة') : cur.conclusion}).');
+        _buildMsg = note.isNotEmpty
+            ? autoFixExhaustedMessage(note)
+            : tr('التشغيل رقم ${cur!.runNumber} فشل (${cur.conclusion.isEmpty ? tr('بدون نتيجة') : cur.conclusion}).');
         _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
       });
       return;

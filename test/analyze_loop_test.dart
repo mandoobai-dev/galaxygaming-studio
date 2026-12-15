@@ -111,4 +111,19 @@ void main() {
     expect(code.status, StageStatus.done);
     expect(code.output, contains('class GameState'));
   });
+
+  test('حلقة الإصلاح تستمر حتى صفر أخطاء، وتتوقف بسقف ورسالة واضحة', () {
+    const note = 'main.dart:128:33 - The argument type num can not be assigned';
+    expect(shouldAutoFixAgain(0, note), isTrue);
+    expect(shouldAutoFixAgain(autoFixMaxPasses - 1, note), isTrue);
+    expect(shouldAutoFixAgain(autoFixMaxPasses, note), isFalse,
+        reason: 'بعد السقف نتوقف ونطلب تدخّلًا');
+    expect(shouldAutoFixAgain(0, '   '), isFalse,
+        reason: 'سجل فشل بلا أخطاء محلّل لا يولّد إصلاحًا');
+
+    final msg = autoFixExhaustedMessage(note);
+    expect(msg, contains('$autoFixMaxPasses'));
+    expect(msg, contains('128:33'));
+    expect(msg, contains('حلّل الفشل'));
+  });
 }

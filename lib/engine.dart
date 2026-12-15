@@ -590,6 +590,23 @@ String failurePrompt(String log) {
 ///   error - main.dart:11:15 - The method 'X' isn't defined … - undefined_method
 /// وبعض الإصدارات تكتبها بفواصل نقطية: error • الرسالة • lib/main.dart:11:15 • code
 /// فنتقبل الشكلين، ولا نعتمد على شكل واحد.
+/// أقصى عدد محاولات إصلاح تلقائي لكود يرفضه المحلّل قبل التوقف وطلب تدخّل.
+const int autoFixMaxPasses = 4;
+
+/// هل نجرّب إصلاحًا آخر؟ [passes] عدد المحاولات التي جرت، و[note] ملاحظة المحلّل.
+bool shouldAutoFixAgain(int passes, String note) =>
+    note.trim().isNotEmpty && passes < autoFixMaxPasses;
+
+/// رسالة التوقف بعد استنفاد المحاولات: تقول كم حاولنا وأول خطأ متبقٍّ.
+String autoFixExhaustedMessage(String note) {
+  final first = note
+      .split('\n')
+      .map((e) => e.trim())
+      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  final short = first.length > 180 ? '${first.substring(0, 180)}…' : first;
+  return tr('dart analyze ما زال يرفض الكود بعد $autoFixMaxPasses محاولات إصلاح تلقائي. ' 'افتح قسم البرمجة وعدّل الكود يدويًّا، أو اضغط «حلّل الفشل». آخر خطأ: $short');
+}
+
 String analyzeNoteFromLog(String log) {
   final errors = <String>[];
   for (final raw in log.split('\n')) {
