@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../engine.dart';
 import '../gate.dart';
 import '../github.dart';
+import '../kind.dart';
 import '../manifest.dart';
 import '../media.dart';
 import '../model.dart';
@@ -937,7 +938,7 @@ class _ProjectPageState extends State<ProjectPage>
     final runningStage = _p.stages.where((s) => s.status == StageStatus.running);
     final currentName = runningStage.isEmpty
         ? null
-        : departmentById(runningStage.first.deptId)?.name;
+        : departmentFor(_p.type, runningStage.first.deptId)?.name;
 
     return Scaffold(
       appBar: AppBar(
@@ -953,7 +954,7 @@ class _ProjectPageState extends State<ProjectPage>
                 color: kAccent.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: Text(_p.type.labelAr,
+              child: Text(isEnglish ? _p.type.labelEn : _p.type.labelAr,
                   style: const TextStyle(fontSize: 10, color: kAccent)),
             ),
           ],
@@ -996,6 +997,7 @@ class _ProjectPageState extends State<ProjectPage>
           ),
           const SizedBox(height: 12),
           _SharedCard(
+            type: _p.type,
             styleCtrl: _styleCtrl,
             files: [
               for (final f in _p.files)
@@ -1027,7 +1029,7 @@ class _ProjectPageState extends State<ProjectPage>
                   ? (currentName == null ? tr('قيد التشغيل…') : tr('قيد التشغيل: $currentName'))
                   : (_p.doneCount > 0
                       ? tr('أعد بناء الكل من البداية')
-                      : tr('شغّل الأقسام الخمسة')),
+                      : tr(profileFor(_p.type).runAll)),
             ),
           ),
           if (_running) ...[
@@ -1071,7 +1073,16 @@ class _ProjectPageState extends State<ProjectPage>
             },
           ),
           const SizedBox(height: 6),
-          Text(tr('الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة. وكل قسم يأخذ مخرجات ما قبله.'),
+          Text(
+            tr('الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.')
+                .replaceAll('«»', [
+                  for (final d in departments)
+                    tr(departmentFor(_p.type, d.id)?.name ?? d.id)
+                ].join(' ← '))
+                .replaceAll('«1»', [
+                  for (final d in departments)
+                    tr(departmentFor(_p.type, d.id)?.name ?? d.id)
+                ].join(' ← ')),
             style: TextStyle(fontSize: 11, color: kDim.withValues(alpha: 0.9), height: 1.6),
           ),
           const SizedBox(height: 14),
@@ -1121,7 +1132,7 @@ class _ProjectPageState extends State<ProjectPage>
           for (final stage in _p.stages) ...[
             _StageCard(
               stage: stage,
-              dept: departmentById(stage.deptId),
+              dept: departmentFor(_p.type, stage.deptId),
               providerName: stage.providerName.isEmpty
                   ? providerShort(app.settings.providerFor(stage.deptId).kind)
                   : stage.providerName,
@@ -1168,8 +1179,9 @@ class _ProjectPageState extends State<ProjectPage>
                         style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
-                    for (final d in departments) ...[
+                    for (final base in departments) ...[
                       Builder(builder: (context) {
+                        final d = departmentFor(_p.type, base.id) ?? base;
                         final notes = r.notes[d.id] ?? '';
                         final change = changeBetween(
                             r.before[d.id] ?? '', r.after[d.id] ?? '');
@@ -1801,6 +1813,7 @@ class _FilesBlock extends StatelessWidget {
 
 /// ورقة الأسلوب والصورة المرجعية — مشتركين بين الأقسام اللي بتطلع شكل.
 class _SharedCard extends StatelessWidget {
+  final ProjectType type;
   final TextEditingController styleCtrl;
   final List<DeptFile> files;
   final bool busy;
@@ -1809,6 +1822,7 @@ class _SharedCard extends StatelessWidget {
   final VoidCallback onAdd;
   final ValueChanged<String> onRemove;
   const _SharedCard({
+    required this.type,
     required this.styleCtrl,
     required this.files,
     required this.busy,
@@ -1821,6 +1835,13 @@ class _SharedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final empty = styleCtrl.text.trim().isEmpty && files.isEmpty;
+    final profile = profileFor(type);
+    // الأداة لا تُطلب منها ورقة أسلوب بلغة لعبة: تظهر كخانة اختيارية بهدوء،
+    // والتطبيق يُطلب منه هوية واجهة لا ورقة أسلوب لعبة.
+    final warnColor = type == ProjectType.tool ? kDim : kRed;
+    final warnBg = type == ProjectType.tool
+        ? const Color(0xFF141A21)
+        : kRed.withValues(alpha: 0.08);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1831,10 +1852,10 @@ class _SharedCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('ورقة الأسلوب والصورة المرجعية (مشتركة)'),
+          Text(tr(profile.sheetTitle),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text(tr('تذهب هذه إلى كل قسم يُنتج واجهات أو شكلًا (الفن، البرمجة، الجودة). ' 'ولا يراها أي قسم آخر.'),
+          Text(tr(profile.sheetHelp),
             style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 10),
@@ -1846,8 +1867,8 @@ class _SharedCard extends StatelessWidget {
             onTapOutside: (_) => onStyleDone(),
             style: const TextStyle(fontSize: 12.5, height: 1.6),
             decoration: InputDecoration(
-              labelText: tr('ورقة الأسلوب'),
-              hintText: tr('ألوان، وإحساس، ومراجع بصرية، وحجم الشخصيات…'),
+              labelText: tr(profile.sheetFieldLabel),
+              hintText: tr(profile.sheetHint),
               isDense: true,
             ),
           ),
@@ -1864,12 +1885,12 @@ class _SharedCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: kRed.withValues(alpha: 0.08),
+                color: warnBg,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: kRed.withValues(alpha: 0.3)),
+                border: Border.all(color: warnColor.withValues(alpha: 0.3)),
               ),
-              child: Text(tr('بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. ' 'إذا تريد شكل معيّن، ارفع صورة أو اكتب الستايل.'),
-                style: TextStyle(fontSize: 11, color: kRed, height: 1.6),
+              child: Text(tr(profile.sheetWarn),
+                style: TextStyle(fontSize: 11, color: warnColor, height: 1.6),
               ),
             ),
           ],

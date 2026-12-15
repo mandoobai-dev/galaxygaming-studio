@@ -173,7 +173,7 @@ void main() {
     );
     await tester.pumpWidget(renderWrap(state, ProjectPage(project: p)));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'شغّل الأقسام الخمسة'));
+    await tester.tap(find.widgetWithText(FilledButton, 'شغّل أقسام اللعبة'));
     await tester.pumpAndSettle();
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/video/project-plan.png'));

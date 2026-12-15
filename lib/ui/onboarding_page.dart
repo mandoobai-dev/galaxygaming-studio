@@ -136,11 +136,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 Text(
                   switch (_type) {
                     ProjectType.game =>
-                      tr('لعبة: الأقسام الخمسة تعمل، والفن والصوت جزء من التجربة.'),
+                      tr('لعبة: الأقسام الخمسة تعمل، وكل قسم يُسأل عن اللعب والفن والصوت.'),
                     ProjectType.app =>
-                      tr('تطبيق: التصميم والبرمجة والجودة. الفن والصوت اختياريان.'),
+                      tr('تطبيق: الأقسام الخمسة تعمل، وكل قسم يُسأل عن الشاشات والوظيفة لا عن اللعب.'),
                     ProjectType.tool =>
-                      tr('أداة: التصميم والبرمجة والجودة. الفن والصوت اختياريان.'),
+                      tr('أداة: الأقسام الخمسة تعمل، وكل قسم يُسأل عن المهمة الواحدة والدقة لا عن اللعب.'),
                   },
                   style: const TextStyle(fontSize: 11, color: kDim, height: 1.5),
                 ),
@@ -160,7 +160,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     style:
                         TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                Text(tr('ماذا يفعل اللاعب؟ وما الهدف؟ والباقي على الأقسام.'),
+                Text(
+                    switch (_type) {
+                      ProjectType.game => tr(
+                          'ماذا يفعل اللاعب؟ وما الهدف؟ والباقي على الأقسام.'),
+                      ProjectType.app => tr(
+                          'ما الذي يفعله التطبيق لمن يستخدمه؟ والباقي على الأقسام.'),
+                      ProjectType.tool => tr(
+                          'أي مهمة تنجزها الأداة، وما مدخلاتها ومخرجاتها؟ والباقي على الأقسام.'),
+                    },
                     style: TextStyle(fontSize: 12.5, color: kDim)),
                 const SizedBox(height: 20),
                 TextField(
@@ -169,7 +177,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   maxLines: 8,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                      hintText: tr('لعبة قصيرة: جولة، ونقاط، وترقية.'), isDense: true),
+                      hintText: switch (_type) {
+                        ProjectType.game =>
+                          tr('لعبة قصيرة: جولة، ونقاط، وترقية.'),
+                        ProjectType.app =>
+                          tr('تطبيق يحفظ مصاريف الشهر ويعرض مجموعها.'),
+                        ProjectType.tool =>
+                          tr('أداة تحوّل الأرقام العربية إلى لاتينية بضغطة.'),
+                      },
+                      isDense: true),
                 ),
               ],
               if (_step == 2) ...[
@@ -181,7 +197,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                 const SizedBox(height: 8),
                 _SummaryRow(label: tr('الفكرة'), value: _idea.text.trim()),
                 const SizedBox(height: 16),
-                Text(tr('بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب.'),
+                Text(tr('بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب — وكل قسم يُسأل بكلام نوع المشروع.'),
                   style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
                 ),
               ],
