@@ -615,6 +615,7 @@ const Map<String, String> enStrings = {
   'بلا ملف APK': 'no APK file',
   'افتح مركز التشغيل للنتيجة والتنزيل': 'Open Run Center for the result and the download',
   'التشغيل جارٍ — تفاصيل الأقسام تنفتح بعد أن ينتهي.': 'A run is in progress — department details open once it finishes.',
+  'هذا ملف بناء سابق — جودة هذا الملف غير مؤكدة، والكود الحالي قد يكون تغيّر بعده.': 'This artifact comes from an earlier build — its quality is unconfirmed, and the current code may have changed since.',
   'لم يُبنَ بعد — شغّل الكل ليظهر رابط الـAPK.': 'Not built yet — run everything to get the APK link.',
   'بانتظار الإعداد': 'Needs setup',
   'هذا النوع يشغّل التصميم والبرمجة والجودة فقط؛ الفن والصوت عند الطلب.': 'This type runs design, code and quality only; art and audio run on demand.',

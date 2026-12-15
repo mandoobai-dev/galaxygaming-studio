@@ -55,6 +55,10 @@ class _RunCenterPageState extends State<RunCenterPage> {
   /// فشل من نوع إعداد (توكن/صلاحية/مستودع) — يعني الحل في صفحة المفاتيح.
   bool _needsSetup = false;
 
+  /// الملف المعروض جاي من بناء سابق منشور، مش من جولة هذه الشاشة.
+  /// حالة الجودة الحالية ما بتنطبق عليه — الكود قد يكون تغيّر بعده.
+  bool _previousArtifact = false;
+
   Transport get _net => widget.transport ?? IoTransport();
 
   @override
@@ -85,6 +89,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
       _buildPhase = gate == null && found.apkUrl.isNotEmpty ? 'done' : 'broken';
       _apkUrl = gate == null ? found.apkUrl : '';
       _releaseUrl = found.releaseUrl;
+      _previousArtifact = true;
       _buildMsg = gate ??
           (found.apkUrl.isEmpty
               ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
@@ -134,6 +139,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
       _buildLog = '';
       _apkUrl = '';
       _releaseUrl = '';
+      _previousArtifact = false;
     });
     final engine = StudioEngine(_net);
     var out = _p;
@@ -380,7 +386,13 @@ class _RunCenterPageState extends State<RunCenterPage> {
   }
 
   /// البناء شيء والجودة شيء آخر: هذا السطر يقول أي واحد صار فعلًا.
-  String _qualityNote() => _buildPhase == 'done' ? qualityStateLine(_p) : '';
+  String _qualityNote() {
+    if (_buildPhase != 'done') return '';
+    if (_previousArtifact) {
+      return tr('هذا ملف بناء سابق — جودة هذا الملف غير مؤكدة، والكود الحالي قد يكون تغيّر بعده.');
+    }
+    return qualityStateLine(_p);
+  }
 
   @override
   Widget build(BuildContext context) {

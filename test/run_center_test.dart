@@ -400,6 +400,36 @@ void main() {
     expect(find.textContaining('app-release.apk'), findsOneWidget);
   });
 
+  testWidgets('ملف بناء سابق: جودته غير مؤكدة، وما بتنسب له مراجعة الكود الحالي',
+      (tester) async {
+    _phone(tester);
+    final state = await _state();
+    final base = state.projects.first;
+    // الكود الحالي مراجَع بجولة، لكن الملف المعروض من بناء سابق.
+    final reviewed = base
+        .withStage(const StageRun(
+            deptId: 'code', status: StageStatus.done, output: 'void main() {}'))
+        .withReview(ReviewRound(
+          n: 3,
+          at: DateTime.fromMillisecondsSinceEpoch(0),
+          notes: const {'code': 'ملاحظة'},
+          before: const {'code': 'void main() {}'},
+          after: const {'code': 'void main() {}'},
+        ));
+    final fake = _githubFake(reviewed.repoSlug);
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: reviewed, transport: fake, poll: Duration.zero)));
+    await tester.pumpAndSettle();
+    expect(find.text('تحميل ملف APK'), findsOneWidget);
+    expect(
+        find.text(
+            'هذا ملف بناء سابق — جودة هذا الملف غير مؤكدة، والكود الحالي قد يكون تغيّر بعده.'),
+        findsOneWidget);
+    expect(find.textContaining('راجعته في الجولة'), findsNothing);
+  });
+
   testWidgets('ضغط قسم يفتحه في صفحة المشروع', (tester) async {
     _phone(tester);
     final state = await _state();

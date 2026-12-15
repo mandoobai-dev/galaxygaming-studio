@@ -1726,12 +1726,12 @@ class _BuildCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            repoReady
-                ? tr('المستودع: $repoName')
-                : tr('يلزم توكن ومستودع في «المفاتيح» أولًا.'),
-            style: const TextStyle(fontSize: 11, color: kDim),
-          ),
+          if (repoReady)
+            Text(tr('المستودع: $repoName'),
+                style: const TextStyle(fontSize: 11, color: kDim))
+          else if (phase != 'done')
+            Text(tr('يلزم توكن ومستودع في «المفاتيح» أولًا.'),
+                style: const TextStyle(fontSize: 11, color: kDim)),
           if (lastBuild.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(lastBuild, style: const TextStyle(fontSize: 11, color: kDim)),
