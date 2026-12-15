@@ -12,10 +12,10 @@ import 'ui/onboarding_page.dart';
 import 'ui/splash_page.dart';
 import 'ui/settings_page.dart';
 
-const String kVersion = '1.11.6';
+const String kVersion = '1.11.7';
 
 /// رقم البناء في pubspec — يُستخدم عند التشغيل المحلي بلا CI.
-const int kBuildNumber = 52;
+const int kBuildNumber = 53;
 
 /// رقم البناء اللي انبنى فيه هذا الـAPK فعلًا. CI بيمرّره بـ--dart-define
 /// (نفس رقم التشغيل اللي بيصير versionCode ووسم الإصدار)، فالسطر اللي بيشوفه
