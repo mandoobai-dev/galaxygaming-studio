@@ -210,7 +210,7 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   if (prior.isNotEmpty) {
     b.writeln();
     // l10n:content
-    b.writeln('مخرجات الأقسام اللي قبلك:');
+    b.writeln('مخرجات الأقسام التي قبلك:');
     for (final s in prior) {
       final dept = departmentFor(p.type, s.deptId);
       b.writeln('— ${dept?.name ?? s.deptId}:');
@@ -336,7 +336,7 @@ String qualityStateLine(Project p) {
   if (review == null) {
     return tr('تم بناء ملف APK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا الكود.');
   }
-  return tr('تم بناء ملف APK، والجودة راجعته في الجولة ${review.n} — راجع الملاحظات قبل ما تعتبره جاهزًا.');
+  return tr('تم بناء ملف APK، والجودة راجعته في الجولة ${review.n} — راجع الملاحظات قبل أن تعتبره جاهزًا.');
 }
 
 enum ChangeKind { fresh, same, changed, failed }
@@ -1103,7 +1103,7 @@ class _PlayPageState extends State<PlayPage> {
 3. النقاط تنحفظ بعد الإغلاق.
 4. الأزرار كلها تستجيب.
 5. النص العربي مقروء.
-6. الصوت يقف لما اللعبة تطلع من الشاشة.
+6. الصوت يتوقف عندما تخرج اللعبة من الشاشة.
 7. لا يوجد إعلان قبل أول دقيقة لعب.
 8. الشاشة تشتغل على ٦ بوصة و٦.٧ بوصة.
 9. لا يوجد تسريب ذاكرة بعد ١٠ جولات.

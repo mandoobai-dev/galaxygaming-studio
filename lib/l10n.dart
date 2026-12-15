@@ -697,7 +697,7 @@ const Map<String, String> enPatterns = {
   'بناء «» · «»': 'Build «1» · «2»',
   'قسم «»: «»': 'Department «1»: «2»',
   'آخر بناء: تشغيل «» · «»': 'Last build: run «1» · «2»',
-  'تم بناء ملف APK، والجودة راجعته في الجولة «» — راجع الملاحظات قبل ما تعتبره جاهزًا.': 'The APK is built and Quality reviewed it in round «1» — read the notes before calling it ready.',
+  'تم بناء ملف APK، والجودة راجعته في الجولة «» — راجع الملاحظات قبل أن تعتبره جاهزًا.': 'The APK is built and Quality reviewed it in round «1» — read the notes before calling it ready.',
   'الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.':
       'Order: «1» — each department takes the output of the ones before it.',
   'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',

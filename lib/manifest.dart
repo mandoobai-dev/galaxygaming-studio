@@ -104,7 +104,7 @@ class ProjectManifest {
     ];
     if (filled.isNotEmpty) {
       // l10n:content
-      b.writeln('البيان المشترك للمشروع (خانات ثابتة، هذا اللي وصل له المشروع):');
+      b.writeln('البيان المشترك للمشروع (خانات ثابتة، هذا ما وصل إليه المشروع):');
       for (final line in filled) {
         b.writeln(line);
       }
