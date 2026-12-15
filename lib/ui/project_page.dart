@@ -44,9 +44,13 @@ class ProjectPage extends StatefulWidget {
   final String debugPhase;
   final String debugMsg;
 
+  /// القسم اللي بينفتح عليه المشروع لما نجي من مركز التشغيل.
+  final String? initialDeptId;
+
   const ProjectPage({
     super.key,
     required this.project,
+    this.initialDeptId,
     this.debugRunning = false,
     this.debugAssets = const {},
     this.debugReleaseUrl = '',
@@ -73,6 +77,13 @@ class _ProjectPageState extends State<ProjectPage>
       TextEditingController(text: widget.project.styleSheet);
   final VoiceOutput _tts = VoiceOutput();
 
+  /// قسم بينفتح عليه المشروع لما نجي من مركز التشغيل.
+  final GlobalKey _focusKey = GlobalKey();
+  final ScrollController _scroll = ScrollController();
+
+  /// آخر بناء منشور — سطر واحد، والتفاصيل والتنزيل في مركز التشغيل.
+  String _lastBuildLine = '';
+
   /// لقطات الشاشة اللي بناها سير العمل مع آخر نسخة: مصدر ملاحظات الجودة.
   List<MediaPart> _shotMedia = const [];
   int _shotCount = 0;
@@ -87,16 +98,16 @@ class _ProjectPageState extends State<ProjectPage>
       _buildPhase = widget.debugPhase;
       _buildMsg = widget.debugMsg;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusInitialDepartment();
+      _loadLastBuild();
+    });
     if (widget.debugAssets.isNotEmpty) {
       _buildPhase = 'done';
       _assets = Map<String, String>.from(widget.debugAssets);
       _releaseUrl = widget.debugReleaseUrl;
       _debugPlayPackUrl = widget.debugPlayPackUrl;
-      _apkUrl = widget.debugAssets.entries
-          .firstWhere((e) => e.key.endsWith('.apk'),
-              orElse: () => const MapEntry('', ''))
-          .value;
-      _buildMsg = tr('تم بناء ملف APK — نزّله وجرّبه على جهازك.');
+      _buildMsg = tr('تم بناء ملف APK. حمّل الملف وثبّته على جهازك لتجربته.');
     }
   }
 
@@ -229,7 +240,6 @@ class _ProjectPageState extends State<ProjectPage>
   String _buildPhase = 'idle'; // idle | commit | queued | building | done | broken | failed | norun
   String _buildMsg = '';
   String _buildLog = '';
-  String _apkUrl = '';
 
   /// أصلحنا الكود مرة واحدة تلقائيًا بسبب dart analyze في هذا البناء؟
   bool _autoFixTried = false;
@@ -376,7 +386,6 @@ class _ProjectPageState extends State<ProjectPage>
       _buildPhase = 'commit';
       _buildMsg = tr('يُكتب الكود على $workRepo (خاص)…');
       _buildLog = '';
-      _apkUrl = '';
     });
 
     final client = GitHubClient(IoTransport(), gh.token);
@@ -493,12 +502,11 @@ class _ProjectPageState extends State<ProjectPage>
         setState(() {
           _buildBusy = false;
           _buildPhase = gate == null ? 'done' : 'broken';
-          _apkUrl = gate == null ? (url ?? '') : '';
           _assets = assets;
           _releaseUrl = releasePageUrl(repo, tag);
           _buildMsg = gate ?? (url == null
               ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
-              : tr('تم بناء ملف APK — نزّله وجرّبه على جهازك.'));
+              : tr('تم بناء ملف APK. حمّل الملف وثبّته على جهازك لتجربته.'));
         });
         // لقطات هذا البناء هي مادة مراجعة الجودة — نجيبها الآن، لا عند الطلب.
         final shots = await _fetchShots(client: client);
@@ -575,6 +583,7 @@ class _ProjectPageState extends State<ProjectPage>
       c.dispose();
     }
     _styleCtrl.dispose();
+    _scroll.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _tts.stop();
     super.dispose();
@@ -720,6 +729,50 @@ class _ProjectPageState extends State<ProjectPage>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(tr('سيتوقّف قبل القسم التالي — والطلب الجاري لا يُلغى.')),
     ));
+  }
+
+  /// القسم الجاي من المركز: ننزل لآخر الصفحة (الأقسام آخر شي)، وبعدها
+  /// نثبّت القسم المطلوب بالشاشة. خطوتان لأن القائمة بتبني عناصرها بالتدريج.
+  void _focusInitialDepartment() {
+    if (widget.initialDeptId == null || !mounted) return;
+    final target = _focusKey.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(target,
+          duration: const Duration(milliseconds: 250), alignment: 0.05);
+      return;
+    }
+    if (!_scroll.hasClients) return;
+    _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final again = _focusKey.currentContext;
+      if (again == null) return;
+      Scrollable.ensureVisible(again,
+          duration: const Duration(milliseconds: 250), alignment: 0.05);
+    });
+  }
+
+  /// آخر بناء منشور لهذا المشروع: سطر واحد هنا، والتفاصيل في مركز التشغيل.
+  Future<void> _loadLastBuild() async {
+    if (!mounted) return;
+    final gh = AppScope.of(context).settings.github;
+    if (!gh.ready) return;
+    LastBuild? last;
+    try {
+      last = await GitHubClient(IoTransport(), gh.token)
+          .latestBuild(gh.workRepoEffective, _p.repoSlug);
+    } catch (_) {
+      last = null;
+    }
+    if (!mounted || last == null) return;
+    final found = last;
+    setState(() {
+      final status = found.apkUrl.isEmpty ? tr('بلا ملف APK') : tr('الملف جاهز');
+      _lastBuildLine = tr('آخر بناء: تشغيل ${found.run} · $status');
+      if (_releaseUrl.isEmpty) _releaseUrl = found.releaseUrl;
+      if (_assets.isEmpty) {
+        _assets = {for (final k in found.sizes.keys) k: ''};
+      }
+    });
   }
 
   Future<bool> _confirmPlan() async {
@@ -984,6 +1037,7 @@ class _ProjectPageState extends State<ProjectPage>
       ),
       bottomNavigationBar: const PrivacyLine(),
       body: ListView(
+        controller: _scroll,
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
         children: [
           Container(
@@ -1103,13 +1157,17 @@ class _ProjectPageState extends State<ProjectPage>
             onUseDiagnosis: _applyDiagnosis,
             phase: _buildPhase,
             message: _buildMsg,
+            lastBuild: _lastBuildLine,
             log: _buildLog,
-            apkUrl: _apkUrl,
             busy: _buildBusy,
             canBuild: _canBuild,
             repoReady: app.settings.github.ready,
             repoName: app.settings.github.workRepoEffective,
             onBuild: _runBuild,
+            onOpenRunCenter: _running
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => RunCenterPage(project: _p))),
           ),
           if (_buildPhase == 'done' && _assets.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -1140,7 +1198,10 @@ class _ProjectPageState extends State<ProjectPage>
           ),
           const SizedBox(height: 18),
           for (final stage in _p.stages) ...[
-            _StageCard(
+            KeyedSubtree(
+              key: stage.deptId == widget.initialDeptId ? _focusKey : null,
+              child: _StageCard(
+              highlight: stage.deptId == widget.initialDeptId,
               stage: stage,
               dept: departmentFor(_p.type, stage.deptId),
               providerName: stage.providerName.isEmpty
@@ -1162,7 +1223,7 @@ class _ProjectPageState extends State<ProjectPage>
               onAddFile: () => _addFiles(stage.deptId),
               onRemoveFile: _removeFile,
               onReport: () => _reportStage(stage),
-            ),
+            )),
             const SizedBox(height: 10),
           ],
           if (_p.reviews.isNotEmpty) ...[
@@ -1302,6 +1363,7 @@ class _StageCard extends StatelessWidget {
   final VoidCallback onAddFile;
   final ValueChanged<String> onRemoveFile;
   final VoidCallback? onReport;
+  final bool highlight;
   const _StageCard({
     required this.stage,
     required this.dept,
@@ -1318,6 +1380,7 @@ class _StageCard extends StatelessWidget {
     required this.onAddFile,
     required this.onRemoveFile,
     this.onReport,
+    this.highlight = false,
   });
 
   @override
@@ -1337,7 +1400,10 @@ class _StageCard extends StatelessWidget {
         border: Border.all(
             color: stage.status == StageStatus.failed
                 ? kRed.withValues(alpha: 0.5)
-                : kLine),
+                : highlight
+                    ? kAccent.withValues(alpha: 0.7)
+                    : kLine,
+            width: highlight ? 1.6 : 1),
       ),
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -1575,13 +1641,16 @@ class _BuildCard extends StatelessWidget {
   final VoidCallback onUseDiagnosis;
   final String phase;
   final String message;
+  final String lastBuild;
   final String log;
-  final String apkUrl;
   final bool busy;
   final bool canBuild;
   final bool repoReady;
   final String repoName;
   final VoidCallback onBuild;
+
+  /// فتح مركز التشغيل — مكان النتيجة والتنزيل.
+  final VoidCallback? onOpenRunCenter;
 
   const _BuildCard({
     required this.diagnosis,
@@ -1590,13 +1659,14 @@ class _BuildCard extends StatelessWidget {
     required this.onUseDiagnosis,
     required this.phase,
     required this.message,
+    required this.lastBuild,
     required this.log,
-    required this.apkUrl,
     required this.busy,
     required this.canBuild,
     required this.repoReady,
     required this.repoName,
     required this.onBuild,
+    this.onOpenRunCenter,
   });
 
   @override
@@ -1662,6 +1732,10 @@ class _BuildCard extends StatelessWidget {
                 : tr('يلزم توكن ومستودع في «المفاتيح» أولًا.'),
             style: const TextStyle(fontSize: 11, color: kDim),
           ),
+          if (lastBuild.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(lastBuild, style: const TextStyle(fontSize: 11, color: kDim)),
+          ],
           if (message.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(message,
@@ -1698,38 +1772,14 @@ class _BuildCard extends StatelessWidget {
               label: Text(tr('انسخ السجل')),
             ),
           ],
-          if (apkUrl.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F151C),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: kLine),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr('رابط APK'),
-                      style: TextStyle(fontSize: 11, color: kDim)),
-                  const SizedBox(height: 4),
-                  SelectableText(apkUrl,
-                      style: const TextStyle(fontSize: 11.5, color: kAccent)),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: apkUrl));
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(tr('نسخ الرابط'))));
-                      },
-                      icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: Text(tr('انسخ الرابط')),
-                    ),
-                  ),
-                ],
+          if (onOpenRunCenter != null) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: onOpenRunCenter,
+                icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
+                label: Text(tr('افتح مركز التشغيل للنتيجة والتنزيل')),
               ),
             ),
           ],

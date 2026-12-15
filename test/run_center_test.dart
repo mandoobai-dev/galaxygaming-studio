@@ -14,6 +14,7 @@ import 'package:game_studio/net.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
 import 'package:game_studio/ui/home_page.dart';
+import 'package:game_studio/ui/project_page.dart';
 import 'package:game_studio/ui/run_center_page.dart';
 import 'package:game_studio/ui/settings_page.dart';
 
@@ -162,6 +163,21 @@ _Fake _githubFake(String slug) {
     'created_at': '2026-12-15T08:00:00Z',
     'path': '.github/workflows/build-game-$slug.yml',
   });
+  f.replies['/releases?per_page=50'] = jsonEncode([
+    {
+      'tag_name': 'game-$slug-7',
+      'html_url':
+          'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/tag/game-$slug-7',
+      'assets': [
+        {
+          'name': 'app-release.apk',
+          'browser_download_url':
+              'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/app-release.apk',
+          'size': 42000000,
+        }
+      ],
+    }
+  ]);
   f.replies['/releases/tags/'] = jsonEncode({
     'assets': [
       {
@@ -321,7 +337,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('شغّل الكل'));
     await tester.pumpAndSettle();
-    expect(find.text('تم بناء ملف APK — نزّله وجرّبه على جهازك.'), findsOneWidget);
+    expect(find.text('تم بناء ملف APK. حمّل الملف وثبّته على جهازك لتجربته.'), findsOneWidget);
     expect(find.text('تم بناء ملف APK'), findsOneWidget);
     expect(
         find.text(
@@ -367,6 +383,61 @@ void main() {
     expect(find.textContaining('•••'), findsWidgets);
   });
 
+  testWidgets('يفتح على آخر بناء منشور بلا إعادة تشغيل', (tester) async {
+    _phone(tester);
+    final state = await _state();
+    final slug = state.projects.first.repoSlug;
+    final fake = _githubFake(slug);
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: state.projects.first,
+            transport: fake,
+            poll: Duration.zero)));
+    await tester.pumpAndSettle();
+    expect(fake.providerCalls, 0, reason: 'ما انصرف أي طلب مزوّد');
+    expect(find.text('تحميل ملف APK'), findsOneWidget);
+    expect(find.textContaining('app-release.apk'), findsOneWidget);
+  });
+
+  testWidgets('ضغط قسم يفتحه في صفحة المشروع', (tester) async {
+    _phone(tester);
+    final state = await _state();
+    final fake = _githubFake(state.projects.first.repoSlug);
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: state.projects.first,
+            transport: fake,
+            poll: Duration.zero)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('التصميم'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProjectPage), findsOneWidget);
+  });
+
+  testWidgets('أثناء التشغيل: ضغط قسم ما بينقلك ولا بيوقف الجولة', (tester) async {
+    _phone(tester);
+    final state = await _state();
+    final fake = _githubFake(state.projects.first.repoSlug)..gate = Completer<void>();
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: state.projects.first,
+            transport: fake,
+            poll: Duration.zero)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شغّل الكل'));
+    await tester.pump();
+    await tester.tap(find.text('التصميم'));
+    await tester.pump();
+    expect(find.text('التشغيل جارٍ — تفاصيل الأقسام تنفتح بعد أن ينتهي.'),
+        findsOneWidget);
+    expect(find.byType(ProjectPage), findsNothing);
+    fake.gate!.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('زر «شغّل الكل» يشغّل الأقسام الخمسة ويبني الـAPK ويعرض الرابط وزر التنزيل',
       (tester) async {
     _phone(tester);
@@ -390,13 +461,13 @@ void main() {
     expect(find.text('انتهى'), findsWidgets);
     // البناء مرّ على GitHub وانتهى برابط
     expect(fake.urls.any((u) => u.contains('/git/blobs')), isTrue);
-    expect(find.text('تم بناء ملف APK — نزّله وجرّبه على جهازك.'), findsOneWidget);
+    expect(find.text('تم بناء ملف APK. حمّل الملف وثبّته على جهازك لتجربته.'), findsOneWidget);
     expect(find.text('تم بناء ملف APK'), findsOneWidget);
     expect(
         find.text(
             'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/$slug-7.apk'),
         findsOneWidget);
-    expect(find.text('نزّل الـAPK'), findsOneWidget);
+    expect(find.text('تحميل ملف APK'), findsOneWidget);
     // المشروع انحفظ بحالاته
     final saved = state.projects.first;
     expect(saved.doneCount, 5);
@@ -417,7 +488,7 @@ void main() {
     await tester.tap(find.text('شغّل الكل'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('نزّل الـAPK'));
+    await tester.tap(find.text('تحميل ملف APK'));
     await tester.pumpAndSettle();
 
     expect(launched, isNotEmpty);
@@ -514,7 +585,7 @@ void main() {
         find.text(
             'لا يوجد توكن أو مستودع — أدخلهما في «المفاتيح» ليُبنى الـAPK.'),
         findsOneWidget);
-    expect(find.text('نزّل الـAPK'), findsNothing);
+    expect(find.text('تحميل ملف APK'), findsNothing);
     expect(fake.urls.any((u) => u.contains('api.github.com')), isFalse);
   });
 

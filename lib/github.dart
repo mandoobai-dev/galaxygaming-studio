@@ -664,6 +664,48 @@ class GitHubClient {
     return out;
   }
 
+  /// آخر بناء منشور لهذا المشروع — قراءة فقط، بلا إعادة تشغيل ولا بناء.
+  ///
+  /// يقرأ الإصدارات اللي وسمها game-<المفتاح>-<رقم> وياخذ أعلى رقم، ويقرأ
+  /// ملفاتها. بيشتغل على الإصدارات القديمة كمان، لأن الـAPK بينختار بامتداده.
+  Future<LastBuild?> latestBuild(String repo, String slug) async {
+    if (slug.isEmpty) return null;
+    final r = await transport
+        .get('$apiBase/repos/$repo/releases?per_page=50', _headers);
+    if (r.status < 200 || r.status >= 300) return null;
+    final list = _json(r);
+    if (list is! List) return null;
+    final prefix = 'game-$slug-';
+    LastBuild? best;
+    for (final raw in list) {
+      if (raw is! Map) continue;
+      final tag = (raw['tag_name'] ?? '').toString();
+      if (!tag.startsWith(prefix)) continue;
+      final run = int.tryParse(tag.substring(prefix.length));
+      if (run == null || run <= 0) continue;
+      if (best != null && run <= best.run) continue;
+      var apk = '';
+      final sizes = <String, int>{};
+      for (final a in (raw['assets'] as List? ?? const [])) {
+        if (a is! Map) continue;
+        final name = (a['name'] ?? '').toString();
+        final url = (a['browser_download_url'] ?? '').toString();
+        final size = (a['size'] is num) ? (a['size'] as num).toInt() : 0;
+        if (name.isEmpty || url.isEmpty) continue;
+        sizes[name] = size;
+        if (name.toLowerCase().endsWith('.apk')) apk = url;
+      }
+      best = LastBuild(
+        run: run,
+        tag: tag,
+        releaseUrl: (raw['html_url'] ?? '').toString(),
+        apkUrl: apk,
+        sizes: sizes,
+      );
+    }
+    return best;
+  }
+
   /// رابط تحميل الـAPK من إصدار معيّن.
   Future<String?> releaseApkUrl(String repo, String tag) async {
     final r = await transport.get('$apiBase/repos/$repo/releases/tags/$tag', _headers);
@@ -679,6 +721,22 @@ class GitHubClient {
     }
     return null;
   }
+}
+
+/// آخر بناء منشور لمشروع: رقم التشغيل ووسمه ورابطاه وحجوم ملفاته.
+class LastBuild {
+  final int run;
+  final String tag;
+  final String releaseUrl;
+  final String apkUrl;
+  final Map<String, int> sizes;
+  const LastBuild({
+    required this.run,
+    required this.tag,
+    required this.releaseUrl,
+    required this.apkUrl,
+    this.sizes = const {},
+  });
 }
 
 String githubError(int status, dynamic json, String body) {

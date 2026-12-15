@@ -12,6 +12,7 @@ import '../security.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'onboarding_page.dart' show PrivacyLine;
+import 'project_page.dart';
 import 'settings_page.dart';
 
 /// مركز التشغيل — شاشة واحدة: الفكرة الحالية في الأعلى، والأقسام الخمسة
@@ -55,6 +56,55 @@ class _RunCenterPageState extends State<RunCenterPage> {
   bool _needsSetup = false;
 
   Transport get _net => widget.transport ?? IoTransport();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadLastBuild());
+  }
+
+  /// آخر بناء منشور لهذا المشروع — عشان يفتح المركز على نتيجة موجودة
+  /// بدل ما يقول «لم يُبنَ بعد» ويضطر يعيد التشغيل.
+  Future<void> _loadLastBuild() async {
+    if (!mounted) return;
+    final gh = AppScope.of(context).settings.github;
+    if (!gh.ready) return;
+    if (_busy || _buildPhase != 'idle') return;
+    LastBuild? last;
+    try {
+      last = await GitHubClient(_net, gh.token)
+          .latestBuild(gh.workRepoEffective, _p.repoSlug);
+    } catch (_) {
+      last = null;
+    }
+    if (!mounted || last == null) return;
+    if (_busy || _buildPhase != 'idle') return;
+    final found = last;
+    final gate = buildGateProblem(found.sizes);
+    setState(() {
+      _buildPhase = gate == null && found.apkUrl.isNotEmpty ? 'done' : 'broken';
+      _apkUrl = gate == null ? found.apkUrl : '';
+      _releaseUrl = found.releaseUrl;
+      _buildMsg = gate ??
+          (found.apkUrl.isEmpty
+              ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
+              : tr('تم بناء ملف APK. حمّل الملف وثبّته على جهازك لتجربته.'));
+    });
+  }
+
+  /// فتح قسم معيّن في صفحة المشروع. أثناء تشغيل جارٍ ما بننقلك: صفحة المشروع
+  /// بتحمل نسخة من المشروع، والتعديل هناك أثناء الجولة بيلخبط المخرجات.
+  void _openDepartment(String deptId) {
+    if (_busy) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('التشغيل جارٍ — تفاصيل الأقسام تنفتح بعد أن ينتهي.')),
+      ));
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ProjectPage(project: _p, initialDeptId: deptId),
+    ));
+  }
 
   bool get _building =>
       _buildPhase == 'commit' ||
@@ -272,7 +322,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
         _buildMsg = gate ??
             (url == null
                 ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
-                : tr('تم بناء ملف APK — نزّله وجرّبه على جهازك.'));
+                : tr('تم بناء ملف APK. حمّل الملف وثبّته على جهازك لتجربته.'));
       });
       return;
     }
@@ -362,6 +412,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
               dept: d,
               stage: _stageOf(d.id),
               config: app.settings.providerFor(d.id),
+              onTap: () => _openDepartment(d.id),
             ),
             const SizedBox(height: 8),
           ],
@@ -487,11 +538,13 @@ class _DeptRow extends StatelessWidget {
   final Department dept;
   final StageRun stage;
   final ProviderConfig config;
+  final VoidCallback? onTap;
 
   const _DeptRow({
     required this.dept,
     required this.stage,
     required this.config,
+    this.onTap,
   });
 
   @override
@@ -503,7 +556,12 @@ class _DeptRow extends StatelessWidget {
       StageStatus.failed => (kRed, tr('فشل')),
     };
     final model = config.modelOrDefault;
-    return Container(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: kCard,
@@ -571,7 +629,11 @@ class _DeptRow extends StatelessWidget {
                       fontWeight: FontWeight.w600)),
             ]),
           ),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, size: 18, color: kDim),
         ],
+      ),
+        ),
       ),
     );
   }
@@ -753,7 +815,7 @@ class _ResultCard extends StatelessWidget {
             FilledButton.icon(
               onPressed: onDownload,
               icon: const Icon(Icons.download_rounded),
-              label: Text(tr('نزّل الـAPK')),
+              label: Text(tr('تحميل ملف APK')),
             ),
             if (releaseUrl.isNotEmpty)
               Align(
