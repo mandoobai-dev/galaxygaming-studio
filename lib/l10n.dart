@@ -164,6 +164,12 @@ const Map<String, String> enStrings = {
   'مراجعة الأقسام (٥ طلبات كحد أقصى)': 'Department review (5 calls max)',
   'المراجعة قيد التشغيل…': 'Review running…',
   'يصلح الكود': 'Fixing the code',
+  'اننسخ الرابط': 'Copy the link',
+  'اننسخ السجل': 'Copy the log',
+  'يكتب الكود': 'Writing the code',
+  'يبني': 'Building',
+  'ما بدأ': 'Not started',
+  'رابط الـAPK': 'APK link',
   'وجّهه لقسم البرمجة': 'Point it at the code department',
   'يصير هذا الموديل مزوّد قسم البرمجة بدل الافتراضي.':
       'This model becomes the code department provider instead of the default.',

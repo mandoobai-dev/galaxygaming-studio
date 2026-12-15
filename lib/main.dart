@@ -12,8 +12,8 @@ import 'ui/onboarding_page.dart';
 import 'ui/splash_page.dart';
 import 'ui/settings_page.dart';
 
-const String kVersion = '1.9.2';
-const int kBuildNumber = 25;
+const String kVersion = '1.10.0';
+const int kBuildNumber = 26;
 // l10n:data
 const String kBuildLine = 'بناء ٢٥ · ١٥ كانون الأول ٢٠٢٦';
 
