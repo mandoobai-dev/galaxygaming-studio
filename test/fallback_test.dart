@@ -11,6 +11,9 @@ class _Fake implements Transport {
   _Fake(this.statusFor, {this.errorBody = ''});
   final Map<String, int> statusFor;
   final String errorBody;
+
+  /// retry-after بالثواني كما يرسله المزوّد.
+  int retryAfterSeconds = 0;
   final List<String> urls = [];
 
   int _status(String url) {
@@ -43,7 +46,10 @@ class _Fake implements Transport {
           s,
           errorBody.isEmpty
               ? '{"error":{"message":"rate limited"}}'
-              : errorBody);
+              : errorBody,
+          headers: retryAfterSeconds > 0
+              ? {'retry-after': '$retryAfterSeconds'}
+              : const {});
     }
     return HttpResult(200, _body(u));
   }
@@ -213,5 +219,24 @@ void main() {
     // غير Groq: يبقى ما كتبه
     expect(s.modelFor('art', 'my-model', 'https://api.openai.com/v1'),
         'my-model');
+  });
+
+  test('retry-after يوم كامل: لا ينتظر، ينتقل للمزوّد التالي فورًا', () async {
+    final t = _Fake({'api.groq.com': 429})..retryAfterSeconds = 1407752;
+    final res = await completeWithFallback(
+        t, _primary(), _project(), 'sys', 'user',
+        wait: (_) async {});
+    expect(res.text, contains('ovh.net'));
+    expect(t.urls.where((u) => u.contains('api.groq.com')).length, 1,
+        reason: 'لا إعادة محاولة ولا انتظار');
+  });
+
+  test('retry-after قصير (٣٠ ثانية) يُحترم ويُعاد الطلب', () async {
+    final t = _Fake({'api.groq.com': 429})..retryAfterSeconds = 30;
+    final waits = <Duration>[];
+    await completeWithFallback(t, _primary(), _project(), 'sys', 'user',
+        wait: (d) async => waits.add(d));
+    expect(waits, isNotEmpty);
+    expect(waits.first.inSeconds, lessThan(120));
   });
 }

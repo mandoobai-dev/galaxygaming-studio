@@ -726,6 +726,8 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'المزوّد طلب الانتظار «» ثانية قبل إعادة المحاولة — أطول من الحد الذي نقبله، فلا ننتظر.': 'The provider asked to wait «1» seconds before retrying — longer than we accept, so we do not wait.',
+  'كل المزوّدين رفضوا الطلب: «». آخر خطأ: «» والحل: أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح، أو أعد المحاولة بعد قليل.': 'Every provider refused the request: «1». Last error: «2» What to do: add a Cloudflare or Z.AI key from the Keys screen, or try again shortly.',
   'أُخفيت «» موديلات لا يعمل بها مفتاح مجاني (Enterprise).': '«1» models that a free key cannot call (Enterprise) were hidden.',
   'الموديل المكتوب حاليًّا («») لا يعمل بمفتاح مجاني — اختر من القائمة.': 'The model you typed («1») does not work with a free key — pick one from the list.',
   'الموديل: «»': 'Model: «1»',

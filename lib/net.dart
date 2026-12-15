@@ -185,6 +185,14 @@ bool providerCannotServe(Object e) {
       all.contains('5035');
 }
 
+/// المزوّد مشغول الآن: 429، أو طلب انتظار أطول مما نقبله. ليست عطلًا،
+/// وليست حصة خلصت — مجرّد «جرّب مزوّدًا آخر الآن».
+class ProviderBusy extends ApiException {
+  /// ما طلبه المزوّد من انتظار، إن ذكره.
+  final Duration? asked;
+  ProviderBusy(super.message, {super.raw, this.asked});
+}
+
 class ApiException implements Exception {
   final String message;
   ApiException(this.message, {this.raw = ''});
@@ -565,7 +573,7 @@ class RetryPolicy {
 
   const RetryPolicy({
     this.attempts = 4,
-    this.maxWait = const Duration(seconds: 90),
+    this.maxWait = const Duration(seconds: 120),
     this.fallbackWait = const Duration(seconds: 20),
     this.grace = const Duration(milliseconds: 500),
   });
@@ -676,11 +684,11 @@ ApiException _notTemporary(HttpResult res, RateLimitKind kind) {
   }
   final raw = rawProviderError(res.status, json, res.body);
   if (kind == RateLimitKind.exhausted) {
-    return ApiException(
+    return ProviderBusy(
         tr('المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو غيّر المزوّد.'),
         raw: raw);
   }
-  return ApiException(
+  return ProviderBusy(
       tr('المزوّد رفض الطلب (429) ولم يذكر أنه حدّ مؤقت، فلم تُعَد المحاولة. راجع حساب المزوّد أو أعد المحاولة بعد قليل.'),
       raw: raw);
 }
@@ -697,17 +705,18 @@ ApiException _rateLimited(HttpResult res, List<Duration> waits,
   }
   final raw = rawProviderError(res.status, json, res.body);
   if (asked != null) {
-    return ApiException(
-        tr('المزوّد طلب الانتظار ${_seconds(asked)} ثانية قبل إعادة المحاولة — أطول من الحد الذي يقبله الاستوديو. جرّب بعد هذا الوقت.'),
-        raw: raw);
+    return ProviderBusy(
+        tr('المزوّد طلب الانتظار ${_seconds(asked)} ثانية قبل إعادة المحاولة — أطول من الحد الذي نقبله، فلا ننتظر.'),
+        raw: raw,
+        asked: asked);
   }
   if (waits.isEmpty) {
-    return ApiException(
+    return ProviderBusy(
         tr('المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. أعد المحاولة بعد قليل.'),
         raw: raw);
   }
   final total = waits.fold(Duration.zero, (a, b) => a + b);
-  return ApiException(
+  return ProviderBusy(
       tr('المزوّد حدّ عدد الرموز بالدقيقة: انتظرنا ${_seconds(total)} ثانية وأعدنا نفس الطلب ${waits.length} مرة، وما زال يرفض. أعد المحاولة بعد دقيقة.'),
       raw: raw);
 }
@@ -732,6 +741,10 @@ Future<String> complete(
     final asked = providerWait(res);
     if (attempt >= policy.attempts) throw _rateLimited(res, waits);
     final want = (asked ?? policy.fallbackWait) + policy.grace;
+    // انتظار طويل (ساعات أو أيام) = المزوّد لا يخدمنا الآن: ننتقل بدل الانتظار.
+    if (asked != null && asked.inSeconds >= 120) {
+      throw _rateLimited(res, waits, asked: asked);
+    }
     if (want > policy.maxWait) {
       throw _rateLimited(res, waits, asked: asked);
     }

@@ -202,6 +202,8 @@ bool requestIsArabic(Project p) => p.isArabicOutput;
 
 /// هل الفشل يعني «المزوّد مضغوط» (429) فيستحق تجربة الاحتياط؟
 bool isRateLimited(Object e) {
+  // 429 أو انتظار طويل: المزوّد مشغول الآن، فننتقل إلى التالي.
+  if (e is ProviderBusy) return true;
   final m = e.toString().toLowerCase();
   return m.contains('429') ||
       m.contains('rate limit') ||
@@ -252,7 +254,7 @@ Future<Completion> completeWithFallback(
         last = e2;
       }
     }
-    throw ApiException(tr('كل المزوّدين رفضوا الطلب: ${tried.join(' ← ')}. آخر خطأ: $last'));
+    throw ApiException(tr('كل المزوّدين رفضوا الطلب: ${tried.join(' ← ')}. آخر خطأ: $last ' 'والحل: أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح، أو أعد المحاولة بعد قليل.'));
   }
 }
 
