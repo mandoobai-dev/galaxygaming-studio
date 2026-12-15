@@ -71,6 +71,10 @@ class ProviderConfig {
   /// اسم بيتعرض للمستخدم — لموديلاته الخاصة.
   final String label;
 
+  /// هل هذا الموديل يقرأ الصور؟ يُسأل عنه صاحبه في الموديلات المضافة،
+  /// لأن بعض خدمات صيغة OpenAI تقبل الصور وبعضها ترفضها.
+  final bool vision;
+
   const ProviderConfig({
     required this.kind,
     this.apiKey = '',
@@ -78,6 +82,7 @@ class ProviderConfig {
     this.baseUrl = '',
     this.dailyCap = 0,
     this.label = '',
+    this.vision = false,
   });
 
   String get modelOrDefault =>
@@ -98,7 +103,8 @@ class ProviderConfig {
           String? model,
           String? baseUrl,
           int? dailyCap,
-          String? label}) =>
+          String? label,
+          bool? vision}) =>
       ProviderConfig(
         kind: kind,
         apiKey: apiKey ?? this.apiKey,
@@ -106,6 +112,7 @@ class ProviderConfig {
         baseUrl: baseUrl ?? this.baseUrl,
         dailyCap: dailyCap ?? this.dailyCap,
         label: label ?? this.label,
+        vision: vision ?? this.vision,
       );
 
   /// الاسم اللي بينعرض: اسم موديله إذا حطّه، وإلا اسم المزوّد.
@@ -116,6 +123,7 @@ class ProviderConfig {
         'model': model,
         'base': baseUrl,
         'cap': dailyCap,
+        'vision': vision,
       };
 
   factory ProviderConfig.fromJson(ProviderKind kind, Map<String, dynamic> j) =>
@@ -125,6 +133,7 @@ class ProviderConfig {
         model: (j['model'] ?? '') as String,
         baseUrl: (j['base'] ?? '') as String,
         dailyCap: (j['cap'] ?? 0) as int,
+        vision: j['vision'] == true,
       );
 }
 
@@ -243,6 +252,9 @@ class CustomProvider {
   final String model;
   final int dailyCap;
 
+  /// هل الخدمة تقرأ الصور؟ يحدّده صاحب المشروع عند الإضافة.
+  final bool vision;
+
   const CustomProvider({
     required this.id,
     required this.name,
@@ -250,6 +262,7 @@ class CustomProvider {
     this.apiKey = '',
     this.model = '',
     this.dailyCap = 0,
+    this.vision = false,
   });
 
   bool get ready =>
@@ -260,7 +273,8 @@ class CustomProvider {
           String? baseUrl,
           String? apiKey,
           String? model,
-          int? dailyCap}) =>
+          int? dailyCap,
+          bool? vision}) =>
       CustomProvider(
         id: id,
         name: name ?? this.name,
@@ -268,6 +282,7 @@ class CustomProvider {
         apiKey: apiKey ?? this.apiKey,
         model: model ?? this.model,
         dailyCap: dailyCap ?? this.dailyCap,
+        vision: vision ?? this.vision,
       );
 
   Map<String, dynamic> toJson() => {
@@ -277,6 +292,7 @@ class CustomProvider {
         'key': apiKey,
         'model': model,
         'cap': dailyCap,
+        'vision': vision,
       };
 
   factory CustomProvider.fromJson(Map<String, dynamic> j) => CustomProvider(
@@ -286,6 +302,7 @@ class CustomProvider {
         apiKey: (j['key'] ?? '').toString(),
         model: (j['model'] ?? '').toString(),
         dailyCap: (j['cap'] is int) ? j['cap'] as int : 0,
+        vision: j['vision'] == true,
       );
 }
 
@@ -346,6 +363,7 @@ class StudioSettings {
             baseUrl: c.baseUrl,
             dailyCap: c.dailyCap,
             label: c.name,
+            vision: c.vision,
           );
         }
       }

@@ -34,6 +34,9 @@ class ProjectPage extends StatefulWidget {
   final String debugReleaseUrl;
   final String debugPlayPackUrl;
 
+  /// عدد لقطات البناء المعروضة في الصورة المرجعية — لا يُستخدم في التطبيق.
+  final int debugShots;
+
   const ProjectPage({
     super.key,
     required this.project,
@@ -41,6 +44,7 @@ class ProjectPage extends StatefulWidget {
     this.debugAssets = const {},
     this.debugReleaseUrl = '',
     this.debugPlayPackUrl = '',
+    this.debugShots = 0,
   });
 
   @override
@@ -60,11 +64,16 @@ class _ProjectPageState extends State<ProjectPage>
       TextEditingController(text: widget.project.styleSheet);
   final VoiceOutput _tts = VoiceOutput();
 
+  /// لقطات الشاشة اللي بناها سير العمل مع آخر نسخة: مصدر ملاحظات الجودة.
+  List<MediaPart> _shotMedia = const [];
+  int _shotCount = 0;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (widget.debugRunning) _running = true;
+    if (widget.debugShots > 0) _shotCount = widget.debugShots;
     if (widget.debugAssets.isNotEmpty) {
       _buildPhase = 'done';
       _assets = Map<String, String>.from(widget.debugAssets);
@@ -473,6 +482,13 @@ class _ProjectPageState extends State<ProjectPage>
               ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
               : tr('تمّ — ملف APK جاهز.'));
         });
+        // لقطات هذا البناء هي مادة مراجعة الجودة — نجيبها الآن، لا عند الطلب.
+        final shots = await _fetchShots(client: client);
+        if (!mounted) return;
+        setState(() {
+          _shotMedia = shots;
+          _shotCount = shots.length;
+        });
         return;
       }
       // فشل: نجيب آخر أسطر السجل
@@ -755,6 +771,27 @@ class _ProjectPageState extends State<ProjectPage>
     return ok == true;
   }
 
+  /// يقرأ لقطات آخر بناء من المستودع (٣ كحد أقصى). بلا مستودع أو بلا صور → فارغ.
+  Future<List<MediaPart>> _fetchShots({GitHubClient? client}) async {
+    final app = AppScope.of(context);
+    final gh = app.settings.github;
+    if (!gh.ready) return const [];
+    final repo = gh.workRepoEffective;
+    if (repo.isEmpty) return const [];
+    try {
+      final c = client ?? GitHubClient(IoTransport(), gh.token);
+      final paths = await c.shotPaths(repo, slugFor(_p.title, _p.id));
+      final out = <MediaPart>[];
+      for (final path in paths.take(3)) {
+        final m = await c.shotMedia(repo, path);
+        if (m != null) out.add(m);
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// جولة مراجعة: الجودة تكتب ملاحظات لكل قسم، وكل قسم يعدّل على ملاحظاته.
   Future<void> _runReview() async {
     final app = AppScope.of(context);
@@ -764,8 +801,16 @@ class _ProjectPageState extends State<ProjectPage>
       _runningDept = 'quality';
       _changes = {};
     });
+    // الجودة تكتب من الصورة: نجيب لقطات آخر بناء قبل ما نبدأ.
+    var shots = _shotMedia;
+    if (shots.isEmpty) shots = await _fetchShots();
+    if (!mounted) return;
+    setState(() {
+      _shotMedia = shots;
+      _shotCount = shots.length;
+    });
     final engine = StudioEngine(IoTransport());
-    final out = await engine.runReview(_p, app.settings, onUpdate: (p) {
+    final out = await engine.runReview(_p, app.settings, shots: shots, onUpdate: (p) {
       if (mounted) setState(() => _p = p);
     }, onCall: (kind, error) {
       app.recordCall(kind, error: error);
@@ -958,6 +1003,16 @@ class _ProjectPageState extends State<ProjectPage>
                   ? tr('المراجعة قيد التشغيل…')
                   : tr('مراجعة الأقسام (٥ طلبات كحد أقصى)'),
               style: const TextStyle(fontSize: 13),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              _shotCount > 0
+                  ? tr('المراجعة تقرأ ${numText(_shotCount)} لقطات من آخر بناء')
+                  : tr('لا لقطات بعد — ابنِ مرة واحدة، فالمراجعة تكتب من شاشات البناء.'),
+              style: TextStyle(fontSize: 10.5, color: kDim, height: 1.5),
             ),
           ),
           const SizedBox(height: 8),

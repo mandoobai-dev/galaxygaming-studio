@@ -534,6 +534,38 @@ class GitHubClient {
     return null;
   }
 
+  /// لقطات الشاشة اللي سير العمل يحفظها مع المشروع نفسه: games/<slug>/screenshots.
+  /// هذه صور حقيقية من النسخة المبنية، لا رسم يدوي.
+  Future<List<String>> shotPaths(String repo, String slug) async {
+    final r = await transport.get(
+        '$apiBase/repos/$repo/contents/games/$slug/screenshots', _headers);
+    if (r.status < 200 || r.status >= 300) return const [];
+    final j = _json(r);
+    if (j is! List) return const [];
+    final out = [
+      for (final f in j)
+        if (f is Map &&
+            (f['name'] ?? '').toString().toLowerCase().endsWith('.png'))
+          (f['path'] ?? '').toString()
+    ]..sort();
+    return out;
+  }
+
+  /// صورة واحدة من المستودع، جاهزة للانبعاث مع الطلب.
+  /// Contents API بيرجّع المحتوى base64 للملفات الصغيرة (صور الشاشة عادة أقل من ميغا).
+  Future<MediaPart?> shotMedia(String repo, String path) async {
+    final r = await transport.get('$apiBase/repos/$repo/contents/$path', _headers);
+    if (r.status < 200 || r.status >= 300) return null;
+    final j = _json(r);
+    if (j is Map && j['content'] is String) {
+      final raw = (j['content'] as String).replaceAll(RegExp(r'\s'), '');
+      if (raw.isEmpty) return null;
+      final name = path.split('/').last;
+      return MediaPart('image/png', raw, name);
+    }
+    return null;
+  }
+
   /// كل ملفات الإصدار: الاسم ← رابط التحميل.
   Future<Map<String, String>> releaseAssets(String repo, String tag) async {
     final r = await transport

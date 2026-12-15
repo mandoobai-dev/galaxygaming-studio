@@ -180,6 +180,13 @@ bool providerReadsImages(ProviderKind k) =>
     k == ProviderKind.gemini ||
     k == ProviderKind.openai;
 
+/// الإعداد الجاهز: هل هذا المزوّد بعينه يقرأ الصور؟
+/// المزوّدون المعروفون معروفون مسبقًا، والرابط المخصص يتبع ما اختاره صاحبه،
+/// لأن بعض خدمات صيغة OpenAI تقبل الصور وبعضها ترفضها — ولا نخمّن عنه.
+bool configReadsImages(ProviderConfig cfg) =>
+    providerReadsImages(cfg.kind) ||
+    (cfg.kind == ProviderKind.custom && cfg.vision);
+
 /// المزوّدين اللي بيقرو صوت مرفق.
 bool providerReadsAudio(ProviderKind k) => k == ProviderKind.gemini;
 

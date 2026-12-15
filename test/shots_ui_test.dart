@@ -1,0 +1,142 @@
+// صورة مرجعية: صفحة المشروع تقول من أين تكتب الجودة ملاحظاتها،
+// وعدد لقطات آخر بناء ظاهر قبل الضغط على المراجعة.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:game_studio/model.dart';
+import 'package:game_studio/store.dart';
+import 'package:game_studio/theme.dart';
+import 'package:game_studio/ui/project_page.dart';
+
+const _fontPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
+const _boldPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
+String get _iconPath {
+  final root = Platform.environment['FLUTTER_ROOT'];
+  if (root != null && root.isNotEmpty) {
+    return '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+  }
+  return '/tmp/feas/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf';
+}
+
+bool get _canGolden =>
+    File(_iconPath).existsSync() && File(_fontPath).existsSync();
+
+Future<void> _loadFonts() async {
+  final loader = FontLoader('UIFont');
+  for (final path in [_fontPath, _boldPath]) {
+    final f = File(path);
+    if (!f.existsSync()) continue;
+    final bytes = await f.readAsBytes();
+    loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+  }
+  await loader.load();
+  final icons = FontLoader('MaterialIcons');
+  final iconFile = File(_iconPath);
+  if (iconFile.existsSync()) {
+    final bytes = await iconFile.readAsBytes();
+    icons.addFont(Future.value(ByteData.view(bytes.buffer)));
+    await icons.load();
+  }
+}
+
+ThemeData _uiTheme() {
+  final t = studioTheme();
+  const style = TextStyle(fontFamily: 'UIFont');
+  return t.copyWith(
+    textTheme: t.textTheme.apply(fontFamily: 'UIFont'),
+    primaryTextTheme: t.primaryTextTheme.apply(fontFamily: 'UIFont'),
+    appBarTheme: t.appBarTheme.copyWith(
+        titleTextStyle:
+            t.appBarTheme.titleTextStyle?.copyWith(fontFamily: 'UIFont')),
+    filledButtonTheme: FilledButtonThemeData(
+        style: t.filledButtonTheme.style?.copyWith(
+            textStyle: const WidgetStatePropertyAll(TextStyle(
+                fontFamily: 'UIFont', fontSize: 16, fontWeight: FontWeight.w700)))),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+        style: t.outlinedButtonTheme.style
+            ?.copyWith(textStyle: const WidgetStatePropertyAll(style))),
+    textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+            textStyle: const TextStyle(fontFamily: 'UIFont'))),
+    snackBarTheme: t.snackBarTheme.copyWith(
+        contentTextStyle: const TextStyle(fontFamily: 'UIFont', color: kText)),
+    inputDecorationTheme: t.inputDecorationTheme.copyWith(
+      labelStyle: const TextStyle(color: kDim, fontFamily: 'UIFont'),
+      hintStyle: const TextStyle(color: kDim, fontFamily: 'UIFont'),
+    ),
+  );
+}
+
+Widget _wrap(AppState state, Widget child) => AppScope(
+      state: state,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('ar'),
+        theme: _uiTheme(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(body: SafeArea(child: child)),
+        ),
+      ),
+    );
+
+Project _project() => Project(
+      id: 'shots1',
+      title: 'ظل السقوف',
+      idea: 'لعبة جمع آثار في سقوف المدينة قبل نهاية الجولة.',
+      createdAt: DateTime(2026, 12, 15),
+      stages: const [
+        StageRun(
+            deptId: 'design',
+            status: StageStatus.done,
+            output: 'وثيقة تصميم: جولة ٦٠ ثانية، ثلاث موجات، ترقية واحدة.'),
+        StageRun(
+            deptId: 'code',
+            status: StageStatus.done,
+            output: '```dart\nvoid main() {}\n```'),
+        StageRun(
+            deptId: 'art', status: StageStatus.done, output: 'اتجاه بصري: ظل وضوء.'),
+        StageRun(
+            deptId: 'audio',
+            status: StageStatus.done,
+            output: 'مؤثرات CC0 من Kenney Audio.'),
+        StageRun(
+            deptId: 'quality',
+            status: StageStatus.done,
+            output: 'خطة إنتاج وفحص جودة.'),
+      ],
+    );
+
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await _loadFonts();
+  });
+
+  testWidgets('صفحة المشروع: المراجعة تقول إنها تقرأ لقطات البناء',
+      (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
+    tester.view.physicalSize = const Size(1080, 4200);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    final p = _project();
+    await state.upsertProject(p);
+    await tester
+        .pumpWidget(_wrap(state, ProjectPage(project: p, debugShots: 3)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('المراجعة تقرأ ٣ لقطات من آخر بناء'), findsOneWidget);
+    await expectLater(find.byType(ProjectPage),
+        matchesGoldenFile('goldens/project-shots.png'));
+  });
+}

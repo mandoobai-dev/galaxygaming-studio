@@ -256,7 +256,8 @@ ChangeKind changeBetween(String before, String after) {
 
 
 /// مطالبة الجودة: ملاحظات لكل قسم على حدة، بصيغة تنقرأ آلياً.
-String reviewNotesPrompt(Project p) {
+/// [shots] عدد لقطات الشاشة الحقيقية من آخر بناء، و[seesShots] هل المزوّد يقرأها.
+String reviewNotesPrompt(Project p, {int shots = 0, bool seesShots = false}) {
   final b = StringBuffer();
   // l10n:content
   b.writeln('المشروع: ${p.title}');
@@ -267,6 +268,13 @@ String reviewNotesPrompt(Project p) {
     // l10n:content
     b.writeln('ورقة الأسلوب المشترك:');
     b.writeln(p.styleSheet.trim());
+  }
+  if (shots > 0 && seesShots) {
+    // l10n:content
+    b.writeln('معك $shots لقطات شاشة حقيقية من التطبيق بعد آخر بناء — مرفقة معك، ' 'مصوّرة من النسخة المبنية فعلًا لا من الكود. اقرأها قبل أن تكتب أي ملاحظة، ' 'وابنِ ملاحظاتك على ما يظهر فيها: هل الشاشة فارغة؟ هل الحلقة الأساسية تتحرك؟ ' 'هل النص مقروء؟ هل فيه زر لا يؤدي إلى شيء؟ لا تكتب ملاحظة عن الشكل لم ترَه في صورة.');
+  } else if (shots > 0) {
+    // l10n:content
+    b.writeln('في $shots لقطات شاشة من آخر بناء، لكن المزوّد الحالي لا يقرأ الصور، ' 'فلا تدّعِ أنك رأيتها ولا تصف شكل الشاشة.');
   }
   b.writeln();
   // l10n:content
@@ -443,7 +451,7 @@ class StudioEngine {
     var images = 0;
     var audios = 0;
     for (final f in files) {
-      if (f.isImage && providerReadsImages(cfg.kind) && images < 3) {
+      if (f.isImage && configReadsImages(cfg) && images < 3) {
         final bytes = await readBytes(f.path);
         if (bytes == null) continue;
         media.add(MediaPart(mimeOf(f.name), base64Of(bytes), f.name));
@@ -481,6 +489,8 @@ class StudioEngine {
     StudioSettings settings, {
     void Function(Project)? onUpdate,
     void Function(ProviderKind kind, String? error)? onCall,
+    /// لقطات الشاشة الحقيقية من آخر بناء — الجودة تكتب ملاحظاتها من الصورة.
+    List<MediaPart> shots = const [],
   }) async {
     var p = project;
     final before = {for (final s in p.stages) s.deptId: s.output};
@@ -489,12 +499,15 @@ class StudioEngine {
     }
 
     final qCfg = settings.providerFor('quality');
+    final seesShots = configReadsImages(qCfg);
+    final shotMedia = seesShots ? shots.take(3).toList() : const <MediaPart>[];
     String notesText;
     if (qCfg.ready) {
       try {
         notesText = await complete(
             transport, qCfg, departmentById('quality')!.systemPrompt,
-            reviewNotesPrompt(p));
+            reviewNotesPrompt(p, shots: shots.length, seesShots: seesShots),
+            media: shotMedia);
         onCall?.call(qCfg.kind, null);
       } catch (e) {
         onCall?.call(qCfg.kind, e.toString());

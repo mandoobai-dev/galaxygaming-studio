@@ -430,6 +430,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final base = TextEditingController(text: 'https://');
     final key = TextEditingController();
     final model = TextEditingController();
+    var vision = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -467,6 +468,21 @@ class _SettingsPageState extends State<SettingsPage> {
                     hintText: tr('مثال: gpt-4o-mini'),
                     isDense: true),
               ),
+              const SizedBox(height: 6),
+              StatefulBuilder(
+                builder: (sctx, setLocal) => SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: vision,
+                  onChanged: (v) => setLocal(() => vision = v),
+                  title: Text(tr('يقرأ الصور'),
+                      style: const TextStyle(fontSize: 12.5)),
+                  subtitle: Text(
+                    tr('فعّله إذا كانت الخدمة تقبل صورًا مع الطلب — مراجعة الجودة تحتاجه لكي تقرأ لقطات البناء.'),
+                    style: const TextStyle(fontSize: 10.5, color: kDim),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -501,6 +517,7 @@ class _SettingsPageState extends State<SettingsPage> {
           baseUrl: base.text.trim(),
           apiKey: key.text.trim(),
           model: model.text.trim(),
+          vision: vision,
         ),
       ];
     });
@@ -615,7 +632,7 @@ class _SettingsPageState extends State<SettingsPage> {
               dense: true,
               title: Text(c.name, style: const TextStyle(fontSize: 13)),
               subtitle: Text(
-                tr('${c.model} · ${c.baseUrl}${c.ready ? '' : tr(' · ناقص مفتاح أو عنوان')}'),
+                tr('${c.model} · ${c.baseUrl}${c.ready ? '' : tr(' · ناقص مفتاح أو عنوان')}${c.vision ? tr(' · يقرأ الصور') : ''}'),
                 style: const TextStyle(fontSize: 10.5, color: kDim),
               ),
               trailing: IconButton(

@@ -28,6 +28,17 @@ final List<(RegExp, String, int)> _patternCache = [
       ),
 ];
 
+/// أرقام الواجهة: عربية-هندية في العربية، ولاتينية في الإنجليزية.
+String numText(int n) {
+  final s = '$n';
+  if (isEnglish) return s;
+  const ar = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return s.split('').map((c) {
+    final i = int.tryParse(c);
+    return i == null ? c : ar[i];
+  }).join();
+}
+
 String? _fromPattern(String s) {
   (RegExpMatch, String)? best;
   var bestScore = -1;
@@ -152,6 +163,12 @@ const Map<String, String> enStrings = {
       'Style sheet and reference image (shared)',
   'مراجعة الأقسام (٥ طلبات كحد أقصى)': 'Department review (5 calls max)',
   'المراجعة قيد التشغيل…': 'Review running…',
+  'يقرأ الصور': 'Reads images',
+  ' · يقرأ الصور': ' · reads images',
+  'فعّله إذا كانت الخدمة تقبل صورًا مع الطلب — مراجعة الجودة تحتاجه لكي تقرأ لقطات البناء.':
+      'Turn it on if the service accepts images with the request — the quality review needs it to read the build screenshots.',
+  'لا لقطات بعد — ابنِ مرة واحدة، فالمراجعة تكتب من شاشات البناء.':
+      'No screenshots yet — build once, and the review writes from the built screens.',
   'بناء APK على GitHub': 'Build the APK on GitHub',
   'ابنِ على GitHub': 'Build on GitHub',
   'يجب أن ينتهي قسم البرمجة أولًا': 'The code department must finish first',
@@ -575,6 +592,7 @@ const Map<String, String> enPatterns = {
   'GitHub لم يقبل الطلب (422): «»': 'GitHub did not accept the request (422): «1»',
   'HTTP «» من GitHub.': 'HTTP «1» from GitHub.',
   'مراجعة «» · «»:«»': 'Review «1» · «2»:«3»',
+  'المراجعة تقرأ «» لقطات من آخر بناء': 'The review reads «1» screenshots from the last build',
   '«» بايت': '«1» bytes',
   '«» ك.ب': '«1» KB',
   '«» م.ب': '«1» MB',
