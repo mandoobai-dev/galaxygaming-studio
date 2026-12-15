@@ -27,7 +27,7 @@ void main() {
     test('استوديو عربي: التقرير عربي', () {
       appLanguage = 'ar';
       final prompt = _promptFor(_p('Calc', 'A calculator'), 'design');
-      expect(prompt, contains('اكتب هذا التقرير بالعربية.'));
+      expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
     });
 
     test('مطالبة القسم ما بتفرض لغة ثابتة من عندها', () {
@@ -41,13 +41,13 @@ void main() {
       appLanguage = 'en';
       final prompt = _promptFor(_p('آلة حاسبة', 'آلة حاسبة علمية للطلاب'), 'code');
       expect(prompt, contains('Write this report in English.'));
-      expect(prompt, contains('واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالعربية.'));
+      expect(prompt, contains('بالعربية الفصحى'));
     });
 
     test('فكرة إنجليزية + استوديو عربي: الواجهة إنجليزية والتقرير عربي', () {
       appLanguage = 'ar';
       final prompt = _promptFor(_p('Calc', 'A scientific calculator'), 'code');
-      expect(prompt, contains('اكتب هذا التقرير بالعربية.'));
+      expect(prompt, contains('اكتب هذا التقرير بالعربية الفصحى'));
       expect(prompt, contains('واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالإنجليزية'));
     });
 
@@ -83,7 +83,7 @@ void main() {
       appLanguage = 'en';
       final prompt = reviewNotesPrompt(_p('آلة حاسبة', 'آلة حاسبة علمية'));
       expect(prompt, contains('Write this report in English.'));
-      expect(prompt, contains('بالعربية.'));
+      expect(prompt, contains('بالعربية الفصحى'));
     });
   });
 

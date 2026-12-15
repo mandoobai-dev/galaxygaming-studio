@@ -2093,7 +2093,7 @@ class _FilesCard extends StatelessWidget {
     for (final e in assets.entries) {
       final name = e.key.toLowerCase();
       if (name.endsWith('.apk')) {
-        rows.add((tr('التطبيق (APK)'), tr('نزّله وثبّته على الهاتف'), e.value));
+        rows.add((tr('التطبيق (APK)'), tr('حمّل الملف وثبّته على هاتفك'), e.value));
       } else if (name.endsWith('.aab')) {
         rows.add((tr('حزمة Play (AAB)'), tr('هذا الملف يُرفع على Play Console'), e.value));
       } else if (name.endsWith('.zip')) {

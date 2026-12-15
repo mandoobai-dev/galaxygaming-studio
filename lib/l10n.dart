@@ -212,7 +212,7 @@ const Map<String, String> enStrings = {
       'Collects the bundle, the screenshots and the texts into a single ZIP file and opens sharing. It does not upload to Play itself.',
   'كل ملف يُفتح على الهاتف مباشرة.': 'Each file opens on the phone directly.',
   'التطبيق (APK)': 'The app (APK)',
-  'نزّله وثبّته على الهاتف': 'Download and install it on the phone',
+  'حمّل الملف وثبّته على هاتفك': 'Download and install it on the phone',
   'حزمة Play (AAB)': 'Play bundle (AAB)',
   'هذا الملف يُرفع على Play Console': 'This is the file uploaded to Play Console',
   'الكود المصدري': 'Source code',
