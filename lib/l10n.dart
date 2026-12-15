@@ -173,7 +173,7 @@ const Map<String, String> enStrings = {
   'ما بدأ': 'Not started',
   'رابط الـAPK': 'APK link',
   'وجّهه لقسم البرمجة': 'Point it at the code department',
-  'يصير هذا الموديل مزوّد قسم البرمجة بدل الافتراضي.':
+  'يصبح هذا الموديل مزوّد قسم البرمجة بدل الافتراضي.':
       'This model becomes the code department provider instead of the default.',
   'مجاني بلا بطاقة. حده الأساسي عدد الرموز في الدقيقة.':
       'Free, no card. Its main limit is tokens per minute.',
@@ -264,7 +264,7 @@ const Map<String, String> enStrings = {
   'خانة «الفكرة» في البيان المشترك فارغة.': 'The "Idea" slot in the shared manifest is empty.',
   'خانة «الحلقة الأساسية» فارغة — فلا تعرف الجودة ما يفعله اللاعب.': 'The "Core loop" slot is empty — quality cannot tell what the player does.',
   'لا يوجد كود من قسم البرمجة — والبناء يحتاج main.dart أولًا.': 'There is no code from the code department — a build needs main.dart first.',
-  'رد غير مفهوم من GitHub.': 'Unreadable response from GitHub.',
+  'ردٌّ غير مفهوم من GitHub.': 'Unreadable response from GitHub.',
   'تعذّر قراءة شجرة الكوميت.': 'Could not read the commit tree.',
   'تعذّر بناء الشجرة.': 'Could not build the tree.',
   'تعذّر تسجيل الكوميت.': 'Could not record the commit.',
@@ -445,9 +445,9 @@ const Map<String, String> enStrings = {
   'استيراد مشروع': 'Import a project',
   'الصق نص المشروع المصدَّر هنا': 'Paste the exported project text here',
   'استورد': 'Import',
-  'هذا النص ليس مشروعًا صالحًا. تأكد من نسخ النص كاملًا.': 'This text is not a valid project. Make sure you copied the whole text.',
+  'هذا النص ليس مشروعًا صالحًا. تأكّد من نسخ النص كاملًا.': 'This text is not a valid project. Make sure you copied the whole text.',
   'يلزم توكن ومستودع في بطاقة GitHub أولًا.': 'A token and a repository are needed in the GitHub card first.',
-  'جاري القراءة من GitHub…': 'Reading from GitHub…',
+  'جارٍ القراءة من GitHub…': 'Reading from GitHub…',
   'لم أجد مشاريع محفوظة في هذا المستودع.': 'No saved projects found in this repository.',
   'الملفات موجودة، لكن تعذّر عليّ قراءتها كمشاريع.': 'The files are there, but I could not read them as projects.',
   'هل تريد مسح كل البيانات؟': 'Erase all data?',

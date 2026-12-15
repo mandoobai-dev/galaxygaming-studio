@@ -349,7 +349,7 @@ class _SettingsPageState extends State<SettingsPage> {
           SnackBar(content: Text(tr('استُورد مشروع «${p.title}».'))));
     } catch (_) {
       messenger.showSnackBar(SnackBar(
-          content: Text(tr('هذا النص ليس مشروعًا صالحًا. تأكد من نسخ النص كاملًا.'))));
+          content: Text(tr('هذا النص ليس مشروعًا صالحًا. تأكّد من نسخ النص كاملًا.'))));
     }
   }
 
@@ -363,7 +363,7 @@ class _SettingsPageState extends State<SettingsPage> {
           content: Text(tr('يلزم توكن ومستودع في بطاقة GitHub أولًا.'))));
       return;
     }
-    messenger.showSnackBar(SnackBar(content: Text(tr('جاري القراءة من GitHub…'))));
+    messenger.showSnackBar(SnackBar(content: Text(tr('جارٍ القراءة من GitHub…'))));
     final client = GitHubClient(IoTransport(), gh.token);
     try {
       final paths = await client.listProjectFiles(gh.workRepoEffective);
@@ -509,7 +509,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   title: Text(tr('وجّهه لقسم البرمجة'),
                       style: const TextStyle(fontSize: 12.5)),
                   subtitle: Text(
-                    tr('يصير هذا الموديل مزوّد قسم البرمجة بدل الافتراضي.'),
+                    tr('يصبح هذا الموديل مزوّد قسم البرمجة بدل الافتراضي.'),
                     style: const TextStyle(fontSize: 10.5, color: kDim),
                   ),
                 ),

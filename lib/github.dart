@@ -319,7 +319,7 @@ class GitHubClient {
     final r = await transport.get('$apiBase/user', _headers);
     final j = _json(r);
     if (j is! Map || j['login'] is! String) {
-      throw ApiException(tr('رد غير مفهوم من GitHub.'));
+      throw ApiException(tr('ردٌّ غير مفهوم من GitHub.'));
     }
     return GitHubUser(j['login'] as String);
   }
