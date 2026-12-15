@@ -298,6 +298,12 @@ const Map<String, String> enStrings = {
   'انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.': 'You have reached today\'s limit at this provider, or it caps requests. Try again shortly or switch provider.',
   'المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. جرّب بعد قليل.': 'The provider hit its per-minute token limit and refused the request. Try again shortly.',
   '١٥ كانون الأول ٢٠٢٦': '15 December 2026',
+  'سبب التوقف': 'What stopped',
+  'بلا رسالة': 'no message',
+  'انبنى الـAPK، والجودة لم تراجعه — البناء ليس دليل جودة.': 'The APK is built and Quality has not reviewed it — a build is not proof of quality.',
+  'انبنى الـAPK، لكن قسم الجودة فشل — فلا مراجعة لهذا البناء.': 'The APK is built, but the Quality department failed — so this build has no review.',
+  'قسم الجودة قيد التشغيل على هذا البناء.': 'The Quality department is running on this build.',
+  'انبنى الـAPK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا البناء.': 'The APK is built and Quality wrote its output without a review round on this build.',
   'المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو بدّل المزوّد.': 'The provider refused the request (429) and says the quota or balance is used up — retrying will not help. Check your balance there or switch provider.',
   'المزوّد رفض الطلب (429) ولم يذكر أنه حدّ مؤقت، فلم تُعَد المحاولة. راجع حساب المزوّد أو أعد المحاولة بعد قليل.': 'The provider refused the request (429) without saying it is a temporary limit, so it was not retried. Check the provider account or try again later.',
   'خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.': 'The provider\'s service is down right now. Try again in a few minutes.',
@@ -680,6 +686,8 @@ const Map<String, String> enStrings = {
 
 const Map<String, String> enPatterns = {
   'بناء «» · «»': 'Build «1» · «2»',
+  'قسم «»: «»': 'Department «1»: «2»',
+  'انبنى الـAPK، والجودة راجعته في «» جولة — راجع الملاحظات قبل ما تعتبره جاهزًا.': 'The APK is built and Quality reviewed it over «1» round(s) — read the notes before calling it ready.',
   'الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.':
       'Order: «1» — each department takes the output of the ones before it.',
   'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',

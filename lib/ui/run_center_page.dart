@@ -148,8 +148,8 @@ class _RunCenterPageState extends State<RunCenterPage> {
       return;
     }
     final workRepo = gh.workRepoEffective;
-    final plan = planRepoFiles(code.first.output, slugFor(p.title, p.id),
-        projectJson: p.encode());
+    final plan = planRepoFiles(code.first.output, p.repoSlug,
+        projectJson: p.encode(), project: p);
     final client = GitHubClient(_net, gh.token);
     setState(() {
       _buildPhase = 'commit';
@@ -328,6 +328,26 @@ class _RunCenterPageState extends State<RunCenterPage> {
         .showSnackBar(SnackBar(content: Text(done)));
   }
 
+  /// البناء شيء والجودة شيء آخر: هذا السطر يقول أي واحد صار فعلًا.
+  String _qualityNote() {
+    if (_buildPhase != 'done') return '';
+    final q = _p.stages.firstWhere((s) => s.deptId == 'quality');
+    if (q.status == StageStatus.pending) {
+      return tr('انبنى الـAPK، والجودة لم تراجعه — البناء ليس دليل جودة.');
+    }
+    if (q.status == StageStatus.failed) {
+      return tr('انبنى الـAPK، لكن قسم الجودة فشل — فلا مراجعة لهذا البناء.');
+    }
+    if (q.status == StageStatus.running) {
+      return tr('قسم الجودة قيد التشغيل على هذا البناء.');
+    }
+    final rounds = _p.reviews.length;
+    if (rounds == 0) {
+      return tr('انبنى الـAPK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا البناء.');
+    }
+    return tr('انبنى الـAPK، والجودة راجعته في $rounds جولة — راجع الملاحظات قبل ما تعتبره جاهزًا.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
@@ -417,6 +437,11 @@ class _RunCenterPageState extends State<RunCenterPage> {
             onRelease: () => _open(_releaseUrl),
             onCopyApk: () => _copy(_apkUrl, tr('اننسخ الرابط')),
             onCopyLog: () => _copy(_buildLog, tr('اننسخ السجل')),
+            failedStages: [
+              for (final s in _p.stages)
+                if (s.status == StageStatus.failed) s
+            ],
+            qualityNote: _qualityNote(),
           ),
         ],
       ),
@@ -578,6 +603,12 @@ class _ResultCard extends StatelessWidget {
   final VoidCallback onCopyApk;
   final VoidCallback onCopyLog;
 
+  /// الأقسام التي فشلت ولماذا — الرسالة اللي وصلت، مش تخمين.
+  final List<StageRun> failedStages;
+
+  /// حالة الجودة بعد البناء: راجع أو لا.
+  final String qualityNote;
+
   const _ResultCard({
     required this.doneCount,
     required this.totalCount,
@@ -591,6 +622,8 @@ class _ResultCard extends StatelessWidget {
     required this.onRelease,
     required this.onCopyApk,
     required this.onCopyLog,
+    this.failedStages = const [],
+    this.qualityNote = '',
   });
 
   @override
@@ -654,6 +687,38 @@ class _ResultCard extends StatelessWidget {
             Text(message,
                 style: TextStyle(
                     fontSize: 12, color: failed ? kRed : kText, height: 1.6)),
+          ],
+          if (qualityNote.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(qualityNote,
+                style: const TextStyle(fontSize: 11.5, color: kDim, height: 1.6)),
+          ],
+          if (failedStages.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(tr('سبب التوقف'),
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w700, color: kRed)),
+            for (final s in failedStages) ...[
+              const SizedBox(height: 6),
+              Builder(builder: (context) {
+                final dept = departmentById(s.deptId)?.name ?? s.deptId;
+                final why =
+                    s.error.trim().isEmpty ? tr('بلا رسالة') : s.error.trim();
+                return Text(
+                  tr('قسم $dept: $why'),
+                  style:
+                      const TextStyle(fontSize: 11.5, color: kText, height: 1.6),
+                );
+              }),
+              if (s.errorRaw.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                SelectableText(
+                  s.errorRaw.trim(),
+                  style: const TextStyle(
+                      fontSize: 10, color: Color(0xFF8B98A5), height: 1.5),
+                ),
+              ],
+            ],
           ],
           if (onOpenKeys != null) ...[
             const SizedBox(height: 10),

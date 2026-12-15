@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:game_studio/github.dart';
 import 'package:game_studio/l10n.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/net.dart';
@@ -205,7 +204,7 @@ void main() {
         state,
         RunCenterPage(
             project: p,
-            transport: _github(slugFor(p.title, p.id)),
+            transport: _github(p.repoSlug),
             poll: Duration.zero)));
     await tester.pumpAndSettle();
     await expectLater(find.byType(RunCenterPage),
@@ -229,7 +228,7 @@ void main() {
         state,
         RunCenterPage(
             project: p,
-            transport: _github(slugFor(p.title, p.id)),
+            transport: _github(p.repoSlug),
             poll: Duration.zero)));
     await tester.pumpAndSettle();
     await expectLater(find.byType(RunCenterPage),
@@ -274,7 +273,7 @@ void main() {
     await setPhone(tester, h: 1200);
     final state = await _state('ar');
     final p = state.projects.first;
-    final fake = _github(slugFor(p.title, p.id))..repoMissing = true;
+    final fake = _github(p.repoSlug)..repoMissing = true;
     await tester.pumpWidget(_wrap(
         state,
         RunCenterPage(project: p, transport: fake, poll: Duration.zero)));

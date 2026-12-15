@@ -1,7 +1,8 @@
 import 'dart:convert';
 
-import 'net.dart';
 import 'l10n.dart';
+import 'model.dart';
+import 'net.dart';
 
 /// سير عمل اللعبة: بيتحط لمستودع المشروع، وبيبني المجلد اللي فيه اللعبة.
 /// النسخة العامة من المستودع بتخلي دقائق Actions مجانية بلا حد.
@@ -60,9 +61,12 @@ jobs:
         run: |
           if [ ! -d android ]; then
             cp lib/main.dart /tmp/main.dart.bak
-            flutter create --platforms=android --project-name game .
+            PKG=\$(python3 -c "import json;print(json.load(open('tool/identity.json'))['projectName'])" 2>/dev/null || echo game)
+            flutter create --platforms=android --project-name "\$PKG" .
             cp /tmp/main.dart.bak lib/main.dart
           fi
+      - name: Apply this project's own Android identity
+        run: python3 tool/identity.py
       - name: Get packages
         run: flutter pub get
       - name: Build release APK
@@ -77,11 +81,34 @@ jobs:
             games/$slug/build/app/outputs/flutter-apk/app-release.apk
             games/$slug/build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
+      - name: Verify the APK carries this project's identity
+        run: |
+          EXPECTED=\$(python3 -c "import json;print(json.load(open('tool/identity.json'))['appId'])" 2>/dev/null || echo '')
+          if [ -z "\$EXPECTED" ]; then
+            echo "identity: no identity.json — nothing to verify"
+            exit 0
+          fi
+          FOUND=\$(grep -rho 'package="[^"]*"' build/app/intermediates/merged_manifest*/release/*/AndroidManifest.xml 2>/dev/null | head -1 | sed 's/package="//;s/"//')
+          echo "identity expected=\$EXPECTED found=\$FOUND"
+          if [ -z "\$FOUND" ]; then
+            echo "::warning::merged manifest not found — identity check skipped"
+            exit 0
+          fi
+          if [ "\$FOUND" != "\$EXPECTED" ]; then
+            echo "::error::APK identity is \$FOUND, expected \$EXPECTED"
+            exit 1
+          fi
+      - name: Name the artifacts after this project
+        run: |
+          NAME=\$(python3 -c "import json;print(json.load(open('tool/identity.json'))['slug'])" 2>/dev/null || echo game)
+          cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/\$NAME-\${{ github.run_number }}.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "build/app/outputs/bundle/release/\$NAME-\${{ github.run_number }}.aab"
       - name: Build web for screenshots
         run: |
           if [ ! -d web ]; then
             cp lib/main.dart /tmp/main.dart.web.bak
-            flutter create --platforms=web --project-name game .
+            PKG=\$(python3 -c "import json;print(json.load(open('tool/identity.json'))['projectName'])" 2>/dev/null || echo game)
+            flutter create --platforms=web --project-name "\$PKG" .
             cp /tmp/main.dart.web.bak lib/main.dart
           fi
           flutter build web --release
@@ -109,8 +136,8 @@ jobs:
           tag_name: game-$slug-\${{ github.run_number }}
           name: game-$slug-\${{ github.run_number }}
           files: |
-            games/$slug/build/app/outputs/flutter-apk/app-release.apk
-            games/$slug/build/app/outputs/bundle/release/app-release.aab
+            games/$slug/build/app/outputs/flutter-apk/$slug-\${{ github.run_number }}.apk
+            games/$slug/build/app/outputs/bundle/release/$slug-\${{ github.run_number }}.aab
             games/$slug/screenshots/*.png
             \${{ runner.temp }}/$slug-source.zip
 
@@ -665,16 +692,80 @@ String? extractBlock(String text, List<String> langs) {
   return best;
 }
 
-/// اسم مجلد آمن من عنوان المشروع.
-String slugFor(String title, String id) {
-  final cleaned = title
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-      .replaceAll(RegExp(r'^-+|-+$'), '');
-  if (cleaned.length >= 2) return cleaned.substring(0, cleaned.length > 40 ? 40 : cleaned.length);
-  final tail = id.length >= 6 ? id.substring(id.length - 6) : id;
-  return 'game-$tail';
+/// اسم مجلد آمن من عنوان المشروع (المشاريع القديمة بلا مفتاح مثبّت).
+String slugFor(String title, String id) => slugFromTitle(title, id);
+
+/// معرّف أندرويد ثابت وفريد لكل مشروع.
+///
+/// مشتق من معرّف المشروع لا من عنوانه: تغيير العنوان ما بيغيّر الهوية،
+/// ومشروعان بنفس الاسم بياخذوا معرّفين مختلفين، والتحديث بيوصل لنفس التطبيق.
+/// لا يعتمد على namespace ولا على حزمة Kotlin — applicationId وحده يكفي.
+String appIdFor(Project p) => 'com.mandoobai.a${_base36(p.id)}';
+
+/// اسم حزمة Dart للمشروع المولَّد: حروف صغيرة وأرقام وشرطة سفلية.
+String dartPackageFor(Project p) => 'app_a${_base36(p.id)}';
+
+String _base36(String id) {
+  final n = int.tryParse(id);
+  if (n == null || n <= 0) {
+    // معرّف غير رقمي (مشروع مستورد) — بصمة ثابتة بدل رقم.
+    var h = 0;
+    for (final c in id.codeUnits) {
+      h = (h * 31 + c) & 0x7fffffff;
+    }
+    return h.toRadixString(36);
+  }
+  return n.toRadixString(36);
 }
+
+/// هوية المشروع كما تُكتب في المستودع، ليقرأها سير البناء.
+String identityJsonFor(Project p, String slug) => jsonEncode({
+      'slug': slug,
+      'appId': appIdFor(p),
+      'projectName': dartPackageFor(p),
+      'label': p.title.trim().isEmpty ? slug : p.title.trim(),
+    });
+
+/// يضبط هوية المشروع على أندرويد داخل سير البناء. يكتب بالإنكليزي لأنه ملف
+/// يُقرأ في السجل، ويفشل بصوت عالٍ إذا ما لقى applicationId بدل ما يبني بهوية خاطئة.
+// l10n:content
+const String identityScript = r'''
+import json, os, re, sys
+
+path = 'tool/identity.json'
+if not os.path.exists(path):
+    print('identity: no tool/identity.json — leaving the template identity as is')
+    sys.exit(0)
+
+ident = json.load(open(path, encoding='utf-8'))
+app_id = ident['appId']
+label = ident.get('label') or ident.get('slug') or app_id
+
+patched = False
+for gradle in ('android/app/build.gradle.kts', 'android/app/build.gradle'):
+    if not os.path.exists(gradle):
+        continue
+    src = open(gradle, encoding='utf-8').read()
+    out, n = re.subn(r'applicationId(\s*=\s*|\s+)"[^"]*"',
+                     lambda m: 'applicationId%s"%s"' % (m.group(1), app_id),
+                     src, count=1)
+    if n:
+        open(gradle, 'w', encoding='utf-8').write(out)
+        patched = True
+        print('identity: applicationId -> %s (%s)' % (app_id, gradle))
+
+if not patched:
+    sys.exit('identity: could not find applicationId in android/app/build.gradle*')
+
+manifest = 'android/app/src/main/AndroidManifest.xml'
+if os.path.exists(manifest):
+    src = open(manifest, encoding='utf-8').read()
+    safe = label.replace('&', '&amp;').replace('"', '&quot;').replace('<', '&lt;')
+    out, n = re.subn(r'android:label="[^"]*"', 'android:label="%s"' % safe, src, count=1)
+    if n:
+        open(manifest, 'w', encoding='utf-8').write(out)
+        print('identity: label -> %s' % safe)
+''';
 
 /// سياسة خصوصية للعبة، مبنية على الأذونات التي تطلبها اللعبة فعلًا.
 /// بلا اسم، بلا إيميل، بلا أي بيانات شخصية — صفحة عامة تُلصق في Play Console.
@@ -1030,7 +1121,7 @@ List<CodeFile> parseCodeFiles(String text) {
 }
 
 BuildPlan planRepoFiles(String codeOutput, String slug,
-    {String projectJson = ''}) {
+    {String projectJson = '', Project? project}) {
   // عدة ملفات إذا كتب مساراتها، وإلا أكبر بلوك واحد كما كان.
   final parsed = parseCodeFiles(codeOutput);
   final Map<String, String> codeFiles;
@@ -1079,6 +1170,8 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
           '# $slug\n\nبُنيت هذه اللعبة من مخرجات قسم البرمجة، وتُبنى تلقائيًّا على GitHub Actions.\n',
       '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\n',
       '$base/tool/screenshot.mjs': screenshotScript,
+      if (project != null) '$base/tool/identity.json': identityJsonFor(project, slug),
+      if (project != null) '$base/tool/identity.py': identityScript,
       workflowPath: gameWorkflow(slug),
       if (projectJson.isNotEmpty) 'projects/$slug.json': projectJson,
       'privacy/$slug.html': privacyPolicyHtml(slug, const []),

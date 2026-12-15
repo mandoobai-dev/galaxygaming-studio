@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:game_studio/github.dart';
 import 'package:game_studio/l10n.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/net.dart';
@@ -32,6 +31,9 @@ class _Fake implements Transport {
 
   /// إذا انحطّ، أول طلب مزوّد ينتظره — عشان نجرّب زر الوقف أثناء التشغيل.
   Completer<void>? gate;
+
+  /// رمز رد المزوّدين — 401 يجرّب بطاقة الفشل وسبب التوقف.
+  int providerStatus = 200;
 
   String? _match(String url) {
     String? best;
@@ -60,6 +62,10 @@ class _Fake implements Transport {
       return HttpResult(200, k == null ? '{}' : replies[k]!);
     }
     providerCalls++;
+    if (providerStatus != 200) {
+      return HttpResult(
+          providerStatus, '{"error":{"message":"bad key for this model"}}');
+    }
     if (url.contains('anthropic')) {
       // قسم البرمجة لازم يرجّع بلوك dart، وإلا البناء يرفض ويقول السبب.
       return HttpResult(
@@ -157,9 +163,9 @@ _Fake _githubFake(String slug) {
   f.replies['/releases/tags/'] = jsonEncode({
     'assets': [
       {
-        'name': 'app-release.apk',
+        'name': '$slug-7.apk',
         'browser_download_url':
-            'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/app-release.apk',
+            'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/$slug-7.apk',
         'size': 42000000,
       }
     ]
@@ -300,11 +306,49 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('البناء ما بينعرض كأنه مراجعة جودة: السطر يقول مين راجع', (tester) async {
+    _phone(tester);
+    final state = await _state();
+    final fake = _githubFake(state.projects.first.repoSlug);
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: state.projects.first,
+            transport: fake,
+            poll: Duration.zero)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شغّل الكل'));
+    await tester.pumpAndSettle();
+    expect(find.text('تمّ — ملف APK جاهز.'), findsOneWidget);
+    expect(
+        find.text(
+            'انبنى الـAPK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا البناء.'),
+        findsOneWidget);
+  });
+
+  testWidgets('قسم فاشل: سبب التوقف يظهر برسالة المزوّد نفسها', (tester) async {
+    _phone(tester);
+    final state = await _state();
+    final fake = _Fake()..providerStatus = 401;
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: state.projects.first,
+            transport: fake,
+            poll: Duration.zero)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شغّل الكل'));
+    await tester.pumpAndSettle();
+    expect(find.text('سبب التوقف'), findsOneWidget);
+    expect(find.textContaining('المفتاح غير صحيح'), findsOneWidget);
+    expect(find.textContaining('bad key for this model'), findsOneWidget);
+  });
+
   testWidgets('زر «شغّل الكل» يشغّل الأقسام الخمسة ويبني الـAPK ويعرض الرابط وزر التنزيل',
       (tester) async {
     _phone(tester);
     final state = await _state();
-    final slug = slugFor(state.projects.first.title, state.projects.first.id);
+    final slug = state.projects.first.repoSlug;
     final fake = _githubFake(slug);
     await tester.pumpWidget(_app(
         state,
@@ -326,7 +370,7 @@ void main() {
     expect(find.text('تمّ — ملف APK جاهز.'), findsOneWidget);
     expect(
         find.text(
-            'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/app-release.apk'),
+            'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/$slug-7.apk'),
         findsOneWidget);
     expect(find.text('نزّل الـAPK'), findsOneWidget);
     // المشروع انحفظ بحالاته
@@ -337,7 +381,7 @@ void main() {
   testWidgets('زر التنزيل يفتح رابط الـAPK فعلًا', (tester) async {
     _phone(tester);
     final state = await _state();
-    final slug = slugFor(state.projects.first.title, state.projects.first.id);
+    final slug = state.projects.first.repoSlug;
     final fake = _githubFake(slug);
     await tester.pumpWidget(_app(
         state,
@@ -353,14 +397,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(launched, isNotEmpty);
-    expect(launched.first.contains('app-release.apk'), isTrue,
+    expect(launched.first.contains('$slug-7.apk'), isTrue,
         reason: launched.join(' | '));
   });
 
   testWidgets('زر «صفحة الإصدار» وزر نسخ الرابط يعملان', (tester) async {
     _phone(tester);
     final state = await _state();
-    final slug = slugFor(state.projects.first.title, state.projects.first.id);
+    final slug = state.projects.first.repoSlug;
     final fake = _githubFake(slug);
     await tester.pumpWidget(_app(
         state,
@@ -391,13 +435,13 @@ void main() {
 
     await tester.tap(find.text('انسخ الرابط'));
     await tester.pumpAndSettle();
-    expect(copied.any((c) => c.contains('app-release.apk')), isTrue);
+    expect(copied.any((c) => c.contains('$slug-7.apk')), isTrue);
   });
 
   testWidgets('زر الوقف يوقف قبل القسم التالي', (tester) async {
     _phone(tester);
     final state = await _state();
-    final slug = slugFor(state.projects.first.title, state.projects.first.id);
+    final slug = state.projects.first.repoSlug;
     final fake = _githubFake(slug);
     fake.gate = Completer<void>();
     await tester.pumpWidget(_app(
@@ -430,7 +474,7 @@ void main() {
     _phone(tester);
     final state = await _state(
         settings: _settings().copyWith(github: const GitHubConfig()));
-    final slug = slugFor(state.projects.first.title, state.projects.first.id);
+    final slug = state.projects.first.repoSlug;
     final fake = _githubFake(slug);
     await tester.pumpWidget(_app(
         state,
@@ -485,7 +529,7 @@ void main() {
       (tester) async {
     _phone(tester);
     final state = await _state();
-    final slug = slugFor(state.projects.first.title, state.projects.first.id);
+    final slug = state.projects.first.repoSlug;
     final fake = _githubFake(slug)..repoMissing = true;
     await tester.pumpWidget(_app(
         state,

@@ -51,7 +51,7 @@ const List<Department> departments = [
         // l10n:content
         'أنت مدير تصميم ألعاب في استوديو صغير. تحوّل الفكرة إلى وثيقة تصميم قصيرة قابلة للتنفيذ على الجوال: '
         'الفكرة في جملة واحدة، والحلقة الأساسية (ما يفعله اللاعب كل ١٠ ثوانٍ)، والتقدّم، والاقتصاد (ما يجمعه وما يشتريه)، '
-        'وما يجب أن يُترك لصاحب المشروع. اكتب بالعربية، بعناوين وأرقام، بلا حشو وبلا وعود. '
+        'وما يجب أن يُترك لصاحب المشروع. اكتب بعناوين وأرقام، بلا حشو وبلا وعود. '
         'لا تدّعِ أنك بنيت أو جرّبت شيئًا — أنت تكتب تصميمًا فقط.',
     // l10n:data
     task: 'اكتب وثيقة التصميم لهذا المشروع.',
@@ -70,7 +70,7 @@ const List<Department> departments = [
         // l10n:content
         'أنت مطوّر ألعاب Flutter. من وثيقة التصميم، اكتب: (١) قائمة ملفات المشروع بسطر لكل ملف، '
         '(٢) كود main.dart كامل يشتغل بلا حزم خارجية، يخدم الحلقة الأساسية بأبسط شكل ممكن، '
-        '(٣) سطرين عن طريقة التشغيل. الكود نظيف ومختصر، والتعليقات بالعربية. لا تكتب وعودًا ولا شرحًا طويلًا — كود فقط.',
+        '(٣) سطرين عن طريقة التشغيل. الكود نظيف ومختصر، والتعليقات موجزة. لا تكتب وعودًا ولا شرحًا طويلًا — كود فقط.',
     // l10n:data
     task: 'اكتب هيكل مشروع Flutter وكود هذا المشروع.',
   ),
@@ -182,6 +182,24 @@ const String codeFilesInstruction = '''
 وابقِ main.dart يشتغل. لا تكتب مسار الملف داخل بلوك الكود ولا في سطر المعلومات بعده.
 ''';
 
+/// لغة التقارير: تتبع لغة الاستوديو نفسها، مش لغة التطبيق الناتج.
+// l10n:content — مطالبة مزوّد، ليست نص واجهة.
+String reportLanguageLine() => isEnglish
+    ? 'Write this report in English.'
+    // l10n:content — مطالبة مزوّد، ليست نص واجهة.
+    : 'اكتب هذا التقرير بالعربية.';
+
+/// لغة واجهة التطبيق الناتج: من طلب صاحب المشروع لا من لغة الاستوديو.
+// l10n:content — مطالبة مزوّد، ليست نص واجهة.
+String uiLanguageLine(Project p) => p.arabicUi
+    // l10n:content — مطالبة مزوّد، ليست نص واجهة.
+    ? 'واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالعربية.'
+    // l10n:content — مطالبة مزوّد، ليست نص واجهة.
+    : 'واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالإنجليزية، حتى لو كان التقرير بلغة أخرى.';
+
+/// الأقسام التي تكتب واجهة أو نصًّا يراه مستخدم التطبيق.
+const Set<String> uiWritingDepartments = {'code', 'art', 'quality'};
+
 String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   final b = StringBuffer();
   // l10n:content
@@ -273,6 +291,11 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     b.writeln();
     b.writeln(codeFilesInstruction);
   }
+  b.writeln();
+  b.writeln(reportLanguageLine());
+  if (uiWritingDepartments.contains(d.id)) {
+    b.writeln(uiLanguageLine(p));
+  }
   b.writeln(d.task);
   return b.toString();
 }
@@ -311,6 +334,9 @@ String reviewNotesPrompt(Project p, {int shots = 0, bool seesShots = false}) {
     b.writeln('ورقة الأسلوب المشترك:');
     b.writeln(p.styleSheet.trim());
   }
+  b.writeln();
+  b.writeln(reportLanguageLine());
+  b.writeln(uiLanguageLine(p));
   if (shots > 0 && seesShots) {
     // l10n:content
     b.writeln('معك $shots لقطات شاشة حقيقية من التطبيق بعد آخر بناء — مرفقة معك، ' 'مصوّرة من النسخة المبنية فعلًا لا من الكود. اقرأها قبل أن تكتب أي ملاحظة، ' 'وابنِ ملاحظاتك على ما يظهر فيها: هل الشاشة فارغة؟ هل الحلقة الأساسية تتحرك؟ ' 'هل النص مقروء؟ هل فيه زر لا يؤدي إلى شيء؟ لا تكتب ملاحظة عن الشكل لم ترَه في صورة.');

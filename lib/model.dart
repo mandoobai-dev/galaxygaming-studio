@@ -770,6 +770,31 @@ class ProjectVersion {
       );
 }
 
+/// حروف عربية — أساس اختيار لغة الواجهة تلقائيًا.
+bool hasArabicLetters(String s) =>
+    s.runes.any((r) => r >= 0x0600 && r <= 0x06FF);
+
+/// مفتاح مشروع من عنوانه ومعرّفه — كما كان قبل تثبيت المفتاح.
+String slugFromTitle(String title, String id) {
+  final cleaned = title
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+$'), '');
+  if (cleaned.length >= 2) {
+    return cleaned.substring(0, cleaned.length > 40 ? 40 : cleaned.length);
+  }
+  final tail = id.length >= 6 ? id.substring(id.length - 6) : id;
+  return 'game-$tail';
+}
+
+/// مفتاح مشروع جديد: الاسم + ذيل من معرّفه، فمشروعان بنفس الاسم ما
+/// بيتصادموا على مجلد ولا وسم ولا إصدار.
+String uniqueSlug(String title, String id) {
+  final base = slugFromTitle(title, id);
+  final tail = id.length >= 6 ? id.substring(id.length - 6) : id;
+  return base.endsWith(tail) ? base : '$base-$tail';
+}
+
 class Project {
   final String id;
   final String title;
@@ -796,6 +821,15 @@ class Project {
   /// البيان المشترك: خانات ثابتة كل قسم بيقرأ ويكتب فيها.
   final ProjectManifest manifest;
 
+  /// مفتاح المشروع في المستودع: اسم المجلد والوسم. يُثبَّت أول مرة ولا يتبع
+  /// تغيير العنوان، ومشروعان بنفس الاسم بياخذوا مفتاحين مختلفين.
+  /// الفاضي = مشروع قديم، فيُشتق من عنوانه ومعرّفه كما كان.
+  final String slug;
+
+  /// لغة واجهة التطبيق الناتج: 'auto' (من نص الفكرة) أو 'ar' أو 'en'.
+  /// لغة تقارير الأقسام شيء آخر: تتبع لغة الاستوديو.
+  final String uiLang;
+
   Project({
     required this.id,
     required this.title,
@@ -809,17 +843,53 @@ class Project {
     this.styleSheet = '',
     this.reviews = const [],
     this.manifest = const ProjectManifest(),
+    this.slug = '',
+    this.uiLang = 'auto',
   });
 
+  /// المفتاح الفعلي: المثبّت إن وُجد، وإلا اشتقاق قديم من العنوان والمعرّف.
+  String get repoSlug => slug.isNotEmpty ? slug : slugFromTitle(title, id);
+
+  /// هل واجهة التطبيق الناتج عربية؟ 'auto' بتقرأ نص الفكرة والعنوان.
+  bool get arabicUi {
+    if (uiLang == 'ar') return true;
+    if (uiLang == 'en') return false;
+    return hasArabicLetters('$title $idea');
+  }
+
+  /// لغة واجهة التطبيق كما تُكتب في الطلب.
+  String get uiLangCode => arabicUi ? 'ar' : 'en';
+
   factory Project.create(String title, String idea,
-          {ProjectType type = ProjectType.game}) =>
-      Project(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        title: title.trim(),
-        idea: idea.trim(),
+      {ProjectType type = ProjectType.game}) {
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    return Project(
+      id: id,
+      title: title.trim(),
+      idea: idea.trim(),
+      type: type,
+      createdAt: DateTime.now(),
+      stages: [for (final d in departmentOrder) StageRun(deptId: d)],
+      slug: uniqueSlug(title.trim(), id),
+    );
+  }
+
+  /// تغيير لغة واجهة التطبيق الناتج.
+  Project withUiLang(String lang) => Project(
         type: type,
-        createdAt: DateTime.now(),
-        stages: [for (final d in departmentOrder) StageRun(deptId: d)],
+        id: id,
+        title: title,
+        idea: idea,
+        createdAt: createdAt,
+        stages: stages,
+        directions: directions,
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
+        reviews: reviews,
+        manifest: manifest,
+        slug: slug,
+        uiLang: lang,
       );
 
   Project withType(ProjectType t) => Project(
@@ -835,6 +905,8 @@ class Project {
         styleSheet: styleSheet,
         reviews: reviews,
         manifest: manifest,
+        slug: slug,
+        uiLang: uiLang,
       );
 
   int get doneCount => stages.where((s) => s.status == StageStatus.done).length;
@@ -846,6 +918,8 @@ class Project {
         id: id,
         title: title,
         idea: idea,
+        slug: slug,
+        uiLang: uiLang,
         createdAt: createdAt,
         stages: [
           for (final s in stages) s.deptId == run.deptId ? run : s,
@@ -873,6 +947,8 @@ class Project {
         id: id,
         title: title,
         idea: idea,
+        slug: slug,
+        uiLang: uiLang,
         createdAt: createdAt,
         stages: stages,
         directions: directions,
@@ -888,6 +964,8 @@ class Project {
         id: id,
         title: title,
         idea: idea,
+        slug: slug,
+        uiLang: uiLang,
         createdAt: createdAt,
         stages: stages,
         directions: directions,
@@ -903,6 +981,8 @@ class Project {
         id: id,
         title: title,
         idea: idea,
+        slug: slug,
+        uiLang: uiLang,
         createdAt: createdAt,
         stages: stages,
         directions: directions,
@@ -920,6 +1000,8 @@ class Project {
       id: id,
       title: title,
       idea: idea,
+      slug: slug,
+      uiLang: uiLang,
       createdAt: createdAt,
       stages: stages,
       directions: directions,
@@ -935,6 +1017,8 @@ class Project {
         id: id,
         title: title,
         idea: idea,
+        slug: slug,
+        uiLang: uiLang,
         createdAt: createdAt,
         stages: stages,
         directions: directions,
@@ -948,6 +1032,8 @@ class Project {
         id: id,
         title: title,
         idea: idea,
+        slug: slug,
+        uiLang: uiLang,
         createdAt: createdAt,
         stages: stages,
         directions: {...directions, deptId: text},
@@ -978,6 +1064,8 @@ class Project {
       id: id,
       title: title,
       idea: idea,
+      slug: slug,
+      uiLang: uiLang,
       createdAt: createdAt,
       stages: stages,
       directions: directions,
@@ -995,6 +1083,8 @@ class Project {
         id: id,
         title: title,
         idea: idea,
+        slug: slug,
+        uiLang: uiLang,
         createdAt: createdAt,
         directions: {...directions, ...v.directions},
         versions: versions,
@@ -1022,6 +1112,8 @@ class Project {
         id: id,
         title: title,
         idea: idea,
+        slug: slug,
+        uiLang: uiLang,
         createdAt: createdAt,
         stages: [for (final s in stages) StageRun(deptId: s.deptId)],
         directions: directions,
@@ -1045,6 +1137,8 @@ class Project {
         'styleSheet': styleSheet,
         'reviews': [for (final r in reviews) r.toJson()],
         'manifest': manifest.toJson(),
+        'slug': slug,
+        'uiLang': uiLang,
       };
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -1084,6 +1178,8 @@ class Project {
             ? ProjectManifest.fromJson(
                 Map<String, dynamic>.from(j['manifest'] as Map))
             : const ProjectManifest(),
+        slug: (j['slug'] ?? '') as String,
+        uiLang: (j['uiLang'] ?? 'auto') as String,
       );
 
   String encode() => jsonEncode(toJson());

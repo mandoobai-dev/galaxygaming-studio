@@ -121,7 +121,7 @@ class _ProjectPageState extends State<ProjectPage>
       _packMsg = '';
     });
     try {
-      final slug = slugFor(_p.title, _p.id);
+      final slug = _p.repoSlug;
       final shots = <String, String>{
         for (final e in _assets.entries)
           if (e.key.toLowerCase().endsWith('.png')) e.key: e.value,
@@ -347,8 +347,8 @@ class _ProjectPageState extends State<ProjectPage>
     }
     final codeOutput =
         _p.stages.firstWhere((s) => s.deptId == 'code').output;
-    final plan = planRepoFiles(codeOutput, slugFor(_p.title, _p.id),
-        projectJson: _p.encode());
+    final plan = planRepoFiles(codeOutput, _p.repoSlug,
+        projectJson: _p.encode(), project: _p);
     // مستودع العمل لازم يكون خاص قبل أي كتابة
     try {
       await GitHubClient(IoTransport(), gh.token).ensurePrivateRepo(workRepo);
@@ -829,7 +829,7 @@ class _ProjectPageState extends State<ProjectPage>
     if (repo.isEmpty) return const [];
     try {
       final c = client ?? GitHubClient(IoTransport(), gh.token);
-      final paths = await c.shotPaths(repo, slugFor(_p.title, _p.id));
+      final paths = await c.shotPaths(repo, _p.repoSlug);
       final out = <MediaPart>[];
       for (final path in paths.take(3)) {
         final m = await c.shotMedia(repo, path);
@@ -891,7 +891,7 @@ class _ProjectPageState extends State<ProjectPage>
           content: Text(tr('يلزم توكن ومستودع في «المفاتيح» أولًا.'))));
       return;
     }
-    final slug = slugFor(_p.title, _p.id);
+    final slug = _p.repoSlug;
     try {
       final client = GitHubClient(IoTransport(), gh.token);
       await client.commitFiles(
