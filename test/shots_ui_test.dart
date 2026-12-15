@@ -86,6 +86,19 @@ Widget _wrap(AppState state, Widget child) => AppScope(
       ),
     );
 
+Widget _wrapEn(AppState state, Widget child) => AppScope(
+      state: state,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('en'),
+        theme: _uiTheme(),
+        home: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Scaffold(body: SafeArea(child: child)),
+        ),
+      ),
+    );
+
 Project _project() => Project(
       id: 'shots1',
       title: 'ظل السقوف',
@@ -242,9 +255,40 @@ void main() {
     expect(find.text(note), findsNothing,
         reason: 'Groq مجاني بلا بطاقة، فلا سطر شرط له');
 
+    // المفتاح المكتوب يبقى عند تبديل المزوّد.
+    await tester.enterText(find.byType(TextField).at(2), 'csk-typed');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.widgetWithText(ActionChip, 'Cerebras'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('csk-typed'), findsOneWidget,
+        reason: 'تبديل المزوّد لا يمسح المفتاح المكتوب');
+
     appLanguage = 'en';
     addTearDown(() => appLanguage = 'ar');
     expect(tr('يتطلب الوصول التجريبي وسيلة دفع موثّقة.'),
         'Trial access requires a verified payment method.');
+
+    // إنجليزي بعرض صغير: نفس السطر واتجاه لاتيني.
+    await tester.tap(find.widgetWithText(TextButton, 'إلغاء'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpWidget(_wrapEn(state, const SettingsPage()));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.scrollUntilVisible(find.text('Add a model'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(TextButton, 'Add a model'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.widgetWithText(ActionChip, 'Cerebras'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Trial access requires a verified payment method.'),
+        findsOneWidget);
+    if (_canGolden) {
+      await expectLater(find.byType(AlertDialog),
+          matchesGoldenFile('goldens/add-model-cerebras-en.png'));
+    }
+    // إزالة الشجرة قبل نهاية الاختبار: حقول مفتوحة تُبقي مؤقتات معلّقة.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 200));
   });
 }

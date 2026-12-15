@@ -464,7 +464,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ],
                     ),
                     if (hint.isNotEmpty) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(8),
@@ -484,11 +484,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               TextField(
                 controller: name,
                 decoration: InputDecoration(
-                    labelText: tr('الاسم الظاهر'), isDense: true),
+                    labelText: tr('الاسم الظاهر'),
+                    floatingLabelBehavior: FloatingLabelBehavior.always),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -496,7 +497,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 decoration: InputDecoration(
                     labelText: tr('العنوان (Base URL)'),
                     hintText: 'https://api.example.com/v1',
-                    isDense: true),
+                    floatingLabelBehavior: FloatingLabelBehavior.always),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -511,7 +512,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 decoration: InputDecoration(
                     labelText: tr('معرّف الموديل'),
                     hintText: tr('مثال: gpt-4o-mini'),
-                    isDense: true),
+                    floatingLabelBehavior: FloatingLabelBehavior.always),
               ),
               const SizedBox(height: 6),
               StatefulBuilder(
