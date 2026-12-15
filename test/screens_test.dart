@@ -243,7 +243,7 @@ void main() {
     await state.load();
     await tester.pumpWidget(_wrap(state, const SettingsPage()));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView), const Offset(0, -2400));
+    await tester.drag(find.byType(ListView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(find.text('اللغة'), findsOneWidget);
     expect(find.text('كتم كل الأصوات'), findsOneWidget);

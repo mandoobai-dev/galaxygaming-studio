@@ -127,4 +127,24 @@ void main() {
     expect(back.fallbackOn, isFalse);
     expect(back.usableFallbacks, isEmpty);
   });
+
+  test('مفاتيح الاحتياط في الإعدادات تصل إلى السلسلة بلا خطوة أخرى', () {
+    final s = StudioSettings.defaults().copyWith(
+      cfToken: 'cf-token',
+      cfAccount: 'https://api.cloudflare.com/client/v4/accounts/e46b46f17567cfcdf40a8cf90d07e523/ai/v1',
+      zaiKey: 'zai-key',
+    );
+    final chain = s.fallbackChain;
+    final cf = chain.firstWhere((f) => f.name.contains('Cloudflare'));
+    expect(cf.usable, isTrue);
+    expect(cf.baseUrl, contains('e46b46f17567cfcdf40a8cf90d07e523'));
+    expect(chain.firstWhere((f) => f.name.contains('Z.AI')).usable, isTrue);
+    expect(s.cloudflareAccount, 'e46b46f17567cfcdf40a8cf90d07e523');
+  });
+
+  test('بلا مفاتيح: Cloudflare وZ.AI ناقصان وOVH وحده جاهز', () {
+    final chain = StudioSettings.defaults().fallbackChain;
+    final usable = chain.where((f) => f.usable).map((f) => f.name).toList();
+    expect(usable, ['OVH AI Endpoints']);
+  });
 }

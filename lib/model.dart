@@ -146,6 +146,17 @@ class FallbackProvider {
   FallbackProvider withKey(String key) => FallbackProvider(
       name: name, baseUrl: baseUrl, model: model, apiKey: key, keyless: keyless);
 
+  /// عنوان Cloudflare يحمل معرّف الحساب داخل المسار.
+  FallbackProvider withAccount(String account) => FallbackProvider(
+        name: name,
+        baseUrl: account.isEmpty
+            ? baseUrl
+            : 'https://api.cloudflare.com/client/v4/accounts/$account/ai/v1',
+        model: model,
+        apiKey: apiKey,
+        keyless: keyless,
+      );
+
   Map<String, dynamic> toJson() => {
         'name': name,
         'baseUrl': baseUrl,
@@ -471,6 +482,15 @@ class StudioSettings {
   /// قسم ← معرّف موديل من موديلاته (إذا اختار).
   final Map<String, String> customAssignment;
 
+  /// مفتاح Cloudflare Workers AI (وسلسلة الاحتياط).
+  final String cfToken;
+
+  /// معرّف حساب Cloudflare، أو العنوان الكامل الذي يحتويه.
+  final String cfAccount;
+
+  /// مفتاح Z.AI GLM.
+  final String zaiKey;
+
   StudioSettings({
     required this.providers,
     required this.assignment,
@@ -480,7 +500,27 @@ class StudioSettings {
     this.language = 'ar',
     this.customs = const [],
     this.customAssignment = const {},
+    this.cfToken = '',
+    this.cfAccount = '',
+    this.zaiKey = '',
   });
+
+  /// معرّف حساب Cloudflare: يقبل ٣٢ حرفًا سادس عشريًّا أو عنوانًا كاملًا.
+  String get cloudflareAccount {
+    final raw = cfAccount.trim();
+    if (raw.isEmpty) return '';
+    final m = RegExp(r'[0-9a-fA-F]{32}').firstMatch(raw);
+    return m?.group(0) ?? raw;
+  }
+
+  /// سلسلة الاحتياط الجاهزة: الافتراضية بمفاتيحه، بلا أي تغيير على مزوّداته.
+  List<FallbackProvider> get fallbackChain => [
+        FallbackProvider.ovh,
+        FallbackProvider.cloudflare
+            .withKey(cfToken.trim())
+            .withAccount(cloudflareAccount),
+        FallbackProvider.zai.withKey(zaiKey.trim()),
+      ];
 
   factory StudioSettings.defaults() => StudioSettings(
         providers: {
@@ -561,6 +601,9 @@ class StudioSettings {
     String? language,
     List<CustomProvider>? customs,
     Map<String, String>? customAssignment,
+    String? cfToken,
+    String? cfAccount,
+    String? zaiKey,
   }) =>
       StudioSettings(
         providers: providers ?? this.providers,
@@ -571,6 +614,9 @@ class StudioSettings {
         language: language ?? this.language,
         customs: customs ?? this.customs,
         customAssignment: customAssignment ?? this.customAssignment,
+        cfToken: cfToken ?? this.cfToken,
+        cfAccount: cfAccount ?? this.cfAccount,
+        zaiKey: zaiKey ?? this.zaiKey,
       );
 
   Map<String, dynamic> toJson() => {
@@ -627,6 +673,9 @@ class StudioSettings {
         for (final e in ((j['customAssign'] ?? const {}) as Map).entries)
           e.key.toString(): e.value.toString(),
       },
+      cfToken: (j['cfToken'] ?? '') as String,
+      cfAccount: (j['cfAccount'] ?? '') as String,
+      zaiKey: (j['zaiKey'] ?? '') as String,
     );
   }
 }
@@ -684,6 +733,9 @@ class StageRun {
   /// كم مرة احتاج المزوّد ليكمل رده: ١ يعني رد كامل من أول مرة.
   final int passes;
 
+  /// اسم المزوّد الاحتياطي إن أنقذ هذا القسم — يُعرض «تم على …» صراحةً.
+  final String fallbackBy;
+
   const StageRun({
     required this.deptId,
     this.status = StageStatus.pending,
@@ -694,6 +746,7 @@ class StageRun {
     this.demo = false,
     this.ms = 0,
     this.passes = 1,
+    this.fallbackBy = '',
   });
 
   StageRun copyWith({

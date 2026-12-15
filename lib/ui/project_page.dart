@@ -1631,7 +1631,10 @@ class _StageCard extends StatelessWidget {
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _Meta(text: tr('المزوّد: $providerName')),
+                if (stage.fallbackBy.isNotEmpty)
+                  _Meta(text: tr('تم على ${stage.fallbackBy}'), ok: true)
+                else
+                  _Meta(text: tr('المزوّد: $providerName')),
                 if (stage.demo)
                   _Meta(
                       text: tr(
@@ -1771,11 +1774,19 @@ Color _changeColor(ChangeKind k) => switch (k) {
 class _Meta extends StatelessWidget {
   final String text;
   final bool warn;
-  const _Meta({required this.text, this.warn = false});
+
+  /// سطر أخضر: المزوّد الاحتياطي هو من أنقذ القسم.
+  final bool ok;
+  const _Meta({required this.text, this.warn = false, this.ok = false});
   @override
   Widget build(BuildContext context) => Text(text,
       style: TextStyle(
-          fontSize: 10.5, color: warn ? kAmber : const Color(0xFF5B6673)));
+          fontSize: 10.5,
+          color: warn
+              ? kAmber
+              : ok
+                  ? kGreen
+                  : const Color(0xFF5B6673)));
 }
 
 

@@ -223,24 +223,29 @@ Future<Completion> completeWithFallback(
   bool arabicContinue = true,
   Future<void> Function(Duration)? wait,
   void Function(ProviderKind kind, String? error)? onCall,
+  /// سلسلة الاحتياط الجاهزة (من إعدادات التطبيق) — تُستعمل بدل سلسلة المشروع.
+  List<FallbackProvider>? chain,
 }) async {
   try {
     return await completeLong(transport, primary, system, user,
         media: media, arabicContinue: arabicContinue, wait: wait);
   } catch (e) {
     if (!isRateLimited(e)) rethrow;
-    final chain = p.usableFallbacks;
+    final ready = p.fallbackOn
+        ? (chain ?? p.fallbackChain).where((f) => f.usable).toList()
+        : const <FallbackProvider>[];
     // لا احتياط جاهز: نُبقي خطأ المزوّد نفسه كما هو، بلا تغليف.
-    if (chain.isEmpty) rethrow;
+    if (ready.isEmpty) rethrow;
     final tried = <String>[providerLabel(primary.kind)];
     Object? last = e;
-    for (final f in chain) {
+    for (final f in ready) {
       tried.add(f.name);
       try {
         final res = await completeLong(transport, f.toConfig(), system, user,
             media: media, arabicContinue: arabicContinue, wait: wait);
         onCall?.call(ProviderKind.custom, null);
-        return res;
+        return Completion(res.text, res.passes, res.complete,
+            servedBy: f.name);
       } catch (e2) {
         last = e2;
       }
@@ -811,7 +816,8 @@ class StudioEngine {
         if (cfg.usable) {
           final res = await completeWithFallback(transport, cfg, p,
               dept.systemPrompt, revisionPrompt(dept, p, existing.output, own),
-              wait: wait, arabicContinue: requestIsArabic(p));
+              wait: wait, arabicContinue: requestIsArabic(p),
+              chain: settings.fallbackChain);
           if (!res.complete) {
             throw ApiException(tr(
                 'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — بقي المخرج السابق كما هو. أعد المحاولة.'));
@@ -970,6 +976,7 @@ class StudioEngine {
             .toList();
         String text;
         bool demo;
+        var servedBy = '';
         if (cfg.usable) {
           final media = await _mediaFor(cfg, p, dept.id);
           final res = await completeWithFallback(
@@ -977,13 +984,15 @@ class StudioEngine {
               buildUserPrompt(dept, p, prior),
               media: media,
               wait: wait,
-              arabicContinue: requestIsArabic(p));
+              arabicContinue: requestIsArabic(p),
+              chain: settings.fallbackChain);
           if (!res.complete) {
             throw ApiException(tr(
                 'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — لم يُخزَّن أي شيء. أعد تشغيل القسم.'));
           }
           text = res.text;
           passes = res.passes;
+          servedBy = res.servedBy;
           onCall?.call(cfg.kind, null);
           demo = false;
         } else {
@@ -1000,7 +1009,8 @@ class StudioEngine {
           deptId: dept.id,
           status: StageStatus.done,
           output: text,
-          providerName: providerShort(cfg.kind),
+          providerName: servedBy.isEmpty ? providerShort(cfg.kind) : servedBy,
+          fallbackBy: servedBy,
           demo: demo,
           ms: sw.elapsedMilliseconds,
           passes: passes,

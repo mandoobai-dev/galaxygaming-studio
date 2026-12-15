@@ -482,7 +482,12 @@ class Completion {
   final String text;
   final int passes;
   final bool complete;
-  const Completion(this.text, this.passes, this.complete);
+
+  /// اسم المزوّد الاحتياطي الذي أنقذ الطلب — فاضي إذا جاوب مزوّدك المضبوط.
+  final String servedBy;
+
+  const Completion(this.text, this.passes, this.complete,
+      {this.servedBy = ''});
 }
 
 /// يكمل الرد إذا انقطع: يطلب من المزوّد أن يتابع من حيث توقف بالضبط، ويلصق

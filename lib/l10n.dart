@@ -77,6 +77,13 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'مفاتيح الاحتياط': 'Fallback keys',
+  'تُستعمل تلقائيًّا بعد أن يرد مزوّدك بـ429، بلا أي إعداد آخر. اتركها فارغة إن لم تردها.': 'Used automatically after your provider answers 429, with no other setup. Leave them empty if you do not want them.',
+  'مفتاح Cloudflare (API token)': 'Cloudflare API token',
+  'Account ID (أو الصق العنوان كاملًا)': 'Account ID (or paste the full URL)',
+  'مفتاح Z.AI': 'Z.AI key',
+  'OVH يعمل بلا مفتاح ولا يحتاج أي شيء منك. اضغط «حفظ» بعد اللصق.': 'OVH works with no key and needs nothing from you. Press Save after pasting.',
+  'ناقص مفتاح': 'Key missing',
   'الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته': 'Fallback runs after a 429 from your provider, and does not change its settings',
   'احتياط': 'Fallback',
   'تغيير نوع المشروع': 'Change the project type',
@@ -717,6 +724,7 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'تم على «»': 'Done on «1»',
   'بناء «» · «»': 'Build «1» · «2»',
   'قسم «»: «»': 'Department «1»: «2»',
   'آخر بناء: تشغيل «» · «»': 'Last build: run «1» · «2»',

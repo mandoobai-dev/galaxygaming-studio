@@ -37,6 +37,9 @@ class _SettingsPageState extends State<SettingsPage> {
   final TextEditingController _ghToken = TextEditingController();
   final TextEditingController _ghRepo = TextEditingController();
   final TextEditingController _ghWork = TextEditingController();
+  final TextEditingController _cfToken = TextEditingController();
+  final TextEditingController _cfAccount = TextEditingController();
+  final TextEditingController _zaiKey = TextEditingController();
   bool _ghPrivate = false;
   bool _ghChecking = false;
   String _ghStatus = '';
@@ -70,6 +73,9 @@ class _SettingsPageState extends State<SettingsPage> {
         ? 'mandoobai-dev/galaxygaming-studio'
         : s.github.repo;
     _ghWork.text = s.github.workRepo;
+    _cfToken.text = s.cfToken;
+    _cfAccount.text = s.cfAccount;
+    _zaiKey.text = s.zaiKey;
     _ghPrivate = s.github.privateRepo;
     _voice = s.voiceEnabled;
     _muted = s.muted;
@@ -202,6 +208,9 @@ class _SettingsPageState extends State<SettingsPage> {
       _ghToken,
       _ghRepo,
       _ghWork,
+      _cfToken,
+      _cfAccount,
+      _zaiKey,
     ]) {
       c.dispose();
     }
@@ -629,6 +638,9 @@ class _SettingsPageState extends State<SettingsPage> {
       language: _lang,
       customs: _customs,
       customAssignment: _customAssign,
+      cfToken: _cfToken.text.trim(),
+      cfAccount: _cfAccount.text.trim(),
+      zaiKey: _zaiKey.text.trim(),
     ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -820,6 +832,67 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 8),
         ],
+        const SizedBox(height: 18),
+        _SectionHead(tr('مفاتيح الاحتياط')),
+        _Card(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            child: Text(
+                tr('تُستعمل تلقائيًّا بعد أن يرد مزوّدك بـ429، بلا أي إعداد آخر. اتركها فارغة إن لم تردها.'),
+                style: TextStyle(fontSize: 11, color: kDim, height: 1.6)),
+          ),
+          _FallbackRow(
+            name: 'Cloudflare Workers AI',
+            ready: _cfToken.text.trim().isNotEmpty &&
+                _cfAccount.text.trim().isNotEmpty,
+            children: [
+              TextField(
+                controller: _cfToken,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: const TextStyle(fontSize: 13),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                    labelText: tr('مفتاح Cloudflare (API token)'),
+                    hintText: 'cf-token…'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _cfAccount,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: const TextStyle(fontSize: 13),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                    labelText: tr('Account ID (أو الصق العنوان كاملًا)'),
+                    hintText: 'e46b46f17567cfcdf40a8cf90d07e523'),
+              ),
+            ],
+          ),
+          _FallbackRow(
+            name: 'Z.AI GLM',
+            ready: _zaiKey.text.trim().isNotEmpty,
+            children: [
+              TextField(
+                controller: _zaiKey,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: const TextStyle(fontSize: 13),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                    labelText: tr('مفتاح Z.AI'), hintText: 'zai-…'),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+            child: Text(
+                tr('OVH يعمل بلا مفتاح ولا يحتاج أي شيء منك. اضغط «حفظ» بعد اللصق.'),
+                style: TextStyle(fontSize: 11, color: kDim, height: 1.6)),
+          ),
+        ]),
         const SizedBox(height: 18),
         _SectionHead(tr('اللغة')),
         _Card(children: [
@@ -1403,5 +1476,49 @@ class _ProjectsCard extends StatelessWidget {
         onTap: onImport,
       ),
     ]);
+  }
+}
+
+
+/// صف مزوّد احتياطي: اسمه، حالته بصدق، وخانته أو خاناته.
+class _FallbackRow extends StatelessWidget {
+  final String name;
+  final bool ready;
+  final List<Widget> children;
+  const _FallbackRow(
+      {required this.name, required this.ready, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(name,
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700)),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: (ready ? kGreen : kDim).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(ready ? tr('جاهز') : tr('ناقص مفتاح'),
+                    style: TextStyle(
+                        fontSize: 10.5, color: ready ? kGreen : kDim)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...children,
+        ],
+      ),
+    );
   }
 }
