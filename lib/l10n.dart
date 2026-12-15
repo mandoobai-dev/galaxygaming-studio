@@ -77,6 +77,7 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'لن أنشر بناءً في وسطه صندوق فارغ.': 'I will not publish a build with an empty box in the middle of it.',
   'المزوّد سحب هذا الموديل (410) — لم يبقَ متاحًا، فلا فائدة من إعادة المحاولة. اختر موديلًا آخر.': 'The provider retired this model (410) — it is no longer available, so retrying is pointless. Pick another model.',
   'الافتراضي': 'Default',
   'مفاتيح الاحتياط': 'Fallback keys',
@@ -726,6 +727,7 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'الناقص «» نقطة، وأولها: ': '«1» issues are missing, first of them: ',
   'لم أعتبر هذا البناء ناجحًا: الشاشة الرئيسية مكان فاضي. بقيت «» نقطة فارغة في الكود (أولها «»)، ولن أنشر بناءً في وسطه صندوق فارغ.': 'I am not calling this build a success: the main screen is an empty box. «1» empty spots remain in the code (first at «2»), and I will not publish a build with an empty box in the middle of it.',
   'وجدت مكانًا فاضيًا في الشاشات — أرسلته لقسم البرمجة ليصلحه (المحاولة «» من «»).': 'I found an empty spot in the screens — I sent it to the code department to fix (attempt «1» of «2»).',
   'تعذّر إصلاح المكان الفاضي: «»': 'Could not fix the empty spot: «1»',

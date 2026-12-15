@@ -365,7 +365,10 @@ class _ProjectPageState extends State<ProjectPage>
     final plan = planRepoFiles(codeOutput, _p.repoSlug,
         projectJson: _p.encode(), project: _p);
     // لا بناء ناجح وفي وسطه شاشة فارغة: إما يُصلحها قسم البرمجة، أو نقولها صريحة.
-    final stubs = findStubs(plan.files);
+    final designOut = _p.stages
+        .firstWhere((s) => s.deptId == 'design', orElse: () => const StageRun(deptId: 'design'))
+        .output;
+    final stubs = checkCompleteness(plan.files, design: designOut);
     if (stubs.isNotEmpty) {
       final note = stubRepairNote(stubs);
       if (shouldAutoFixAgain(_autoFixPasses, note)) {

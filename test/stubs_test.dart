@@ -23,7 +23,7 @@ Widget build(c) {
 }
 '''));
     expect(f, isNotEmpty);
-    expect(f.first.what, contains('تعليق'));
+    expect(f.first.detail, contains('تعليق'));
   });
 
   test('ويدجت Placeholder نفسها = مكان فاضي', () {
@@ -78,4 +78,114 @@ class _CounterState extends State<Counter> {
     expect(note, contains('تنفيذ حقيقي'));
     expect(note, contains('بلا خدمة خارجية'));
   });
+
+  test('Airport Way: البوابة تجد الستة كلها', () {
+    final issues = checkCompleteness(_airportFiles, design: _designAirport);
+    final kinds = issues.map((i) => i.kind).toSet();
+    expect(kinds.contains(CompletenessKind.placeholder), isTrue);
+    expect(kinds.contains(CompletenessKind.missingScreen), isTrue,
+        reason: 'شاشة موعودة بلا كود');
+    expect(kinds.contains(CompletenessKind.liveClaim), isTrue,
+        reason: 'ادعاء بيانات حية بلا شبكة');
+    expect(kinds.contains(CompletenessKind.unusedSettings), isTrue,
+        reason: 'إعدادات تُحفظ ولا تُقرأ');
+    expect(kinds.contains(CompletenessKind.neverFilled), isTrue,
+        reason: 'قائمة لا تُملأ');
+    expect(kinds.contains(CompletenessKind.deadCode), isTrue);
+    expect(stubPlainMessage(issues), contains('مكان فاضي'));
+  });
+
+  test('مشروع سليم: البوابة صامتة تمامًا', () {
+    expect(checkCompleteness(_cleanFiles), isEmpty);
+  });
 }
+
+// ---- البوابة الكاملة: نفس ما جُرّب على مشاريع حقيقية ----
+const _airportFiles = {
+  'games/airport/lib/main.dart': '''
+import 'package:flutter/material.dart';
+import 'screens/map_screen.dart';
+void main() => runApp(const App());
+class App extends StatelessWidget {
+  Widget build(c) => MaterialApp(routes: {MapScreen.routeName: (_) => const MapScreen()});
+}
+''',
+  'games/airport/lib/data_repository.dart': '''
+import 'dart:io';
+class DataRepository {
+  Future<List<Aircraft>> loadAircraft() async {
+    try {
+      final f = File('aircraft_data.json');
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
+  Future<void> saveAircraft(List<Aircraft> l) async {}
+}
+''',
+  'games/airport/lib/screens/map_screen.dart': '''
+class MapScreen extends StatefulWidget {
+  static const String routeName = '/map';
+  Widget build(c) => Scaffold(
+    body: Column(children: [
+      // Placeholder for the 3-D globe
+      Expanded(child: Container(color: Colors.black12,
+          child: const Center(child: Text('Globe Placeholder')))),
+      Expanded(child: ListView.builder(itemCount: 0, itemBuilder: (c, i) => null)),
+    ]),
+  );
+}
+''',
+  'games/airport/lib/screens/filters_screen.dart': '''
+class FiltersScreen extends StatefulWidget {
+  Future<void> _saveFilters() async {
+    final map = {'showCommercial': true, 'minAltitude': 0};
+  }
+  Widget build(c) => Scaffold(body: SwitchListTile(value: true, onChanged: (_) {}));
+}
+''',
+  'games/airport/lib/screens/about_screen.dart': '''
+class AboutScreen extends StatelessWidget {
+  Widget build(c) => const Text('Data source: public flight-tracking APIs.');
+}
+''',
+  'games/airport/pubspec.yaml': 'name: airport\ndependencies:\n  flutter:\n    sdk: flutter\n',
+};
+
+const _designAirport = '''
+| # | Screen | Core Function |
+|---|--------|----------------|
+| 1 | **Splash / Loading** | logo |
+| 2 | **Map Overview** | globe |
+| 3 | **Aircraft Detail** | details |
+| 4 | **Filters & Settings** | filters |
+| 5 | **About / Help** | about |
+''';
+
+const _cleanFiles = {
+  'games/calc/lib/main.dart': '''
+import 'package:flutter/material.dart';
+void main() => runApp(const CalcApp());
+class CalcApp extends StatelessWidget {
+  Widget build(c) => MaterialApp(home: const CalculatorScreen());
+}
+''',
+  'games/calc/lib/screens/calculator_screen.dart': '''
+class CalculatorScreen extends StatefulWidget {
+  const CalculatorScreen({super.key});
+  State<CalculatorScreen> createState() => _CalculatorScreenState();
+}
+class _CalculatorScreenState extends State<CalculatorScreen> {
+  int value = 0;
+  void increment() => setState(() => value++);
+  @override
+  Widget build(BuildContext c) => Scaffold(
+        body: Center(child: Text('count')),
+        floatingActionButton: FloatingActionButton(onPressed: increment),
+      );
+}
+''',
+  'games/calc/pubspec.yaml': 'name: calc\ndependencies:\n  flutter:\n    sdk: flutter\n',
+};
+

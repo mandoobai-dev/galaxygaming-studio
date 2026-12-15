@@ -1,22 +1,36 @@
-// كاشف «المكان الفاضي»: يمنع أن يُسمّى البناء نجاحًا وفي وسطه شاشة فارغة.
+// بوابة الاكتمال: لا يُسمّى البناء ناجحًا وفي وسطه شاشة فارغة.
 //
-// القاعدة: أي أثر لشاشة أو زر أو نص مكان فاضي = القسم لم ينتهِ بعد.
-// لا نعتمد على التحليل (dart analyze) لأنه لا يرى المعنى: صندوق رمادي
-// مكتوب فيه «Placeholder» يمرّ من كل الفحوص التقنية ويبقى تطبيقًا فارغًا.
+// نفس الفحص الذي جُرّب على مشاريع حقيقية (Airport Way: ٦ مشاكل، الآلة الحاسبة
+// وrooftop-shadow: صفر) — منقول إلى التطبيق ليعمل قبل كل بناء.
+// لا يعتمد على dart analyze: التحليل يمرّ على صندوق رمادي مكتوب فيه
+// «Placeholder» لأن الكود سليم نحويًّا.
 
 import 'l10n.dart';
 
-/// أثر واحد لمكان فاضي، بمكانه في الملفات.
-class StubFinding {
+/// نوع النقص.
+enum CompletenessKind {
+  placeholder,
+  emptyBody,
+  missingScreen,
+  networkMissing,
+  liveClaim,
+  unusedSettings,
+  neverFilled,
+  deadCode,
+}
+
+/// نقص واحد، بمكانه في الملفات، وبكلام عربي صريح.
+class CompletenessIssue {
+  final CompletenessKind kind;
   final String file;
   final int line;
-  final String what;
-  const StubFinding(this.file, this.line, this.what);
+  final String detail;
+  const CompletenessIssue(this.kind, this.file, this.line, this.detail);
 
   String get where => '$file:$line';
 }
 
-/// عبارات تدل على مكان فاضي — عربية وإنجليزية، بحروف صغيرة.
+/// عبارات تدل على مكان فاضي — عربية وإنجليزية.
 const List<String> stubMarks = [
   'placeholder',
   'coming soon',
@@ -25,74 +39,354 @@ const List<String> stubMarks = [
   'todo',
   'fixme',
   'lorem ipsum',
-  'قريبًا', // l10n:content — نمط كشف في كود مولّد
-  'قريبا', // l10n:content — نمط كشف في كود مولّد
-  'غير منفّذ', // l10n:content — نمط كشف في كود مولّد
-  'غير منفذ', // l10n:content — نمط كشف في كود مولّد
-  'مكان فاضي', // l10n:content — نمط كشف في كود مولّد
-  'مؤقتًا', // l10n:content — نمط كشف في كود مولّد
+  // l10n:content — أنماط كشف في كود مولّد
+  'قريبًا', // l10n:content
+  'قريبا', // l10n:content
+  'غير منفّذ', // l10n:content
+  'غير منفذ', // l10n:content
+  'مكان فاضي', // l10n:content
+  'مؤقتًا', // l10n:content
 ];
 
-/// يفحص ملفات المشروع (مسار ← محتوى) ويرجّع كل أثر مكان فاضي.
-/// يتجاهل الملفات غير Dart، والتعليقات التوثيقية ليست استثناءً:
-/// تعليق «// Placeholder for the 3-D globe» هو اعتراف صريح بالنقص.
-List<StubFinding> findStubs(Map<String, String> files) {
-  final out = <StubFinding>[];
+const List<String> _networkPatterns = [
+  r'\bhttp\.(get|post|put|delete|Client|read)\b',
+  r'\bHttpClient\b',
+  r'\bDio\(|\bdio\.',
+  r'\bWebSocket\b',
+  r'''Uri\.parse\(\s*['"]https?://''',
+  r'\bpackage:http/',
+];
+
+const List<String> _networkDeps = [
+  'http',
+  'dio',
+  'web_socket_channel',
+  'graphql',
+  'chopper',
+];
+
+const List<String> _liveClaims = [
+  r'real[\s-]?time',
+  r'live (data|traffic|flights?)',
+  r'flight[\s-]?tracking',
+  r'\bAPI\b',
+  r'public flight',
+  // l10n:content — أنماط كشف في كود مولّد
+  r'بيانات (حية|مباشرة)',
+  // l10n:content
+  r'الزمن الحقيقي',
+];
+
+const Set<String> _frameworkNames = {
+  'main',
+  'build',
+  'createState',
+  'initState',
+  'dispose',
+  'shouldRepaint',
+  'paint',
+  'didUpdateWidget',
+  'hashCode',
+  'toString',
+  'call',
+};
+
+bool _isComment(String line) {
+  final t = line.trimLeft();
+  return t.startsWith('//') || t.startsWith('*');
+}
+
+/// يعيد كل نقاط النقص في ملفات المشروع (مسار ← محتوى).
+/// [design] هو مخرج قسم التصميم، لمقارنة الشاشات الموعودة بالمبنيّة.
+List<CompletenessIssue> checkCompleteness(Map<String, String> files,
+    {String design = ''}) {
+  final issues = <CompletenessIssue>[];
+  final dart = <String, String>{};
+  String pubspec = '';
   for (final e in files.entries) {
-    if (!e.key.endsWith('.dart')) continue;
+    if (e.key.endsWith('.dart')) dart[e.key] = e.value;
+    if (e.key.endsWith('pubspec.yaml')) pubspec = e.value;
+  }
+
+  // ١) علامات مكان فاضي
+  for (final e in dart.entries) {
     final lines = e.value.split('\n');
     for (var i = 0; i < lines.length; i++) {
-      final line = lines[i];
-      final low = line.toLowerCase();
-      // 1) نص ظاهر للمستخدم فيه عبارة مكان فاضي
-      final isComment = low.trimLeft().startsWith('//') ||
-          low.trimLeft().startsWith('*');
+      final low = lines[i].toLowerCase();
+      var hit = false;
       for (final mark in stubMarks) {
-        if (low.contains(mark)) {
-          // 'todo' داخل كلمة مثل 'todos' لا تُحسب
-          if (mark == 'todo' && !RegExp(r'\btodo\b').hasMatch(low)) continue;
-          out.add(StubFinding(e.key, i + 1,
-              isComment
-                  // l10n:content — وصف داخلي في تقرير الفحص
-                  ? 'تعليق يعترف بالنقص'
-                  // l10n:content — وصف داخلي في تقرير الفحص
-                  : 'نص مكان فاضي'));
+        if (!low.contains(mark)) continue;
+        if (mark == 'todo' && !RegExp(r'\btodo\b').hasMatch(low)) continue;
+        issues.add(CompletenessIssue(
+            CompletenessKind.placeholder,
+            e.key,
+            i + 1,
+            _isComment(lines[i])
+                // l10n:content — وصف داخلي في تقرير الفحص
+                ? 'تعليق يعترف بالنقص: ${lines[i].trim()}'
+                // l10n:content — وصف داخلي في تقرير الفحص
+                : 'نص مكان فاضي: ${lines[i].trim()}'));
+        hit = true;
+        break;
+      }
+      if (hit) continue;
+      if (RegExp(r'\bPlaceholder\(').hasMatch(lines[i])) {
+        issues.add(CompletenessIssue(CompletenessKind.placeholder, e.key, i + 1,
+            // l10n:content
+            'ويدجت Placeholder: ${lines[i].trim()}'));
+      }
+    }
+  }
+
+  // ٢) حاويات بلا محتوى
+  for (final e in dart.entries) {
+    for (final m
+        in RegExp(r'(Container|SizedBox|Center|ColoredBox)\s*\(')
+            .allMatches(e.value)) {
+      final tail = e.value.substring(m.start, (m.start + 400).clamp(0, e.value.length));
+      final name = m.group(1)!;
+      if (name == 'SizedBox' &&
+          RegExp(r'SizedBox\s*\(\s*(height|width)\s*:').hasMatch(tail)) {
+        continue;
+      }
+      if (name == 'Center' &&
+          RegExp(r'Center\s*\(\s*(center|width|height|size)\s*:').hasMatch(tail)) {
+        continue;
+      }
+      final hasChild = RegExp(r'\bchild\s*:').hasMatch(tail);
+      final hasContent =
+          RegExp(r'\b(decoration|image|gradient|color)\s*:').hasMatch(tail);
+      if (hasChild || hasContent) continue;
+      final line = '\n'.allMatches(e.value.substring(0, m.start)).length + 1;
+      issues.add(CompletenessIssue(CompletenessKind.emptyBody, e.key, line,
+          // l10n:content
+          'حاوية بلا محتوى: ${tail.split('\n').first.trim()}'));
+    }
+  }
+
+  // ٣) شاشات موعودة في التصميم بلا مقابل في الكود
+  final planned = _plannedScreens(design);
+  if (planned.isNotEmpty) {
+    final built = <String>[];
+    for (final e in dart.entries) {
+      for (final m in RegExp(r'class\s+([A-Za-z0-9_]+)\b').allMatches(e.value)) {
+        built.add(m.group(1)!);
+      }
+      for (final m
+          in RegExp(r"static const String routeName = '([^']+)'").allMatches(e.value)) {
+        built.add(m.group(1)!);
+      }
+    }
+    final norm = built.map((b) => b.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')).join(' ');
+    for (final name in planned) {
+      final words = name
+          .split(RegExp(r'[^A-Za-z]+'))
+          .where((w) => w.length > 2)
+          .map((w) => w.toLowerCase())
+          .toList();
+      if (words.isEmpty) continue;
+      final found = words.any((w) => norm.contains(w));
+      if (!found) {
+        issues.add(CompletenessIssue(CompletenessKind.missingScreen, '', 0,
+            // l10n:content
+            'شاشة «$name» موعودة في التصميم ولا يوجد كود لها'));
+      }
+    }
+  }
+
+  // ٤) شبكة بلا حزمة شبكة
+  final deps = _pubspecDeps(pubspec);
+  final netHits = <CompletenessIssue>[];
+  for (final e in dart.entries) {
+    final lines = e.value.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      for (final p in _networkPatterns) {
+        if (RegExp(p).hasMatch(lines[i])) {
+          netHits.add(CompletenessIssue(CompletenessKind.networkMissing, e.key,
+              i + 1, lines[i].trim()));
           break;
         }
       }
-      if (out.isNotEmpty && out.last.file == e.key && out.last.line == i + 1) {
-        continue;
-      }
-      // 2) ويدجت Placeholder نفسها
-      if (RegExp(r'\bPlaceholder\(').hasMatch(line)) {
-        // l10n:content — وصف داخلي في تقرير الفحص
-        out.add(StubFinding(e.key, i + 1, 'ويدجت Placeholder'));
+    }
+  }
+  final hasNetDep = deps.any(_networkDeps.contains);
+  if (netHits.isNotEmpty && !hasNetDep) {
+    issues.addAll(netHits);
+    issues.add(CompletenessIssue(CompletenessKind.networkMissing, 'pubspec.yaml', 0,
+        // l10n:content
+        'الكود يستدعي الشبكة ولا توجد حزمة شبكة في pubspec'));
+  }
+
+  // ٥) ادعاء بيانات حية بلا شبكة
+  if (netHits.isEmpty && !hasNetDep) {
+    for (final e in dart.entries) {
+      final lines = e.value.split('\n');
+      for (var i = 0; i < lines.length; i++) {
+        if (_isComment(lines[i])) continue;
+        for (final p in _liveClaims) {
+          if (RegExp(p, caseSensitive: false).hasMatch(lines[i])) {
+            issues.add(CompletenessIssue(CompletenessKind.liveClaim, e.key, i + 1,
+                // l10n:content
+                'يوعد ببيانات حية/واجهة برمجية بلا أي شبكة: ${lines[i].trim()}'));
+            break;
+          }
+        }
       }
     }
+  }
+
+  // ٦) إعدادات تُحفظ ولا يقرأها أحد
+  for (final e in dart.entries) {
+    if (!RegExp(r'Future<void>\s+_?save\w*').hasMatch(e.value)) continue;
+    final keys = RegExp(r"'(\w+)'\s*:")
+        .allMatches(e.value)
+        .map((m) => m.group(1)!)
+        .toSet();
+    if (keys.isEmpty) continue;
+    final readElsewhere = dart.entries.any((o) =>
+        o.key != e.key && keys.any((k) => o.value.contains(k)));
+    if (readElsewhere) continue;
+    final line = '\n'.allMatches(e.value.substring(
+                0, e.value.indexOf(RegExp(r'Future<void>\s+_?save'))))
+            .length +
+        1;
+    issues.add(CompletenessIssue(CompletenessKind.unusedSettings, e.key, line,
+        // l10n:content
+        'يحفظ ${keys.join(', ')} ولا أحد يقرأها'));
+  }
+
+  // ٧) قوائم لا تُملأ أبدًا
+  for (final e in dart.entries) {
+    final m = RegExp(r'Future<List<\w+>>\s+(load\w+)').firstMatch(e.value);
+    if (m == null) continue;
+    if (!RegExp(r'catch\s*\([^)]*\)\s*\{\s*return\s*\[\]').hasMatch(e.value)) {
+      continue;
+    }
+    final load = m.group(1)!;
+    final writer = 'save${load.substring(4)}';
+    if (!RegExp('Future<void>\\s+$writer\\b').hasMatch(e.value)) continue;
+    var called = false;
+    for (final o in dart.entries) {
+      if (o.key == e.key) continue;
+      final isScreen = o.key.contains('/screens/') ||
+          o.key.endsWith('/main.dart') ||
+          o.key == 'lib/main.dart';
+      if (!isScreen) continue;
+      if (RegExp('\\b$writer\\b').hasMatch(o.value)) {
+        called = true;
+        break;
+      }
+    }
+    if (called) continue;
+    final line = '\n'.allMatches(e.value.substring(0, m.start)).length + 1;
+    issues.add(CompletenessIssue(CompletenessKind.neverFilled, e.key, line,
+        // l10n:content
+        '$load يرجّع فاضي عند أي خطأ، و$writer لا يناديه أحد — القائمة تبقى فاضية'));
+  }
+
+  // ٨) كود لا يناديه أحد
+  final defs = <(String, int, String)>[];
+  for (final e in dart.entries) {
+    final lines = e.value.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final t = lines[i].trim();
+      if (t.startsWith('//')) continue;
+      final m = RegExp(
+              r'^(class|Future<[^>]*>|void|String|int|double|bool)\s+([A-Za-z_][A-Za-z0-9_]*)')
+          .firstMatch(t);
+      if (m == null) continue;
+      final name = m.group(2)!;
+      if (_frameworkNames.contains(name)) continue;
+      defs.add((e.key, i + 1, name));
+    }
+  }
+  for (final d in defs) {
+    var uses = 0;
+    for (final e in dart.entries) {
+      uses += RegExp('\\b${RegExp.escape(d.$3)}\\b').allMatches(e.value).length;
+    }
+    if (uses <= 1) {
+      issues.add(CompletenessIssue(CompletenessKind.deadCode, d.$1, d.$2,
+          // l10n:content
+          'كود لا يناديه أحد: ${d.$3}'));
+    }
+  }
+
+  return issues;
+}
+
+List<String> _plannedScreens(String design) {
+  final out = <String>[];
+  for (final line in design.split('\n')) {
+    if ('|'.allMatches(line).length < 3) continue;
+    final cells = line
+        .trim()
+        .replaceAll(RegExp(r'^\||\|$'), '')
+        .split('|')
+        .map((c) => c.replaceAll('*', '').trim())
+        .toList();
+    if (cells.isEmpty) continue;
+    if (!RegExp(r'^\d+$').hasMatch(cells.first)) continue;
+    if (cells.length < 2) continue;
+    out.add(cells[1]);
   }
   return out;
 }
 
+Set<String> _pubspecDeps(String pubspec) {
+  final deps = <String>{};
+  var inside = false;
+  for (final line in pubspec.split('\n')) {
+    if (RegExp(r'^dependencies\s*:').hasMatch(line)) {
+      inside = true;
+      continue;
+    }
+    if (inside) {
+      if (line.trim().isNotEmpty && !line.startsWith(' ')) {
+        inside = false;
+        continue;
+      }
+      final m = RegExp(r'^\s{2}([a-zA-Z0-9_]+)\s*:').firstMatch(line);
+      if (m != null) deps.add(m.group(1)!);
+    }
+  }
+  return deps;
+}
+
 /// ملاحظة إصلاح تُرسل إلى قسم البرمجة كما هي.
-String stubRepairNote(List<StubFinding> findings) {
+String stubRepairNote(List<CompletenessIssue> issues) {
   final b = StringBuffer();
   // l10n:content — مطالبة مزوّد
-  b.writeln('كودك يحتوي أماكن فاضية، والمشروع لا يُقبل بها:');
-  for (final f in findings.take(12)) {
-    b.writeln('- ${f.where} — ${f.what}');
+  b.writeln('كودك يحتوي نواقص، والمشروع لا يُقبل بها:');
+  for (final i in issues.take(12)) {
+    b.writeln('- ${i.where} ${i.detail}');
   }
-  // l10n:content — مطالبة مزوّد
+  // l10n:content
   b.writeln('استبدل كل مكان فاضي بتنفيذ حقيقي يعمل بلا خدمة خارجية: '
       'بيانات محلية حقيقية داخل التطبيق، أو رسم فعلي، أو شاشة تقول للمستخدم '
-      'بصراحة ما الذي تحتاجه الفكرة وما لا يستطيع التطبيق فعله الآن. '
-      'لا تكتب كلمة placeholder ولا TODO ولا «قريبًا» ولا تترك حاوية بلا محتوى.');
+      'بصراحة ما تحتاجه الفكرة وما لا يستطيع التطبيق فعله الآن. '
+      'ولا تكتب كلمة placeholder ولا TODO ولا «قريبًا» ولا تترك حاوية بلا محتوى، '
+      'ولا تُعلن بيانات حية بلا شبكة، ولا تحفظ إعدادات لا يقرأها أحد.');
   return b.toString();
 }
 
-/// الرسالة الصريحة للمستخدم حين يبقى مكان فاضي بعد الإصلاح.
-String stubPlainMessage(List<StubFinding> findings) {
-  final first = findings.isEmpty ? '' : findings.first.where;
-  return tr('لم أعتبر هذا البناء ناجحًا: الشاشة الرئيسية مكان فاضي. '
-      'بقيت ${findings.length} نقطة فارغة في الكود (أولها $first)، '
-      'ولن أنشر بناءً في وسطه صندوق فارغ.');
+/// الرسالة الصريحة للمستخدم: تقول ما الناقص بالضبط، لا «نجح».
+String stubPlainMessage(List<CompletenessIssue> issues) {
+  if (issues.isEmpty) return '';
+  final b = StringBuffer();
+  // l10n:content
+  b.write(tr('لم أعتبر هذا البناء ناجحًا: الشاشة الرئيسية مكان فاضي. '));
+  b.write(tr('الناقص ${issues.length} نقطة، وأولها: '));
+  final shown = issues.take(4).map((i) => '${i.detail} (${i.where})').join(' • ');
+  b.write(shown);
+  b.write(tr('لن أنشر بناءً في وسطه صندوق فارغ.'));
+  return b.toString();
 }
+
+/// توافق مع النداءات القديمة: الأماكن الفاضية وحدها.
+List<CompletenessIssue> findStubs(Map<String, String> files) =>
+    checkCompleteness(files)
+        .where((i) =>
+            i.kind == CompletenessKind.placeholder ||
+            i.kind == CompletenessKind.emptyBody)
+        .toList();

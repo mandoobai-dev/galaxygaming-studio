@@ -214,7 +214,11 @@ class _RunCenterPageState extends State<RunCenterPage> {
     final plan = planRepoFiles(code.first.output, p.repoSlug,
         projectJson: p.encode(), project: p);
     // لا بناء ناجح وفي وسطه شاشة فارغة.
-    final stubs = findStubs(plan.files);
+    final designOut = p.stages
+        .firstWhere((s) => s.deptId == 'design',
+            orElse: () => const StageRun(deptId: 'design'))
+        .output;
+    final stubs = checkCompleteness(plan.files, design: designOut);
     if (stubs.isNotEmpty) {
       setState(() {
         _buildPhase = 'failed';
