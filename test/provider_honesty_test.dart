@@ -78,4 +78,46 @@ void main() {
     expect(find.text('بلا مزوّد · نسخة تجريبية'), findsNWidgets(4));
     expect(find.textContaining('Manus'), findsNothing);
   });
+
+  test('سبب النسخة التجريبية يقول الجزء الناقص', () {
+    final missingModel = StudioSettings.defaults()
+        .assignCustom('design', 'c1')
+        .withCustom(const CustomProvider(
+          id: 'c1',
+          name: 'Cerebras',
+          baseUrl: 'https://api.cerebras.ai/v1',
+          model: '',
+          apiKey: 'csk-test',
+        ));
+    expect(missingModel.demoReasonFor('design'), 'model');
+    expect(demoReasonText('model'), 'بلا موديل');
+
+    final missingKey = StudioSettings.defaults()
+        .assignCustom('code', 'c2')
+        .withCustom(const CustomProvider(
+          id: 'c2',
+          name: 'Groq',
+          baseUrl: 'https://api.groq.com/openai/v1',
+          model: 'openai/gpt-oss-120b',
+          apiKey: '',
+        ));
+    expect(missingKey.demoReasonFor('code'), 'key');
+    expect(demoReasonText('key'), 'بلا مفتاح');
+
+    final deleted = StudioSettings.defaults().assignCustom('art', 'gone');
+    expect(deleted.demoReasonFor('art'), 'deleted');
+    expect(demoReasonText('deleted'), 'المزوّد المخصص محذوف');
+
+    final ready = StudioSettings.defaults()
+        .assignCustom('audio', 'c3')
+        .withCustom(const CustomProvider(
+          id: 'c3',
+          name: 'Groq',
+          baseUrl: 'https://api.groq.com/openai/v1',
+          model: 'openai/gpt-oss-120b',
+          apiKey: 'gsk-test',
+        ));
+    expect(ready.demoReasonFor('audio'), '');
+    expect(ready.providerFor('audio').usable, isTrue);
+  });
 }

@@ -204,6 +204,18 @@ bool configReadsImages(ProviderConfig cfg) =>
 /// المزوّدين اللي بيقرو صوت مرفق.
 bool providerReadsAudio(ProviderKind k) => k == ProviderKind.gemini;
 
+/// سقف المخرجات المعلن للموديل، وإلا سقف آمن يقبله معظم المزوّدين.
+/// الرقم من وثائق المزوّد (Groq: gpt-oss-120b حدّه ٦٥٥٣٦ رمز مخرج).
+int providerMaxOutput(ProviderConfig cfg) {
+  final m = cfg.modelOrDefault.toLowerCase();
+  if (m.contains('gpt-oss')) return 65536;
+  if (m.contains('gpt-4o') || m.contains('gpt-4.1')) return 16384;
+  if (m.contains('claude')) return 8192;
+  if (m.contains('gemini')) return 8192;
+  if (m.contains('deepseek')) return 8192;
+  return 8192;
+}
+
 /// الطلب اللي بيبعت رسالة لقسم واحد عند مزوّد معيّن.
 ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user,
     {List<MediaPart> media = const []}) {
@@ -222,7 +234,7 @@ ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user,
         },
         jsonEncode({
           'model': model,
-          'max_tokens': 3000,
+          'max_tokens': providerMaxOutput(cfg),
           'system': system,
           'messages': [
             {
@@ -268,7 +280,10 @@ ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user,
               ]
             }
           ],
-          'generationConfig': {'temperature': 0.7, 'maxOutputTokens': 3000},
+          'generationConfig': {
+            'temperature': 0.7,
+            'maxOutputTokens': providerMaxOutput(cfg)
+          },
         }),
       );
     case ProviderKind.openai:
@@ -283,6 +298,9 @@ ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user,
         jsonEncode({
           'model': model,
           'temperature': 0.7,
+          // نطلب السقف المعلن للموديل صراحةً، فلا يُقطع الرد على سقف افتراضي
+          // صغير لا نعرفه. والاستكمال أدناه يغطّي ما بقي.
+          'max_tokens': providerMaxOutput(cfg),
           'messages': [
             {'role': 'system', 'content': system},
             {
@@ -476,7 +494,8 @@ Future<Completion> completeLong(
   String system,
   String user, {
   List<MediaPart> media = const [],
-  int maxPasses = 3,
+  int maxPasses = 4,
+  bool arabicContinue = true,
   RetryPolicy policy = RetryPolicy.standard,
   Future<void> Function(Duration)? wait,
 }) async {
@@ -490,8 +509,14 @@ Future<Completion> completeLong(
       cfg,
       system,
       // l10n:content — مطالبة مزوّد، ليست نص واجهة.
-      'أكمل ردك من حيث انقطع تمامًا. لا تعد كتابة ما سبق ولا تشرح، وابدأ من '
-          'أول محرف ناقص. أغلق أي بلوك كود فتحته.\n\nآخر ما كتبته:\n$tail',
+      arabicContinue
+          // l10n:content — مطالبة مزوّد، ليست نص واجهة.
+          ? 'أكمل ردك من حيث انقطع تمامًا. لا تعد كتابة ما سبق ولا تشرح، وابدأ من '
+              'أول محرف ناقص. أغلق أي بلوك كود فتحته.\n\nآخر ما كتبته:\n$tail'
+          : 'Continue your reply exactly where it stopped. Do not rewrite what '
+              'you already wrote and do not explain; start at the first missing '
+              'character and close any code block you left open.\n\nThe end of '
+              'what you wrote:\n$tail',
       media: media,
       policy: policy,
       wait: wait,

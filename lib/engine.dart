@@ -676,7 +676,7 @@ class StudioEngine {
   Future<String> analyseFailure(
       String log, StudioSettings settings) async {
     final cfg = settings.providerFor('quality');
-    if (!cfg.ready) {
+    if (!cfg.usable) {
       return tr('لا يوجد مزوّد جاهز لقسم الجودة، فلا أستطيع تحليل السجل. ' 'أدخل مفتاحًا ورابطًا لقسم الجودة ثم أعد المحاولة.');
     }
     final dept = departmentById('quality')!;
@@ -741,9 +741,10 @@ class StudioEngine {
       try {
         var passes = 1;
         var text = existing.output;
-        if (cfg.ready) {
+        if (cfg.usable) {
           final res = await completeLong(transport, cfg, dept.systemPrompt,
-              revisionPrompt(dept, p, existing.output, own), wait: wait);
+              revisionPrompt(dept, p, existing.output, own),
+              wait: wait, arabicContinue: requestIsArabic(p));
           if (!res.complete) {
             throw ApiException(tr(
                 'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — بقي المخرج السابق كما هو. أعد المحاولة.'));
@@ -753,7 +754,7 @@ class StudioEngine {
         } else {
           text = demoOutput(dept, p);
         }
-        if (cfg.ready) onCall?.call(cfg.kind, null);
+        if (cfg.usable) onCall?.call(cfg.kind, null);
         final parsed = parseManifestBlock(text);
         if (parsed.found) {
           text = parsed.text;
@@ -765,7 +766,7 @@ class StudioEngine {
           status: StageStatus.done,
           output: text,
           providerName: providerShort(cfg.kind),
-          demo: !cfg.ready,
+          demo: !cfg.usable,
           ms: sw.elapsedMilliseconds,
           passes: passes,
         ));
@@ -808,7 +809,7 @@ class StudioEngine {
     var p = project;
     final existing = p.stages.firstWhere((s) => s.deptId == deptId);
     final cfg = settings.providerFor(deptId);
-    if (!cfg.ready) {
+    if (!cfg.usable) {
       throw ApiException(tr('لا يوجد مزوّد جاهز لقسم البرمجة، فلا أستطيع إصلاح الأخطاء تلقائيًا.'));
     }
     p = p.withStage(existing.copyWith(status: StageStatus.running, error: ''));
@@ -890,7 +891,7 @@ class StudioEngine {
         status: StageStatus.running,
         error: '',
         providerName: providerShort(cfg.kind),
-        demo: !cfg.ready,
+        demo: !cfg.usable,
       ));
       onUpdate?.call(p);
 
@@ -902,13 +903,14 @@ class StudioEngine {
             .toList();
         String text;
         bool demo;
-        if (cfg.ready) {
+        if (cfg.usable) {
           final media = await _mediaFor(cfg, p, dept.id);
           final res = await completeLong(
               transport, cfg, dept.systemPrompt,
               buildUserPrompt(dept, p, prior),
               media: media,
-              wait: wait);
+              wait: wait,
+              arabicContinue: requestIsArabic(p));
           if (!res.complete) {
             throw ApiException(tr(
                 'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — لم يُخزَّن أي شيء. أعد تشغيل القسم.'));

@@ -596,8 +596,10 @@ class _ProjectPageState extends State<ProjectPage>
   Future<void> _run({String? only, bool force = false}) async {
     final app = AppScope.of(context);
     if (_running) return;
-    final runsQuality = only == null || only == 'quality';
-    if (runsQuality) {
+    // الفحص المسبق يخصّ تشغيل الجودة **وحدها**: حين تُشغّل الأقسام كلها
+    // فهي تعمل بالترتيب وتُنتج مخرجاتها، فلا معنى لسؤال «ماذا ينقص؟» قبلها.
+    final runsQualityAlone = only == 'quality';
+    if (runsQualityAlone) {
       final issues = qualityPreflight(_p);
       if (issues.isNotEmpty) {
         final go = await showDialog<bool>(
@@ -645,11 +647,23 @@ class _ProjectPageState extends State<ProjectPage>
       _runningDept = only;
       if (only == null) _changes = {};
     });
+    // نثبّت مكان القسم الذي بدأ التشغيل: أثناء الجولة يتغيّر ارتفاع البطاقة
+    // (سطر الحالة والمخرج)، وفتح لوحة المفاتيح أو إغلاقها يغيّر مقاس النافذة،
+    // فيبدو العرض كأنه «يصعد» قليلًا مع كل ضغطة. نحفظ الإزاحة ونعيدها.
+    final pinnedOffset = _scroll.hasClients ? _scroll.offset : null;
+    void keepViewport() {
+      if (pinnedOffset == null || !mounted || !_scroll.hasClients) return;
+      final want = pinnedOffset.clamp(0.0, _scroll.position.maxScrollExtent);
+      if ((_scroll.offset - want).abs() > 0.5) _scroll.jumpTo(want);
+    }
+
     final engine = StudioEngine(IoTransport());
     final out = await engine.run(_p, app.settings, only: only, force: force,
         shouldStop: () => _stopRequested,
         onUpdate: (p) {
-      if (mounted) setState(() => _p = p);
+      if (!mounted) return;
+      setState(() => _p = p);
+      WidgetsBinding.instance.addPostFrameCallback((_) => keepViewport());
     }, onCall: (kind, error) {
       if (error == null) _callsThisRun++;
       app.recordCall(kind, error: error);
@@ -667,6 +681,7 @@ class _ProjectPageState extends State<ProjectPage>
             s.deptId: changeBetween(before[s.deptId] ?? '', s.output),
       };
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => keepViewport());
   }
 
   /// يرفع ملفات من الجوال لقسم معيّن (أو 'shared' للمشترك).
@@ -1549,7 +1564,11 @@ class _StageCard extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _Meta(text: tr('المزوّد: $providerName')),
-                if (stage.demo) _Meta(text: tr('بدون مفتاح · نسخة تجريبية'), warn: true),
+                if (stage.demo)
+                  _Meta(
+                      text: tr(
+                          'نسخة تجريبية — ${demoReasonText(AppScope.of(context).settings.demoReasonFor(stage.deptId))}'),
+                      warn: true),
                 if (stage.ms > 0)
                   _Meta(text: tr('${(stage.ms / 1000).toStringAsFixed(1)} ث')),
                 // الرد المقطوع يُكمَل على أكثر من مرة — نقولها له بصراحة.

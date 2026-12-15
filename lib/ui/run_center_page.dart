@@ -458,6 +458,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
               dept: d,
               stage: _stageOf(d.id),
               config: app.settings.providerFor(d.id),
+              demoReason: app.settings.demoReasonFor(d.id),
               onTap: () => _openDepartment(d.id),
             ),
             const SizedBox(height: 8),
@@ -524,6 +525,12 @@ class _RunCenterPageState extends State<RunCenterPage> {
               for (final s in _p.stages)
                 if (s.status == StageStatus.failed) s
             ],
+            demoNotes: [
+              for (final s in _p.stages)
+                if (s.demo && s.status == StageStatus.done)
+                  '${tr(departmentFor(_p.type, s.deptId)?.name ?? s.deptId)}: '
+                      '${demoReasonText(app.settings.demoReasonFor(s.deptId))}'
+            ],
             qualityNote: _qualityNote(),
             secrets: [
               for (final c in AppScope.of(context).settings.providers.values)
@@ -586,12 +593,14 @@ class _DeptRow extends StatelessWidget {
   final Department dept;
   final StageRun stage;
   final ProviderConfig config;
+  final String demoReason;
   final VoidCallback? onTap;
 
   const _DeptRow({
     required this.dept,
     required this.stage,
     required this.config,
+    this.demoReason = '',
     this.onTap,
   });
 
@@ -645,7 +654,7 @@ class _DeptRow extends StatelessWidget {
                 Text(
                   // لا نسمّي مزوّدًا بلا مفتاح: القسم يعمل عندها بنسخة تجريبية.
                   !config.usable
-                      ? tr('بلا مزوّد · نسخة تجريبية')
+                      ? tr('نسخة تجريبية — ${demoReasonText(demoReason)}')
                       : (model.isEmpty
                           ? providerShort(config.kind)
                           : '${providerShort(config.kind)} · $model'),
@@ -708,6 +717,7 @@ class _ResultCard extends StatelessWidget {
 
   /// الأقسام التي فشلت ولماذا — الرسالة اللي وصلت، مش تخمين.
   final List<StageRun> failedStages;
+  final List<String> demoNotes;
 
   /// حالة الجودة بعد البناء: راجع أو لا.
   final String qualityNote;
@@ -716,6 +726,7 @@ class _ResultCard extends StatelessWidget {
   final List<String> secrets;
 
   const _ResultCard({
+    this.demoNotes = const [],
     required this.doneCount,
     required this.totalCount,
     this.onOpenKeys,
@@ -801,6 +812,22 @@ class _ResultCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(qualityNote,
                 style: const TextStyle(fontSize: 11.5, color: kDim, height: 1.6)),
+          ],
+          if (demoNotes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: kAmber.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: kAmber.withValues(alpha: 0.35)),
+              ),
+              child: Text(
+                tr('نسخة تجريبية: ${demoNotes.length} من $totalCount أقسام — ${demoNotes.join(' · ')}.'),
+                style: const TextStyle(fontSize: 11, color: kAmber, height: 1.5),
+              ),
+            ),
           ],
           if (failedStages.isNotEmpty) ...[
             const SizedBox(height: 10),

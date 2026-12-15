@@ -82,6 +82,11 @@ const Map<String, String> enStrings = {
   'تغيير النوع يغيّر معرّف حزمة التطبيق، فيصير البناء تطبيقًا منفصلًا على الهاتف.':
       'Changing the type changes the app package id, so the build becomes a separate app on the phone.',
   'بلا مزوّد · نسخة تجريبية': 'No provider · demo output',
+  'بلا مفتاح': 'No key',
+  'بلا عنوان': 'No address',
+  'بلا موديل': 'No model',
+  'المزوّد المخصص محذوف': 'The custom provider was deleted',
+  'بلا مزوّد': 'No provider',
   'نزّل الـAPK على الهاتف': 'Download the APK to your phone',
   'افتح الرابط في المتصفح': 'Open the link in the browser',
   'تعذّر تنزيل ملف الـAPK. تحقّق من الاتصال ثم أعد المحاولة.':
@@ -715,6 +720,9 @@ const Map<String, String> enPatterns = {
   'تم بناء ملف APK، والجودة راجعته في الجولة «» — راجع الملاحظات قبل أن تعتبره جاهزًا.': 'The APK is built and Quality reviewed it in round «1» — read the notes before calling it ready.',
   'الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.':
       'Order: «1» — each department takes the output of the ones before it.',
+  'نسخة تجريبية: «» من «» أقسام — «».':
+      'Trial output: «1» of «2» departments — «3»',
+  'نسخة تجريبية — «»': 'Trial output — «1»',
   'حُفظ الملف على هاتفك: «» — افتحه لتثبيت التطبيق.':
       'Saved on your phone: «1» — open it to install the app.',
   'تعذّر حفظ ملف الـAPK: «»': 'Could not save the APK file: «1»',

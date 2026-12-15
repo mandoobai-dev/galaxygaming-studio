@@ -14,6 +14,15 @@ String providerLabel(ProviderKind k) => switch (k) {
       ProviderKind.custom => tr('رابط مخصص'),
     };
 
+/// نص سبب النسخة التجريبية للمستخدم — يقول الجزء الناقص لا عبارة عامة.
+String demoReasonText(String reason) => switch (reason) {
+      'key' => tr('بلا مفتاح'),
+      'base' => tr('بلا عنوان'),
+      'model' => tr('بلا موديل'),
+      'deleted' => tr('المزوّد المخصص محذوف'),
+      _ => tr('بلا مزوّد'),
+    };
+
 String providerShort(ProviderKind k) => switch (k) {
       ProviderKind.openai => 'ChatGPT',
       ProviderKind.anthropic => 'Claude',
@@ -139,10 +148,17 @@ class ProviderConfig {
   /// جاهز يعني في مفتاح وعنوان — وقتها بنكلّم المزوّد فعلاً.
   bool get ready => hasKey && baseOrDefault.isNotEmpty && modelOrDefault.isNotEmpty;
 
-  /// صالح للعرض كمزوّد عامل. المخصص يحتاج اسمًا اختاره صاحبه:
-  /// بطاقة قديمة بلا اسم ليست مزوّدًا مضبوطًا، فلا نسمّيها في الواجهة.
-  bool get usable =>
-      ready && (kind != ProviderKind.custom || label.trim().isNotEmpty);
+  /// الشرط الوحيد للأهلية، يستخدمه المحرّك والواجهة معًا:
+  /// مفتاح وعنوان وموديل. لا نسخة ثانية من الشرط في أي مكان.
+  bool get usable => ready;
+
+  /// الجزء الناقص الذي يمنع الاتصال: 'key' أو 'base' أو 'model' أو ''.
+  String get missingPart {
+    if (!hasKey) return 'key';
+    if (baseOrDefault.isEmpty) return 'base';
+    if (modelOrDefault.isEmpty) return 'model';
+    return '';
+  }
 
   ProviderConfig copyWith(
           {String? apiKey,
@@ -412,6 +428,14 @@ class StudioSettings {
     }
     return providers[assignment[deptId] ?? ProviderKind.openai] ??
         ProviderConfig(kind: ProviderKind.openai);
+  }
+
+  /// لماذا سيعمل هذا القسم بنسخة تجريبية؟ '' يعني المزوّد صالح.
+  /// 'deleted' = القسم موجّه إلى مزوّد مخصص لم يعد موجودًا.
+  String demoReasonFor(String deptId) {
+    final id = customAssignment[deptId];
+    if (id != null && id.isNotEmpty && customById(id) == null) return 'deleted';
+    return providerFor(deptId).missingPart;
   }
 
   CustomProvider? customById(String id) {
