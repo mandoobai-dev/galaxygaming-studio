@@ -298,6 +298,29 @@ Future<Completion> completeWithFallback(
   void Function(ProviderKind kind, String? error)? onCall,
   /// سلسلة الاحتياط الجاهزة (من إعدادات التطبيق) — تُستعمل بدل سلسلة المشروع.
   List<FallbackProvider>? chain,
+}) =>
+    completeWithChain(transport, primary, system, user,
+        media: media,
+        arabicContinue: arabicContinue,
+        wait: wait,
+        onCall: onCall,
+        chain: chain ?? p.fallbackChain,
+        on: p.fallbackOn);
+
+/// نفس المسار بلا مشروع: كل نداء موديل في التطبيق يمرّ من هنا — قسم، إصلاح
+/// مكان فاضي، ملاحظات مراجعة، تحليل فشل، مخطط — بسلسلة واحدة مرتّبة.
+/// 429 عند مزوّد واحد لا يوقف شيئًا ما دام في السلسلة مزوّد جاهز.
+Future<Completion> completeWithChain(
+  Transport transport,
+  ProviderConfig primary,
+  String system,
+  String user, {
+  List<MediaPart> media = const [],
+  bool arabicContinue = true,
+  Future<void> Function(Duration)? wait,
+  void Function(ProviderKind kind, String? error)? onCall,
+  required List<FallbackProvider> chain,
+  bool on = true,
 }) async {
   try {
     return await completeLong(transport, primary, system, user,
@@ -306,9 +329,8 @@ Future<Completion> completeWithFallback(
     // 429 يعني «مضغوط الآن»، و410/5028/5035 تعني «لا يستطيع خدمة هذا الطلب».
     // الاثنان ينتقلان إلى المزوّد التالي؛ أي خطأ آخر يبقى خطأه.
     if (!isRateLimited(e) && !providerCannotServe(e)) rethrow;
-    final ready = p.fallbackOn
-        ? (chain ?? p.fallbackChain).where((f) => f.usable).toList()
-        : const <FallbackProvider>[];
+    final ready =
+        on ? chain.where((f) => f.usable).toList() : const <FallbackProvider>[];
     // لا احتياط جاهز: نُبقي خطأ المزوّد نفسه كما هو، بلا تغليف.
     if (ready.isEmpty) rethrow;
     final tried = <String>[providerLabel(primary.kind)];
@@ -832,13 +854,14 @@ class StudioEngine {
     if (!cfg.usable) {
       return tr('لا يوجد مزوّد جاهز لقسم الجودة، فلا أستطيع تحليل السجل. ' 'أدخل مفتاحًا ورابطًا لقسم الجودة ثم أعد المحاولة.');
     }
-    final dept = departmentById('quality')!;
-    final text = await complete(transport, cfg,
+    final res = await completeWithChain(
+        transport, cfg,
         // l10n:content
         'أنت مهندس بناء (build engineer) هادئ ومحدد. تقرأ سجل فشل وتحدد ما انكسر وما يُصلح.',
         failurePrompt(log),
-        wait: wait);
-    return text.trim();
+        wait: wait,
+        chain: settings.fallbackChain);
+    return res.text.trim();
   }
 
   /// جولة مراجعة كاملة: الجودة بتكتب ملاحظات لكل قسم، وكل قسم بيعدّل على ملاحظاته.
@@ -863,13 +886,15 @@ class StudioEngine {
     String notesText;
     if (qCfg.ready) {
       try {
-        notesText = await complete(
+        final notesRes = await completeWithChain(
             transport,
             qCfg,
             departmentFor(p.type, 'quality')?.systemPrompt ?? departmentById('quality')!.systemPrompt,
             reviewNotesPrompt(p, shots: shots.length, seesShots: seesShots),
             media: shotMedia,
-            wait: wait);
+            wait: wait,
+            chain: settings.fallbackChain);
+        notesText = notesRes.text;
         onCall?.call(qCfg.kind, null);
       } catch (e) {
         onCall?.call(qCfg.kind, e.toString());
@@ -970,8 +995,10 @@ class StudioEngine {
     onUpdate?.call(p);
     final sw = Stopwatch()..start();
     try {
-      final res = await completeLong(transport, cfg, dept.systemPrompt,
-          revisionPrompt(dept, p, existing.output, notes), wait: wait);
+      final res = await completeWithChain(
+          transport, cfg, dept.systemPrompt,
+          revisionPrompt(dept, p, existing.output, notes),
+          wait: wait, chain: settings.fallbackChain);
       if (!res.complete) {
         throw ApiException(tr('انقطع رد المزوّد ولم يكتمل — بقي الكود السابق كما هو.'));
       }
@@ -987,7 +1014,7 @@ class StudioEngine {
         deptId: deptId,
         status: StageStatus.done,
         output: text,
-        providerName: providerShort(cfg.kind),
+        providerName: res.servedBy.isNotEmpty ? res.servedBy : providerShort(cfg.kind),
         demo: false,
         ms: sw.elapsedMilliseconds,
         passes: res.passes,

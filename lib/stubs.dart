@@ -396,11 +396,10 @@ List<CompletenessIssue> findStubs(Map<String, String> files) =>
 bool repairBlockedByQuota(Object e) {
   if (e is ProviderBusy) return true;
   final m = e is ApiException ? '${e.message} ${e.raw}' : e.toString();
-  return m.contains('كل المزوّدين رفضوا') || // l10n:content — مطابقة رسالة مزوّد
-      m.contains('429') ||
-      m.contains('410') ||
-      m.contains('5028') ||
-      m.contains('5035');
+  // حصة/رصيد: 429 أو كلمة الحصة. أمّا 410/5028/5035 فموديل مسحوب لا حصة.
+  return m.contains('429') || // l10n:content — مطابقة رسالة مزوّد
+      m.contains('quota') || // l10n:content — مطابقة رسالة مزوّد
+      m.contains('الحصة');
 }
 
 /// رسالة صريحة حين يجد الفحص نقصًا ولا يستطيع الإصلاح: تقول إن الشاشة ناقصة،
