@@ -32,7 +32,7 @@ class HomePage extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: kDim, height: 1.5),
         ),
         const SizedBox(height: 4),
-        Text(tr(kBuildLine),
+        Text(buildLine(),
             style: TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
         const SizedBox(height: 10),
         const _UpdateBanner(),
@@ -353,7 +353,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
   Future<void> _check() async {
     if (kSkipUpdateCheck) return;
     final info = await checkForUpdate(IoTransport(),
-        currentBuild: kBuildNumber);
+        currentBuild: kCompiledBuild);
     if (!mounted) return;
     setState(() {
       _info = info;

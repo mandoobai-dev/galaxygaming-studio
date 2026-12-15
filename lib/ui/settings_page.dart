@@ -921,7 +921,7 @@ class _SettingsPageState extends State<SettingsPage> {
             dense: true,
             title: Text(tr('الإصدار'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            trailing: Text('$kVersion · ${tr(kBuildLine)}',
+            trailing: Text('$kVersion · ${buildLine()}',
                 style: TextStyle(fontSize: 11.5, color: kDim)),
           ),
           const Divider(height: 1),

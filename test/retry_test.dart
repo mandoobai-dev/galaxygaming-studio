@@ -185,6 +185,68 @@ void main() {
     });
   });
 
+  group('تمييز الـ429: مؤقت مقابل حصة خلصت', () {
+    test('حدّ الرموز بالدقيقة = مؤقت', () {
+      expect(classify429(HttpResult(429, _rateBody('32.0775s'))),
+          RateLimitKind.temporary);
+    });
+
+    test('حصة يومية (TPD) = خلصت، حتى لو الرسالة فيها rate limit', () {
+      const body =
+          '{"error":{"message":"Rate limit reached for model m on tokens per day '
+          '(TPD): Limit 100000, Used 100000, Requested 4309. Please try again in 12h."}}';
+      expect(classify429(const HttpResult(429, body)), RateLimitKind.exhausted);
+    });
+
+    test('رصيد OpenAI (insufficient_quota) = خلصت', () {
+      const body = '{"error":{"type":"insufficient_quota","code":"insufficient_quota",'
+          '"message":"You exceeded your current quota, please check your plan and billing details."}}';
+      expect(classify429(const HttpResult(429, body)), RateLimitKind.exhausted);
+    });
+
+    test('رابط billing بلا كلمة حصة ما بيخليها «خلصت»', () {
+      // نفس شكل رسالة Groq عن الدقيقة، ومعها رابط billing في آخرها.
+      const body = '{"error":{"message":"Rate limit reached on tokens per minute '
+          '(TPM). Please try again in 6s. Need more tokens? Upgrade at '
+          'https://console.example/settings/billing"}}';
+      expect(classify429(const HttpResult(429, body)), RateLimitKind.temporary);
+    });
+
+    test('429 بلا أي كلمة عن السبب = غير معروف', () {
+      expect(classify429(const HttpResult(429, '{}')), RateLimitKind.unknown);
+    });
+
+    test('حصة خلصت: ما بينعاد ولا بينقال إنه حدّ بالدقيقة', () async {
+      const body = '{"error":{"type":"insufficient_quota","message":'
+          '"You exceeded your current quota."}}';
+      final t = _Scripted([const HttpResult(429, body)]);
+      final waits = <Duration>[];
+      Object? caught;
+      try {
+        await complete(t, _cfg(), 's', 'u', wait: (d) async => waits.add(d));
+      } catch (e) {
+        caught = e;
+      }
+      expect(t.calls, 1, reason: 'الحصة الخالصة ما بتنتظر');
+      expect(waits, isEmpty);
+      expect(caught.toString(), contains('الحصة أو الرصيد انتهى'));
+      expect(caught.toString().contains('بالدقيقة'), isFalse);
+      expect((caught as ApiException).raw, contains('quota'));
+    });
+
+    test('429 غير مفهوم: ما بينعاد وبيقول إنه ما أعدنا', () async {
+      final t = _Scripted([const HttpResult(429, '{}')]);
+      Object? caught;
+      try {
+        await complete(t, _cfg(), 's', 'u', wait: (d) async {});
+      } catch (e) {
+        caught = e;
+      }
+      expect(t.calls, 1);
+      expect(caught.toString(), contains('فلم تُعَد المحاولة'));
+    });
+  });
+
   group('طبقة الشبكة والوقت الحقيقي', () {
     test('رد فعلي من خادم محلي: هيدر retry-after بيوصل ويُقرأ', () async {
       final srv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -253,6 +315,24 @@ void main() {
       expect(waits.single, const Duration(milliseconds: 6500));
       expect(p.doneCount, 1, reason: 'باقي الأقسام ما اشتغلت');
       expect(p.stages.where((s) => s.status == StageStatus.failed), isEmpty);
+    });
+
+    test('حصة يومية عند القسم: يفشل بنداء واحد وبرسالة عن الحصة لا عن الدقيقة',
+        () async {
+      const body = '{"error":{"message":"Rate limit reached on tokens per day '
+          '(TPD): Limit 100000, Used 100000."}}';
+      final t = _Scripted([const HttpResult(429, body)]);
+      final waits = <Duration>[];
+      final engine = StudioEngine(t, wait: (d) async => waits.add(d));
+      final p = await engine.run(Project.create('لعبة', 'فكرة'), _keyed(),
+          only: 'code');
+      final code = p.stages.firstWhere((s) => s.deptId == 'code');
+      expect(code.status, StageStatus.failed);
+      expect(t.calls, 1);
+      expect(waits, isEmpty);
+      expect(code.error.contains('الحصة أو الرصيد انتهى'), isTrue);
+      expect(code.error.contains('بالدقيقة'), isFalse);
+      expect(code.errorRaw.contains('tokens per day'), isTrue);
     });
 
     test('كل الأقسام تمرّ حتى لو كل واحد صادف 429 مرة', () async {

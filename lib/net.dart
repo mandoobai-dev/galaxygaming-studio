@@ -570,6 +570,76 @@ Duration? providerWait(HttpResult res) {
   return null;
 }
 
+/// نوع الـ429: حدّ مؤقت بالدقيقة، أو حصة/رصيد خلص، أو رفض ما بيقول نوعه.
+enum RateLimitKind { temporary, exhausted, unknown }
+
+/// علامات أن الرسالة تقول إن الحصة أو الرصيد خلص — هاد ما بينعاد.
+/// «billing» لحالها مش علامة: رسالة Groq عن حدّ الدقيقة بتحمل رابط billing.
+final List<RegExp> _exhaustedMarks = [
+  RegExp(r'insufficient[_ ]quota'),
+  RegExp(r'insufficient[_ ]balance'),
+  RegExp(r'exceeded your current quota'),
+  RegExp(r'tokens per day'),
+  RegExp(r'requests per day'),
+  RegExp(r'\bper day\b'),
+  RegExp(r'\btpd\b'),
+  RegExp(r'\brpd\b'),
+  RegExp(r'daily limit'),
+  RegExp(r'daily quota'),
+  RegExp(r'quota exceeded'),
+  RegExp(r'out of credits'),
+  RegExp(r'credit balance'),
+  RegExp(r'no credit'),
+];
+
+/// علامات الحدّ المؤقت: نص عن الدقيقة، أو صيغة "أعد المحاولة بعد".
+final List<RegExp> _temporaryMarks = [
+  RegExp(r'tokens per minute'),
+  RegExp(r'requests per minute'),
+  RegExp(r'\bper minute\b'),
+  RegExp(r'\btpm\b'),
+  RegExp(r'\brpm\b'),
+  RegExp(r'rate[_ ]limit'),
+  RegExp(r'too many requests'),
+  RegExp(r'try again'),
+  RegExp(r'retry after'),
+  RegExp(r'overloaded'),
+];
+
+/// 429 مؤقت ولا حصة خلصت؟ نقرأ رسالة المزوّد نفسها.
+/// الحصة أو الرصيد تُفحص أولًا: رسالة الحصة اليومية بتحمل كلمة rate limit كمان.
+RateLimitKind classify429(HttpResult res) {
+  final body = res.body.toLowerCase();
+  for (final re in _exhaustedMarks) {
+    if (re.hasMatch(body)) return RateLimitKind.exhausted;
+  }
+  if (providerWait(res) != null) return RateLimitKind.temporary;
+  for (final re in _temporaryMarks) {
+    if (re.hasMatch(body)) return RateLimitKind.temporary;
+  }
+  return RateLimitKind.unknown;
+}
+
+/// رسالة الرفض اللي ما بينعاد: تقول الحقيقة اللي قالها المزوّد، بلا تحويل
+/// حصة خلصت إلى «حدّ بالدقيقة» ولا العكس.
+ApiException _notTemporary(HttpResult res, RateLimitKind kind) {
+  dynamic json;
+  try {
+    json = jsonDecode(res.body);
+  } catch (_) {
+    json = null;
+  }
+  final raw = rawProviderError(res.status, json, res.body);
+  if (kind == RateLimitKind.exhausted) {
+    return ApiException(
+        tr('المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو بدّل المزوّد.'),
+        raw: raw);
+  }
+  return ApiException(
+      tr('المزوّد رفض الطلب (429) ولم يذكر أنه حدّ مؤقت، فلم تُعَد المحاولة. راجع حساب المزوّد أو أعد المحاولة بعد قليل.'),
+      raw: raw);
+}
+
 /// رسالة دقيقة لما تنتهي محاولات 429: تقول إنه حدّ بالدقيقة، وكم انتظرنا،
 /// وكم مرة أعدنا — بلا ادعاء أن الرصيد اليومي خلص.
 ApiException _rateLimited(HttpResult res, List<Duration> waits,
@@ -611,6 +681,9 @@ Future<String> complete(
     if (res.status != 429) {
       return parseChatResponse(cfg.kind, res.status, res.body);
     }
+    final kind = classify429(res);
+    // الحصة أو الرصيد الخالص ما بينعاد: الانتظار ما بيزيده.
+    if (kind != RateLimitKind.temporary) throw _notTemporary(res, kind);
     final asked = providerWait(res);
     if (attempt >= policy.attempts) throw _rateLimited(res, waits);
     final want = (asked ?? policy.fallbackWait) + policy.grace;

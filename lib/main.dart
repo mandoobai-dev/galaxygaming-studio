@@ -13,9 +13,22 @@ import 'ui/splash_page.dart';
 import 'ui/settings_page.dart';
 
 const String kVersion = '1.10.0';
+
+/// رقم البناء في pubspec — يُستخدم عند التشغيل المحلي بلا CI.
 const int kBuildNumber = 26;
+
+/// رقم البناء اللي انبنى فيه هذا الـAPK فعلًا. CI بيمرّره بـ--dart-define
+/// (نفس رقم التشغيل اللي بيصير versionCode ووسم الإصدار)، فالسطر اللي بيشوفه
+/// هو رقمه الحقيقي مش رقم مكتوب بالكود ممكن ينسى يتحدّث.
+const int kCompiledBuild =
+    int.fromEnvironment('BUILD_NUMBER', defaultValue: kBuildNumber);
+
+/// تاريخ الإصدار الظاهر — يتحدّث مع كل إصدار.
 // l10n:data
-const String kBuildLine = 'بناء ٢٥ · ١٥ كانون الأول ٢٠٢٦';
+const String kBuildDate = '١٥ كانون الأول ٢٠٢٦';
+
+/// سطر البناء الظاهر: الرقم من kCompiledBuild، فما بيقدر يسبق البناء.
+String buildLine() => tr('بناء ${numText(kCompiledBuild)} · ${tr(kBuildDate)}');
 
 /// لغة الواجهة — عربي افتراضي، وإنجليزي إذا اختاره.
 const Map<String, Map<String, String>> kStrings = {

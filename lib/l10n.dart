@@ -297,6 +297,9 @@ const Map<String, String> enStrings = {
   'الطلب أكبر من المسموح. أزل ملفًا أو اختصر التوجيه.': 'The request is larger than allowed. Remove a file or shorten the direction.',
   'انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.': 'You have reached today\'s limit at this provider, or it caps requests. Try again shortly or switch provider.',
   'المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. جرّب بعد قليل.': 'The provider hit its per-minute token limit and refused the request. Try again shortly.',
+  '١٥ كانون الأول ٢٠٢٦': '15 December 2026',
+  'المزوّد رفض الطلب (429) ويقول إن الحصة أو الرصيد انتهى — إعادة المحاولة لا تفيد. راجع رصيدك عنده أو بدّل المزوّد.': 'The provider refused the request (429) and says the quota or balance is used up — retrying will not help. Check your balance there or switch provider.',
+  'المزوّد رفض الطلب (429) ولم يذكر أنه حدّ مؤقت، فلم تُعَد المحاولة. راجع حساب المزوّد أو أعد المحاولة بعد قليل.': 'The provider refused the request (429) without saying it is a temporary limit, so it was not retried. Check the provider account or try again later.',
   'خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.': 'The provider\'s service is down right now. Try again in a few minutes.',
   'لم ينجح الطلب عند المزوّد.': 'The request did not succeed at the provider.',
   'رد غير مفهوم من المزوّد.': 'Unreadable response from the provider.',
@@ -538,7 +541,6 @@ const Map<String, String> enStrings = {
   'نسخ تقليدي، مناسب للنصوص الطويلة.': 'A traditional naskh, suited to long texts.',
   'محرّك ألعاب 2D لـFlutter؛ MIT يتطلّب إبقاء نص الترخيص.': 'A 2D game engine for Flutter; MIT asks for the licence text to be kept.',
   'بناء ٢٤ · ١٤ كانون الأول ٢٠٢٦': 'Build 24 · 14 December 2026',
-  'بناء ٢٥ · ١٥ كانون الأول ٢٠٢٦': 'Build 25 · 15 December 2026',
   'استخدام تجاري مسموح': 'commercial use allowed',
   'تجاري ممنوع': 'commercial use not allowed',
   'نسب المؤلف مطلوب': 'credit required',
@@ -677,6 +679,7 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'بناء «» · «»': 'Build «1» · «2»',
   'الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.':
       'Order: «1» — each department takes the output of the ones before it.',
   'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',

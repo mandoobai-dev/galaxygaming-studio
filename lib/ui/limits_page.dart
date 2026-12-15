@@ -172,7 +172,7 @@ class _FootNote extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: kDim, height: 1.75),
             ),
             SizedBox(height: 10),
-            Text(tr(kBuildLine), style: TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
+            Text(buildLine(), style: TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
           ],
         ),
       );
