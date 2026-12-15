@@ -98,4 +98,16 @@ void _typeWording() {
     final gameIssues = qualityPreflight(game).join(' | ');
     expect(gameIssues.contains('ما يفعله اللاعب'), isTrue);
   });
+
+  test('نص المتجر بلغة الطلب وحدها', () {
+    for (final t in ProjectType.values) {
+      final d = departmentFor(t, 'quality')!;
+      expect(d.systemPrompt.contains('بلغة الطلب وحدها'), isTrue, reason: '$t');
+      expect(d.systemPrompt.contains('بالعربية وبالإنجليزية'), isFalse,
+          reason: 'لا نطلب لغتين دائمًا — $t');
+    }
+    final en = Project.create('Calc', 'A calculator', type: ProjectType.app);
+    expect(demoOutput(departmentFor(ProjectType.app, 'quality')!, en)
+        .contains('(English)'), isFalse);
+  });
 }
