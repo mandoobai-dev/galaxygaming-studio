@@ -1401,6 +1401,8 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
       '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\n',
       '$base/tool/screenshot.mjs': screenshotScript,
       '$base/tool/apply_signing.py': applySigningScript,
+      if (project != null && project.blueprintApproved && project.blueprint != null)
+        '$base/lib/theme/app_theme.dart': project.blueprint!.themeFile(),
       if (project != null) '$base/tool/identity.json': identityJsonFor(project, slug),
       if (project != null) '$base/tool/identity.py': identityScript,
       workflowPath: gameWorkflow(slug),

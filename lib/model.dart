@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'manifest.dart';
+import 'blueprint.dart';
 import 'l10n.dart';
 
 /// المزوّدون الخمسة اللي بيشتغل عليهم الاستوديو.
@@ -1046,6 +1047,12 @@ class Project {
   /// الفاضي = مشروع قديم، فيُشتق من عنوانه ومعرّفه كما كان.
   final String slug;
 
+  /// المخطط المعتمد للشكل: يُولَّد مرة، يُعرض، يُعتمد، ثم تبني عليه كل شاشة.
+  final Blueprint? blueprint;
+
+  /// هل اعتمد صاحب المشروع المخطط؟ لا كود قبل الاعتماد.
+  final bool blueprintApproved;
+
   /// سلسلة الاحتياط المضبوطة لهذا المشروع. الفارغة = السلسلة الافتراضية.
   final List<FallbackProvider> fallbacks;
 
@@ -1077,7 +1084,40 @@ class Project {
     this.uiLang = 'auto',
     this.fallbacks = const [],
     this.fallbackOn = true,
+    this.blueprint,
+    this.blueprintApproved = false,
   });
+
+  Project withBlueprint(Blueprint b, {bool approved = false}) => _copy(
+      blueprint: b, blueprintApproved: approved);
+
+  Project withBlueprintApproved(bool v) => _copy(blueprintApproved: v);
+
+  Project _copy({
+    Blueprint? blueprint,
+    bool? blueprintApproved,
+  }) =>
+      Project(
+        id: id,
+        title: title,
+        idea: idea,
+        type: type,
+        createdAt: createdAt,
+        stages: stages,
+        directions: directions,
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
+        reviews: reviews,
+        manifest: manifest,
+        slug: slug,
+        lang: lang,
+        uiLang: uiLang,
+        fallbacks: fallbacks,
+        fallbackOn: fallbackOn,
+        blueprint: blueprint ?? this.blueprint,
+        blueprintApproved: blueprintApproved ?? this.blueprintApproved,
+      );
 
   /// السلسلة الفعلية: ما ضبطه صاحب المشروع، وإلا الافتراضية.
   List<FallbackProvider> get fallbackChain =>
@@ -1133,6 +1173,8 @@ class Project {
         uiLang: uiLang,
         fallbacks: fallbacks,
         fallbackOn: fallbackOn,
+        blueprint: blueprint,
+        blueprintApproved: blueprintApproved,
       );
 
   /// المفتاح الفعلي: المثبّت إن وُجد، وإلا اشتقاق قديم من العنوان والمعرّف.
@@ -1476,6 +1518,8 @@ class Project {
         'uiLang': uiLang,
         'fallbacks': [for (final f in fallbacks) f.toJson()],
         'fallbackOn': fallbackOn,
+        'blueprint': blueprint?.toJson(),
+        'blueprintApproved': blueprintApproved,
       };
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -1523,6 +1567,10 @@ class Project {
             if (e is Map) FallbackProvider.fromJson(Map<String, dynamic>.from(e)),
         ],
         fallbackOn: (j['fallbackOn'] ?? true) as bool,
+        blueprint: (j['blueprint'] is Map)
+            ? Blueprint.fromJson(Map<String, dynamic>.from(j['blueprint'] as Map))
+            : null,
+        blueprintApproved: (j['blueprintApproved'] ?? false) as bool,
       );
 
   String encode() => jsonEncode(toJson());

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../blueprint.dart';
 import '../engine.dart';
 import '../stubs.dart';
 import '../gate.dart';
@@ -243,6 +244,7 @@ class _ProjectPageState extends State<ProjectPage>
 
   /// تنبيه مستودع العمل (اسم غير موجود، أو استُعمل الاسم الصحيح بدلًا منه).
   String _repoNotice = '';
+  bool _blueprintBusy = false;
   String _buildLog = '';
 
   /// أصلحنا الكود مرة واحدة تلقائيًا بسبب dart analyze في هذا البناء؟
@@ -348,6 +350,14 @@ class _ProjectPageState extends State<ProjectPage>
       setState(() {
         _buildPhase = 'failed';
         _buildMsg = tr('لا يوجد مستودع عمل. أدخل اسم المستودع في «المفاتيح».');
+      });
+      return;
+    }
+    // لا كود قبل اعتماد المخطط.
+    if (_p.blueprint == null || !_p.blueprintApproved) {
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = tr('قبل البناء: اقترح المخطط واعتمده من بطاقة «المخطط» في هذه الصفحة — بطاقة واحدة تحدّد الشكل والشاشات.');
       });
       return;
     }
@@ -1063,6 +1073,41 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() => _p = next);
   }
 
+
+  /// يقترح مخططًا بنداء واحد صغير، ويحفظه بلا اعتماد.
+  Future<void> _suggestBlueprint() async {
+    final app = AppScope.of(context);
+    final gh = app.settings;
+    final cfg = gh.providerFor('design');
+    setState(() => _blueprintBusy = true);
+    final b = await draftBlueprint(IoTransport(), cfg, _p,
+        chain: gh.fallbackChain,
+        wait: (d) => Future<void>.delayed(d));
+    final next = _p.withBlueprint(b, approved: false);
+    await app.upsertProject(next);
+    if (!mounted) return;
+    setState(() {
+      _p = next;
+      _blueprintBusy = false;
+    });
+  }
+
+  Future<void> _approveBlueprint(Blueprint b) async {
+    final app = AppScope.of(context);
+    final next = _p.withBlueprint(b, approved: true);
+    await app.upsertProject(next);
+    if (!mounted) return;
+    setState(() => _p = next);
+  }
+
+  Future<void> _unapproveBlueprint() async {
+    final app = AppScope.of(context);
+    final next = _p.withBlueprintApproved(false);
+    await app.upsertProject(next);
+    if (!mounted) return;
+    setState(() => _p = next);
+  }
+
   Future<void> _pickType() async {
     var sel = _p.type;
     final chosen = await showDialog<ProjectType>(
@@ -1376,6 +1421,19 @@ class _ProjectPageState extends State<ProjectPage>
                   : 'https://github.com/${app.settings.github.workRepoEffective}',
               releaseUrl: _releaseUrl,
             ),
+          ),
+          const SizedBox(height: 14),
+          _BlueprintCard(
+            blueprint: _p.blueprint,
+            approved: _p.blueprintApproved,
+            busy: _blueprintBusy,
+            onSuggest: _suggestBlueprint,
+            onApprove: () {
+              final b = _p.blueprint;
+              if (b != null) _approveBlueprint(b);
+            },
+            onUnapprove: _unapproveBlueprint,
+            onEdit: (b) {},
           ),
           const SizedBox(height: 18),
           for (final stage in _p.stages) ...[
@@ -2650,6 +2708,116 @@ class _PublishCard extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// بطاقة المخطط: شكل ثابت يُعتمد قبل أي كود.
+class _BlueprintCard extends StatelessWidget {
+  final Blueprint? blueprint;
+  final bool approved;
+  final bool busy;
+  final VoidCallback onSuggest;
+  final VoidCallback onApprove;
+  final VoidCallback onUnapprove;
+  final ValueChanged<Blueprint> onEdit;
+  const _BlueprintCard({
+    required this.blueprint,
+    required this.approved,
+    required this.busy,
+    required this.onSuggest,
+    required this.onApprove,
+    required this.onUnapprove,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final b = blueprint;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: approved ? kGreen : kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(tr('المخطط'), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: (approved ? kGreen : kAmber).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(approved ? tr('معتمد') : tr('بانتظار اعتمادك'),
+                    style: TextStyle(fontSize: 10.5, color: approved ? kGreen : kAmber)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (b == null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('قبل أي كود: بطاقة صغيرة تحدّد الاسم والقالب والاتجاه والألوان والشاشات.'),
+                    style: TextStyle(fontSize: 11.5, color: kDim, height: 1.6)),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: busy ? null : onSuggest,
+                  icon: const Icon(Icons.auto_awesome, size: 16),
+                  label: Text(busy ? tr('يُقترح…') : tr('اقترح مخططًا')),
+                ),
+              ],
+            )
+          else ...[
+            Text('${b.appName} · ${b.template} · ${b.direction}',
+                style: const TextStyle(fontSize: 12.5, height: 1.6)),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                for (final c in [b.primary, ...b.palette])
+                  Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: Color(int.parse('FF${c.replaceAll('#', '')}', radix: 16)),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: kLine),
+                    ),
+                  ),
+                const Spacer(),
+                Text('${tr('زوايا')} ${b.radius} · ${tr('تباعد')} ${b.spacing}',
+                    style: const TextStyle(fontSize: 10.5, color: kDim)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final s in b.screens)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text('• ${s.name} — ${s.purpose}',
+                    style: const TextStyle(fontSize: 11.5, height: 1.5)),
+              ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                if (!approved)
+                  FilledButton(onPressed: onApprove, child: Text(tr('اعتمد المخطط'))),
+                if (approved)
+                  OutlinedButton(onPressed: onUnapprove, child: Text(tr('عدّل'))),
+                OutlinedButton(onPressed: busy ? null : onSuggest, child: Text(tr('أعد التوليد'))),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

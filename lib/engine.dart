@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'kind.dart';
+import 'blueprint.dart';
 import 'l10n.dart';
 import 'library.dart';
 import 'manifest.dart';
@@ -187,6 +189,70 @@ const String codeFilesInstruction = '''
 وابقِ main.dart يشتغل. لا تكتب مسار الملف داخل بلوك الكود ولا في سطر المعلومات بعده.
 ''';
 
+/// يستخرج أول كائن JSON من نص الموديل (قد يكون محاطًا بكلام أو سياج كود).
+Map<String, dynamic>? extractJsonObject(String text) {
+  final start = text.indexOf('{');
+  final end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  final raw = text.substring(start, end + 1);
+  try {
+    final v = jsonDecode(raw);
+    return v is Map ? Map<String, dynamic>.from(v) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// نداء واحد صغير ينتج المخطط: شكل ثابت، قوائم مغلقة، بلا نص حر.
+/// إن فشل النداء أو رجع رد غير مفهوم، نرجع مخططًا افتراضيًّا مضمونًا
+/// حتى لا يتوقف المشروع — ولا يُبنى كود قبل اعتماد صاحب المشروع.
+Future<Blueprint> draftBlueprint(
+  Transport transport,
+  ProviderConfig cfg,
+  Project p, {
+  List<FallbackProvider>? chain,
+  Future<void> Function(Duration)? wait,
+}) async {
+  // l10n:content — مطالبة مزوّد
+  const system = 'أنت مصمم واجهات. تختار شكلًا واحدًا فقط وتلتزم به، ولا تكتب كودًا.';
+  final user =
+      // l10n:content — مطالبة مزوّد
+      '''
+اقترح مخططًا لهذا المشروع في JSON فقط، بهذا الشكل بالحرف:
+{
+  "appName": "اسم قصير",
+  "template": "واحد من: ${blueprintTemplates.join(' | ')}",
+  "direction": "واحد من: ${blueprintDirections.join(' | ')}",
+  "primary": "#RRGGBB",
+  "palette": ["#RRGGBB", "#RRGGBB", "#RRGGBB"],
+  "radius": 16,
+  "spacing": 8,
+  "screens": [{"name": "اسم الشاشة", "purpose": "سطر واحد"}]
+}
+المشروع: «${p.title}» — الفكرة: ${p.idea}
+اكتب من ٣ إلى ٥ شاشات مرتّبة، ولكل واحدة غرض من سطر واحد. لا كلام خارج JSON.''';
+  try {
+    final res = await completeWithFallback(
+        transport, cfg, p, system, user,
+        wait: wait, arabicContinue: true, chain: chain);
+    final json = extractJsonObject(res.text);
+    if (json != null) {
+      final b = Blueprint.fromJson(json);
+      if (b.screens.isNotEmpty && b.appName.trim().isNotEmpty) {
+        return b.copyWith(
+          template: blueprintTemplates.contains(b.template)
+              ? b.template
+              : blueprintTemplates[1],
+          direction: blueprintDirections.contains(b.direction)
+              ? b.direction
+              : blueprintDirections[0],
+        );
+      }
+    }
+  } catch (_) {}
+  return Blueprint.fallbackFor(p.title, p.type.labelAr, p.idea);
+}
+
 /// لغة التقارير: تتبع لغة الاستوديو نفسها، مش لغة التطبيق الناتج.
 // l10n:content — مطالبة مزوّد، ليست نص واجهة.
 /// لغة التقرير من **لغة الطلب** (عنوان المشروع وفكرته)، لا من لغة واجهة
@@ -368,6 +434,12 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   }
   b.writeln();
   b.writeln(reportLanguageLine(p));
+  // المخطط المعتمد: كل شاشة تلتزم به، ولا تخترع شكلًا آخر.
+  if (p.blueprint != null && p.blueprintApproved) {
+    b.writeln(p.blueprint!.summary);
+    // l10n:content — مطالبة مزوّد
+    b.writeln('استورد الشكل من lib/theme/app_theme.dart، ولا تكتب ألوانًا ولا أنصاف أقطار من عندك.');
+  }
   if (uiWritingDepartments.contains(d.id)) {
     b.writeln(uiLanguageLine(p));
   }
