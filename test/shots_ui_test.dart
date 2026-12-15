@@ -139,4 +139,34 @@ void main() {
     await expectLater(find.byType(ProjectPage),
         matchesGoldenFile('goldens/project-shots.png'));
   });
+
+  testWidgets('صفحة المشروع: dart analyze رفض الكود والتطبيق يصلحه تلقائيًا',
+      (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
+    tester.view.physicalSize = const Size(1080, 4200);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    final p = _project();
+    await state.upsertProject(p);
+    await tester.pumpWidget(_wrap(
+        state,
+        ProjectPage(
+          project: p,
+          debugShots: 3,
+          debugPhase: 'analyzing',
+          debugMsg:
+              'dart analyze رفض الكود — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.',
+        )));
+    await tester.pumpAndSettle();
+
+    expect(find.text('يصلح الكود'), findsOneWidget);
+    await expectLater(find.byType(ProjectPage),
+        matchesGoldenFile('goldens/project-analyzing.png'));
+  });
 }

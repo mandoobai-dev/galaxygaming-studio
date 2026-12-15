@@ -163,6 +163,13 @@ const Map<String, String> enStrings = {
       'Style sheet and reference image (shared)',
   'مراجعة الأقسام (٥ طلبات كحد أقصى)': 'Department review (5 calls max)',
   'المراجعة قيد التشغيل…': 'Review running…',
+  'يصلح الكود': 'Fixing the code',
+  'dart analyze رفض الكود — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.':
+      'dart analyze rejected the code — the errors went to the code department to fix, then I rebuild.',
+  'لا يوجد مزوّد جاهز لقسم البرمجة، فلا أستطيع إصلاح الأخطاء تلقائيًا.':
+      'No provider is ready for the code department, so I cannot fix the errors automatically.',
+  'انقطع رد المزوّد ولم يكتمل — بقي الكود السابق كما هو.':
+      'The provider reply was cut off and did not complete — the previous code stays as it was.',
   'ملف lib/main.dart رجع فارغًا أو ناقصًا. أعد تشغيل قسم البرمجة.':
       'The lib/main.dart file came back empty or incomplete. Run the code department again.',
   'يقرأ الصور': 'Reads images',
@@ -605,6 +612,7 @@ const Map<String, String> enPatterns = {
   'يجب أن يكون الاتصال https. العنوان الحالي: «»:// — ': 'The connection must be https. The current address is «1»:// — ',
   'المقبول https فقط. العنوان الحالي يبدأ بـ«»://، وده معناه إن المفتاح والمحادثات بتمشي غير مشفّرة.': 'Only https is accepted. The current address starts with «1»://, which means the key and the conversations travel unencrypted.',
   'تعذّر إنشاء المشروع: «»': 'Could not create the project: «1»',
+  'تعذّر الإصلاح التلقائي: «»': 'The automatic fix failed: «1»',
   'المزوّد: «»': 'Provider: «1»',
   '«» من «»': '«1» of «2»',
   'في نسخة أحدث: «»': 'Newer version available: «1»',

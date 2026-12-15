@@ -37,6 +37,10 @@ class ProjectPage extends StatefulWidget {
   /// عدد لقطات البناء المعروضة في الصورة المرجعية — لا يُستخدم في التطبيق.
   final int debugShots;
 
+  /// حالة بناء للصورة المرجعية فقط (مثل «يصلح الكود») — لا تُستخدم في التطبيق.
+  final String debugPhase;
+  final String debugMsg;
+
   const ProjectPage({
     super.key,
     required this.project,
@@ -45,6 +49,8 @@ class ProjectPage extends StatefulWidget {
     this.debugReleaseUrl = '',
     this.debugPlayPackUrl = '',
     this.debugShots = 0,
+    this.debugPhase = '',
+    this.debugMsg = '',
   });
 
   @override
@@ -74,6 +80,10 @@ class _ProjectPageState extends State<ProjectPage>
     WidgetsBinding.instance.addObserver(this);
     if (widget.debugRunning) _running = true;
     if (widget.debugShots > 0) _shotCount = widget.debugShots;
+    if (widget.debugPhase.isNotEmpty) {
+      _buildPhase = widget.debugPhase;
+      _buildMsg = widget.debugMsg;
+    }
     if (widget.debugAssets.isNotEmpty) {
       _buildPhase = 'done';
       _assets = Map<String, String>.from(widget.debugAssets);
@@ -217,6 +227,9 @@ class _ProjectPageState extends State<ProjectPage>
   String _buildMsg = '';
   String _buildLog = '';
   String _apkUrl = '';
+
+  /// أصلحنا الكود مرة واحدة تلقائيًا بسبب dart analyze في هذا البناء؟
+  bool _autoFixTried = false;
   Map<String, String> _assets = {};
   String _diagnosis = '';
   bool _analysing = false;
@@ -301,9 +314,11 @@ class _ProjectPageState extends State<ProjectPage>
         content: Text(tr('حُفظ البلاغ على هذا الهاتف، ولم يُرسل إلى أي جهة.'))));
   }
 
-  Future<void> _runBuild() async {
+  Future<void> _runBuild({bool retry = false}) async {
     final app = AppScope.of(context);
     final gh = app.settings.github;
+    // كل بناء يبدأ من زر صاحبه: إصلاح تلقائي واحد فقط لكل بناء.
+    if (!retry) _autoFixTried = false;
     if (!gh.ready) {
       setState(() {
         _buildPhase = 'failed';
@@ -500,6 +515,38 @@ class _ProjectPageState extends State<ProjectPage>
         if (job != null) log = await client.jobLog(repo, job.id);
       } catch (e) {
         log = tr('تعذّر قراءة السجل: $e');
+      }
+      // dart analyze رفض الكود قبل البناء: الأخطاء ترجع ملاحظة إصلاح لقسم
+      // البرمجة، ونعيد البناء مرة واحدة — «حلّل الفشل» لكن قبل الفشل.
+      final note = analyzeNoteFromLog(log);
+      if (!_autoFixTried && note.isNotEmpty) {
+        _autoFixTried = true;
+        if (!mounted) return;
+        setState(() {
+          _buildBusy = true;
+          _buildPhase = 'analyzing';
+          _buildMsg = tr(
+              'dart analyze رفض الكود — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.');
+          _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
+        });
+        try {
+          final fixed = await StudioEngine(IoTransport()).reviseWithNote(
+              _p, app.settings, 'code', note,
+              onCall: (kind, error) => app.recordCall(kind, error: error));
+          await app.upsertProject(fixed);
+          if (!mounted) return;
+          setState(() => _p = fixed);
+          return _runBuild(retry: true);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _buildBusy = false;
+            _buildPhase = 'failed';
+            _buildMsg = tr('تعذّر الإصلاح التلقائي: $e');
+            _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
+          });
+          return;
+        }
       }
       if (!mounted) return;
       setState(() {
@@ -1528,6 +1575,7 @@ class _BuildCard extends StatelessWidget {
       'commit' => (kAccent, tr('يكتب الكود')),
       'queued' => (kAccent, tr('بالانتظار')),
       'building' => (kAccent, tr('يبني')),
+      'analyzing' => (kAccent, tr('يصلح الكود')),
       'done' => (kGreen, tr('انتهى')),
       'failed' => (kRed, tr('فشل')),
       'norun' => (kRed, tr('لا يوجد تشغيل')),

@@ -466,6 +466,36 @@ String failurePrompt(String log) {
   return b.toString();
 }
 
+/// أخطاء dart analyze من سجل GitHub Actions → ملاحظة إصلاح لقسم البرمجة.
+/// هذا نفس فكرة «حلّل الفشل»، لكن قبل البناء لا بعده: نلتقط الخطأ في أسرع مكان.
+String analyzeNoteFromLog(String log) {
+  final errors = <String>[];
+  for (final raw in log.split('\n')) {
+    // سطر GitHub: بادئة وقت ثم محتوى. نبحث عن سطر خطأ مُحلِّل.
+    final line = raw.replaceFirst(RegExp(r'^\d{4}-\d\d-\d\dT[\d:.]+Z\s?'), '').trim();
+    if (!line.contains('error')) continue;
+    if (!RegExp(r'\.dart:\d+:\d+').hasMatch(line)) continue;
+    if (line.contains('error •') || line.startsWith('error •')) {
+      errors.add(line.replaceFirst(RegExp(r'^error\s*•\s*'), '- ').replaceAll(' • ', ' — '));
+    } else {
+      errors.add('- $line');
+    }
+    if (errors.length >= 12) break;
+  }
+  if (errors.isEmpty) return '';
+  final b = StringBuffer();
+  // l10n:content
+  b.writeln('dart analyze رفض الكود قبل البناء. هذه الأخطاء كما رجعت من المحلّل:');
+  for (final e in errors) {
+    b.writeln(e);
+  }
+  b.writeln();
+  // l10n:content
+  b.writeln('أصلح كل خطأ في الملف المذكور بالضبط (لا تعيد كتابة ما ليس فيه خطأ)، '
+      'وأعد إخراج الملفات كاملة بنفس صيغة المسارات: مسار كل ملف فوق بلوكه.');
+  return b.toString();
+}
+
 /// المحرّك: يمشي على الأقسام بالترتيب، وكل قسم بياخذ مخرجات اللي قبله.
 class StudioEngine {
   final Transport transport;
@@ -608,6 +638,63 @@ class StudioEngine {
       before: before,
       after: after,
     ));
+  }
+
+  /// إصلاح قسم واحد بملاحظات جاهزة — نفس مسار إعادة الكتابة في المراجعة،
+  /// لكن الملاحظة تأتي من البناء (أخطاء dart analyze) لا من قسم الجودة.
+  /// يرجّع المشروع بعد الكتابة، ويرمي الخطأ إن فشل المزوّد.
+  Future<Project> reviseWithNote(
+    Project project,
+    StudioSettings settings,
+    String deptId,
+    String notes, {
+    void Function(Project)? onUpdate,
+    void Function(ProviderKind kind, String? error)? onCall,
+  }) async {
+    final dept = departmentById(deptId);
+    if (dept == null) return project;
+    var p = project;
+    final existing = p.stages.firstWhere((s) => s.deptId == deptId);
+    final cfg = settings.providerFor(deptId);
+    if (!cfg.ready) {
+      throw ApiException(tr('لا يوجد مزوّد جاهز لقسم البرمجة، فلا أستطيع إصلاح الأخطاء تلقائيًا.'));
+    }
+    p = p.withStage(existing.copyWith(status: StageStatus.running, error: ''));
+    onUpdate?.call(p);
+    final sw = Stopwatch()..start();
+    try {
+      final res = await completeLong(transport, cfg, dept.systemPrompt,
+          revisionPrompt(dept, p, existing.output, notes));
+      if (!res.complete) {
+        throw ApiException(tr('انقطع رد المزوّد ولم يكتمل — بقي الكود السابق كما هو.'));
+      }
+      var text = res.text;
+      final parsed = parseManifestBlock(text);
+      if (parsed.found) {
+        text = parsed.text;
+        p = p.withManifest(p.manifest.mergeWrites(deptId, parsed.values));
+      }
+      sw.stop();
+      onCall?.call(cfg.kind, null);
+      p = p.withStage(StageRun(
+        deptId: deptId,
+        status: StageStatus.done,
+        output: text,
+        providerName: providerShort(cfg.kind),
+        demo: false,
+        ms: sw.elapsedMilliseconds,
+        passes: res.passes,
+      ));
+      onUpdate?.call(p);
+      return p;
+    } catch (e) {
+      onCall?.call(cfg.kind, e.toString());
+      sw.stop();
+      p = p.withStage(existing.copyWith(
+          status: StageStatus.failed, error: e.toString()));
+      onUpdate?.call(p);
+      rethrow;
+    }
   }
 
   Future<Project> run(

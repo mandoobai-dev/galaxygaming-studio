@@ -18,7 +18,26 @@ permissions:
   contents: write
 
 jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: games/$slug
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Get packages
+        run: flutter pub get
+      - name: Analyze before building
+        run: dart analyze --fatal-infos=false --fatal-warnings=false lib
+
   build:
+    needs: analyze
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
