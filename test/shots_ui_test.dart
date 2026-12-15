@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:game_studio/l10n.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
@@ -202,5 +203,48 @@ void main() {
     expect(find.text('Cerebras'), findsWidgets);
     await expectLater(find.byType(SettingsPage),
         matchesGoldenFile('goldens/settings-cerebras.png'));
+  });
+
+  testWidgets('المفاتيح: سطر وسيلة الدفع يظهر عند اختيار Cerebras ويختفي مع Groq',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    EditableText.debugDeterministicCursor = true;
+    addTearDown(() => EditableText.debugDeterministicCursor = false);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    await state.saveSettings(StudioSettings.defaults());
+    await tester.pumpWidget(_wrap(state, const SettingsPage()));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(find.widgetWithText(TextButton, 'أضف موديلًا'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    const note = 'يتطلب الوصول التجريبي وسيلة دفع موثّقة.';
+    expect(find.text(note), findsNothing,
+        reason: 'لا يظهر سطر الشرط قبل اختيار مزوّد');
+
+    await tester.tap(find.widgetWithText(ActionChip, 'Cerebras'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(note), findsOneWidget);
+    if (_canGolden) {
+      await expectLater(find.byType(AlertDialog),
+          matchesGoldenFile('goldens/add-model-cerebras.png'));
+    }
+
+    await tester.tap(find.widgetWithText(ActionChip, 'Groq'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(note), findsNothing,
+        reason: 'Groq مجاني بلا بطاقة، فلا سطر شرط له');
+
+    appLanguage = 'en';
+    addTearDown(() => appLanguage = 'ar');
+    expect(tr('يتطلب الوصول التجريبي وسيلة دفع موثّقة.'),
+        'Trial access requires a verified payment method.');
   });
 }

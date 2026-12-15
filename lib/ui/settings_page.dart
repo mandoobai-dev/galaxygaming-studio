@@ -432,6 +432,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final model = TextEditingController();
     var vision = false;
     var assignToCode = false;
+    var hint = '';
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -441,20 +442,47 @@ class _SettingsPageState extends State<SettingsPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final p in endpointPresets)
-                    ActionChip(
-                      label: Text(p.name, style: const TextStyle(fontSize: 12)),
-                      onPressed: () {
-                        name.text = p.name;
-                        base.text = p.baseUrl;
-                        model.text = p.model;
-                        if (p.vision) vision = true;
-                      },
+              StatefulBuilder(
+                builder: (sctx, setLocal) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final p in endpointPresets)
+                          ActionChip(
+                            label: Text(p.name,
+                                style: const TextStyle(fontSize: 12)),
+                            onPressed: () {
+                              name.text = p.name;
+                              base.text = p.baseUrl;
+                              model.text = p.model;
+                              if (p.vision) vision = true;
+                              setLocal(() => hint = p.hint);
+                            },
+                          ),
+                      ],
                     ),
-                ],
+                    if (hint.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: kAmber.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(8),
+                          border:
+                              Border.all(color: kAmber.withValues(alpha: 0.35)),
+                        ),
+                        child: Text(
+                          tr(hint),
+                          style: const TextStyle(
+                              fontSize: 11, color: kAmber, height: 1.5),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
               const SizedBox(height: 8),
               TextField(

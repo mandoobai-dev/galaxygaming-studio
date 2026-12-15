@@ -179,7 +179,9 @@ const Map<String, String> enStrings = {
       'Free, no card. Its main limit is tokens per minute.',
   'سياق ٦٥ ألف رمز. لا طبقة مجانية دائمة: الوصول التجريبي يشترط وسيلة دفع موثّقة، بخلاف Groq. يناسب قسم البرمجة.':
       '65K-token context. No permanent free tier: trial access requires a verified payment method, unlike Groq. It suits the code department.',
-  'dart analyze رفض الكود — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.':
+
+  'يتطلب الوصول التجريبي وسيلة دفع موثّقة.':
+      'Trial access requires a verified payment method.',  'dart analyze رفض الكود — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.':
       'dart analyze rejected the code — the errors went to the code department to fix, then I rebuild.',
   'لا يوجد مزوّد جاهز لقسم البرمجة، فلا أستطيع إصلاح الأخطاء تلقائيًا.':
       'No provider is ready for the code department, so I cannot fix the errors automatically.',

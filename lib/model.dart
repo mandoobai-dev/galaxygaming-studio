@@ -68,6 +68,8 @@ class EndpointPreset {
   final String baseUrl;
   final String model;
   final String note;
+  /// سطر يظهر للمستخدم عند اختيار هذا المزوّد، غير وصف السياق.
+  final String hint;
   final bool vision;
 
   const EndpointPreset({
@@ -75,6 +77,7 @@ class EndpointPreset {
     required this.baseUrl,
     required this.model,
     required this.note,
+    this.hint = '',
     this.vision = false,
   });
 }
@@ -93,6 +96,8 @@ const List<EndpointPreset> endpointPresets = [
     model: 'gpt-oss-120b',
     // l10n:data
     note: 'سياق ٦٥ ألف رمز. لا طبقة مجانية دائمة: الوصول التجريبي يشترط وسيلة دفع موثّقة، بخلاف Groq. يناسب قسم البرمجة.',
+    // l10n:data
+    hint: 'يتطلب الوصول التجريبي وسيلة دفع موثّقة.',
   ),
 ];
 
