@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../engine.dart';
+import '../stubs.dart';
 import '../gate.dart';
 import '../apk_to_phone.dart';
 import '../github.dart';
@@ -212,6 +213,16 @@ class _RunCenterPageState extends State<RunCenterPage> {
     var workRepo = gh.workRepoEffective;
     final plan = planRepoFiles(code.first.output, p.repoSlug,
         projectJson: p.encode(), project: p);
+    // لا بناء ناجح وفي وسطه شاشة فارغة.
+    final stubs = findStubs(plan.files);
+    if (stubs.isNotEmpty) {
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = stubPlainMessage(stubs);
+        _buildLog = stubRepairNote(stubs);
+      });
+      return;
+    }
     final client = GitHubClient(_net, gh.token);
     setState(() {
       _buildPhase = 'commit';

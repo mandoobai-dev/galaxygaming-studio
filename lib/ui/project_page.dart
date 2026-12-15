@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../engine.dart';
+import '../stubs.dart';
 import '../gate.dart';
 import '../github.dart';
 import '../kind.dart';
@@ -363,6 +364,42 @@ class _ProjectPageState extends State<ProjectPage>
         _p.stages.firstWhere((s) => s.deptId == 'code').output;
     final plan = planRepoFiles(codeOutput, _p.repoSlug,
         projectJson: _p.encode(), project: _p);
+    // لا بناء ناجح وفي وسطه شاشة فارغة: إما يُصلحها قسم البرمجة، أو نقولها صريحة.
+    final stubs = findStubs(plan.files);
+    if (stubs.isNotEmpty) {
+      final note = stubRepairNote(stubs);
+      if (shouldAutoFixAgain(_autoFixPasses, note)) {
+        _autoFixPasses++;
+        setState(() {
+          _buildBusy = true;
+          _buildPhase = 'analyzing';
+          _buildMsg = tr('وجدت مكانًا فاضيًا في الشاشات — أرسلته لقسم البرمجة ليصلحه (المحاولة $_autoFixPasses من $autoFixMaxPasses).');
+        });
+        try {
+          final fixed = await StudioEngine(IoTransport()).reviseWithNote(
+              _p, app.settings, 'code', note,
+              onCall: (kind, error) => app.recordCall(kind, error: error));
+          await app.upsertProject(fixed);
+          if (!mounted) return;
+          setState(() => _p = fixed);
+          return _runBuild(retry: true);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _buildBusy = false;
+            _buildPhase = 'failed';
+            _buildMsg = tr('تعذّر إصلاح المكان الفاضي: $e');
+          });
+          return;
+        }
+      }
+      setState(() {
+        _buildBusy = false;
+        _buildPhase = 'failed';
+        _buildMsg = stubPlainMessage(stubs);
+      });
+      return;
+    }
     // مستودع العمل لازم يكون خاص قبل أي كتابة، وإن كان الاسم غير موجود
     // على GitHub نقولها على الشاشة ونكتب على الاسم الصحيح.
     var repoNotice = '';

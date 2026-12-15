@@ -726,6 +726,9 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'لم أعتبر هذا البناء ناجحًا: الشاشة الرئيسية مكان فاضي. بقيت «» نقطة فارغة في الكود (أولها «»)، ولن أنشر بناءً في وسطه صندوق فارغ.': 'I am not calling this build a success: the main screen is an empty box. «1» empty spots remain in the code (first at «2»), and I will not publish a build with an empty box in the middle of it.',
+  'وجدت مكانًا فاضيًا في الشاشات — أرسلته لقسم البرمجة ليصلحه (المحاولة «» من «»).': 'I found an empty spot in the screens — I sent it to the code department to fix (attempt «1» of «2»).',
+  'تعذّر إصلاح المكان الفاضي: «»': 'Could not fix the empty spot: «1»',
   'المزوّد طلب الانتظار «» ثانية قبل إعادة المحاولة — أطول من الحد الذي نقبله، فلا ننتظر.': 'The provider asked to wait «1» seconds before retrying — longer than we accept, so we do not wait.',
   'كل المزوّدين رفضوا الطلب: «». آخر خطأ: «» والحل: أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح، أو أعد المحاولة بعد قليل.': 'Every provider refused the request: «1». Last error: «2» What to do: add a Cloudflare or Z.AI key from the Keys screen, or try again shortly.',
   'أُخفيت «» موديلات لا يعمل بها مفتاح مجاني (Enterprise).': '«1» models that a free key cannot call (Enterprise) were hidden.',
