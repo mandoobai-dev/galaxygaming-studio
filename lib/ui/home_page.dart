@@ -180,8 +180,9 @@ class _DepartmentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // لا نسمّي مزوّدًا لم يُضبط مفتاحه: القسم يعمل عندها بنسخة تجريبية محلية.
-    final providerLine = cfg.ready
-        ? tr('المزوّد: ${cfg.label.isEmpty ? providerLabel(cfg.kind) : cfg.label}')
+    final ready = cfg.usable;
+    final providerLine = ready
+        ? tr('المزوّد: ${cfg.displayName}')
         : tr('بلا مزوّد · نسخة تجريبية');
     return Container(
       padding: const EdgeInsets.all(14),
@@ -216,7 +217,9 @@ class _DepartmentRow extends StatelessWidget {
                           style: const TextStyle(
                               fontSize: 15, fontWeight: FontWeight.w700)),
                     ),
-                    _CapChip(cap: dept.capability),
+                    ready
+                        ? _CapChip(cap: dept.capability)
+                        : const _NeedsKeyChip(),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -231,6 +234,26 @@ class _DepartmentRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// شارة القسم حين لا يوجد مزوّد صالح: لا نقول «يعمل» بلا مفتاح.
+class _NeedsKeyChip extends StatelessWidget {
+  const _NeedsKeyChip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: kRed.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kRed.withValues(alpha: 0.45)),
+      ),
+      child: Text(tr('يحتاج مفتاحًا'),
+          style: const TextStyle(
+              fontSize: 11, color: kRed, fontWeight: FontWeight.w600)),
     );
   }
 }

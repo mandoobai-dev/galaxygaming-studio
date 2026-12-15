@@ -11,7 +11,7 @@ String providerLabel(ProviderKind k) => switch (k) {
       ProviderKind.anthropic => 'Claude · Anthropic',
       ProviderKind.gemini => 'Gemini · Google',
       ProviderKind.deepseek => 'DeepSeek',
-      ProviderKind.custom => tr('رابط مخصص · Manus وغيره'),
+      ProviderKind.custom => tr('رابط مخصص'),
     };
 
 String providerShort(ProviderKind k) => switch (k) {
@@ -138,6 +138,11 @@ class ProviderConfig {
 
   /// جاهز يعني في مفتاح وعنوان — وقتها بنكلّم المزوّد فعلاً.
   bool get ready => hasKey && baseOrDefault.isNotEmpty && modelOrDefault.isNotEmpty;
+
+  /// صالح للعرض كمزوّد عامل. المخصص يحتاج اسمًا اختاره صاحبه:
+  /// بطاقة قديمة بلا اسم ليست مزوّدًا مضبوطًا، فلا نسمّيها في الواجهة.
+  bool get usable =>
+      ready && (kind != ProviderKind.custom || label.trim().isNotEmpty);
 
   ProviderConfig copyWith(
           {String? apiKey,

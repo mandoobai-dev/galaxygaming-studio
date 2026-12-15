@@ -644,7 +644,7 @@ class _DeptRow extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   // لا نسمّي مزوّدًا بلا مفتاح: القسم يعمل عندها بنسخة تجريبية.
-                  !config.ready
+                  !config.usable
                       ? tr('بلا مزوّد · نسخة تجريبية')
                       : (model.isEmpty
                           ? providerShort(config.kind)

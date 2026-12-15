@@ -1182,7 +1182,7 @@ class _ProviderCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(tr('لا تملك Manus مفتاح API عامًّا. هذه الخانة لأي خدمة تتحدث لغة OpenAI نفسها — وإذا لم يتوفر لديك مزوّد، يعمل القسم بنسخة تجريبية.'),
+            Text(tr('هذه الخانة لأي خدمة تتحدث صيغة OpenAI نفسها: اسم تختاره أنت، وعنوان، ومفتاح، ومعرّف الموديل. وإذا لم يتوفر لديك مزوّد، يعمل القسم بنسخة تجريبية.'),
               style: const TextStyle(fontSize: 11, color: kDim, height: 1.6),
             ),
           ],
