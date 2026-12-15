@@ -77,6 +77,8 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'الشاشة ناقصة، وما في حصة عند المزوّد لإصلاحها الآن — البناء متوقف، ولم يُسلَّم تطبيقًا ناقصًا.': 'The screen is incomplete and there is no provider quota to fix it now — the build stopped, and no half-finished app was handed over.',
+  'يفتحها: مفتاح مزوّد آخر من شاشة «المفاتيح»، أو الانتظار إلى الغد حين تتجدّد الحصة المجانية.': 'What unblocks it: another provider key from the Keys screen, or waiting until tomorrow when the free quota renews.',
   'داكن هادئ': 'Calm dark',
   'فاتح نظيف': 'Clean light',
   'ملوّن مرح': 'Playful colour',
@@ -746,6 +748,10 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  '«»: الكم المتبقي غير معروف': '«1»: remaining unknown',
+  '«»: باقي «» عند المزوّد': '«1»: «2» left at the provider',
+  'اليوم: «» طلب · الكم المتبقي غير معروف (المزوّد لم يعلنه)': 'Today: «1» calls · remaining unknown (the provider did not say)',
+  'اليوم: «» · باقي «» عند المزوّد': 'Today: «1» · «2» left at the provider',
   'الناقص «» نقطة، وأولها: ': '«1» issues are missing, first of them: ',
   'لم أعتبر هذا البناء ناجحًا: الشاشة الرئيسية مكان فاضي. بقيت «» نقطة فارغة في الكود (أولها «»)، ولن أنشر بناءً في وسطه صندوق فارغ.': 'I am not calling this build a success: the main screen is an empty box. «1» empty spots remain in the code (first at «2»), and I will not publish a build with an empty box in the middle of it.',
   'وجدت مكانًا فاضيًا في الشاشات — أرسلته لقسم البرمجة ليصلحه (المحاولة «» من «»).': 'I found an empty spot in the screens — I sent it to the code department to fix (attempt «1» of «2»).',

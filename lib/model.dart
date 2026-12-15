@@ -733,21 +733,48 @@ class UsageEntry {
   final int calls;
   final String lastError;
 
-  const UsageEntry({this.day = '', this.calls = 0, this.lastError = ''});
+  /// ما أعلنه المزوّد نفسه في آخر رد: كم طلبًا بقي، وكم رمزًا بقي.
+  /// null يعني «المزوّد لم يقل» — ولا يُستنتج من سقف المستخدم.
+  final int? remainingRequests;
+  final int? remainingTokens;
 
-  UsageEntry copyWith({String? day, int? calls, String? lastError}) => UsageEntry(
+  const UsageEntry({
+    this.day = '',
+    this.calls = 0,
+    this.lastError = '',
+    this.remainingRequests,
+    this.remainingTokens,
+  });
+
+  UsageEntry copyWith({
+    String? day,
+    int? calls,
+    String? lastError,
+    int? remainingRequests,
+    int? remainingTokens,
+  }) =>
+      UsageEntry(
         day: day ?? this.day,
         calls: calls ?? this.calls,
         lastError: lastError ?? this.lastError,
+        remainingRequests: remainingRequests ?? this.remainingRequests,
+        remainingTokens: remainingTokens ?? this.remainingTokens,
       );
 
-  Map<String, dynamic> toJson() =>
-      {'day': day, 'calls': calls, 'error': lastError};
+  Map<String, dynamic> toJson() => {
+        'day': day,
+        'calls': calls,
+        'error': lastError,
+        'remainingRequests': remainingRequests,
+        'remainingTokens': remainingTokens,
+      };
 
   factory UsageEntry.fromJson(Map<String, dynamic> j) => UsageEntry(
         day: (j['day'] ?? '') as String,
         calls: (j['calls'] ?? 0) as int,
         lastError: (j['error'] ?? '') as String,
+        remainingRequests: (j['remainingRequests'] as num?)?.toInt(),
+        remainingTokens: (j['remainingTokens'] as num?)?.toInt(),
       );
 }
 

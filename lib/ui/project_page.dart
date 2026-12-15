@@ -401,7 +401,7 @@ class _ProjectPageState extends State<ProjectPage>
           setState(() {
             _buildBusy = false;
             _buildPhase = 'failed';
-            _buildMsg = tr('تعذّر إصلاح المكان الفاضي: $e');
+            _buildMsg = repairBlockedMessage(e, stubs);
           });
           return;
         }
@@ -2526,8 +2526,8 @@ class _BudgetRow extends StatelessWidget {
             ),
             child: Text(
               e.value == null
-                  ? tr('${providerShort(e.key)}: بلا سقف')
-                  : tr('${providerShort(e.key)}: باقي ${e.value} اليوم'),
+                  ? tr('${providerShort(e.key)}: الكم المتبقي غير معروف')
+                  : tr('${providerShort(e.key)}: باقي ${e.value} عند المزوّد'),
               style: TextStyle(
                 fontSize: 10.5,
                 color: (e.value != null && e.value! <= 3) ? kRed : kDim,

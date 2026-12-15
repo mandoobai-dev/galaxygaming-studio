@@ -1294,8 +1294,8 @@ class _ProviderCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   remaining == null
-                      ? tr('اليوم: ${usage.calls} طلب')
-                      : tr('اليوم: ${usage.calls} · باقي $remaining'),
+                      ? tr('اليوم: ${usage.calls} طلب · الكم المتبقي غير معروف (المزوّد لم يعلنه)')
+                      : tr('اليوم: ${usage.calls} · باقي $remaining عند المزوّد'),
                   style: const TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
                 ),
               ),

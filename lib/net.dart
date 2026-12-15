@@ -155,6 +155,47 @@ class ApiRequest {
   const ApiRequest(this.url, this.headers, this.body);
 }
 
+/// حدود السرعة كما أعلنها المزوّد نفسه في هيدرز الرد — لا كما يخمّنها التطبيق.
+/// المزوّد هو المرجع الوحيد لِما بقي؛ إن لم يعلن شيئًا فالكم غير معروف.
+class RateLimit {
+  final int? remainingRequests;
+  final int? remainingTokens;
+  final String? resetRequests;
+  final String? resetTokens;
+  const RateLimit({
+    this.remainingRequests,
+    this.remainingTokens,
+    this.resetRequests,
+    this.resetTokens,
+  });
+
+  bool get known => remainingRequests != null || remainingTokens != null;
+
+  /// يقرأ x-ratelimit-remaining-requests / -tokens. لا يخترع رقمًا.
+  static RateLimit? fromHeaders(Map<String, String> h) {
+    int? num(String key) {
+      final v = h[key];
+      if (v == null) return null;
+      final t = v.trim();
+      if (t.isEmpty) return null;
+      return int.tryParse(t);
+    }
+
+    final rr = num('x-ratelimit-remaining-requests');
+    final rt = num('x-ratelimit-remaining-tokens');
+    if (rr == null && rt == null) return null;
+    return RateLimit(
+      remainingRequests: rr,
+      remainingTokens: rt,
+      resetRequests: h['x-ratelimit-reset-requests'],
+      resetTokens: h['x-ratelimit-reset-tokens'],
+    );
+  }
+}
+
+/// من يسمع حدود المزوّد حين يعلنها. يُضبط من التطبيق مرة واحدة.
+void Function(ProviderKind kind, RateLimit limit)? rateLimitSink;
+
 /// رسالة عربية واضحة من كود الحالة — ويُحفظ الكود والنص الأصلي تحتها.
 String plainProviderError(int status) {
   if (status == 401 || status == 403) {
@@ -732,6 +773,9 @@ Future<String> complete(
   final waits = <Duration>[];
   for (var attempt = 1;; attempt++) {
     final res = await t.post(req.url, req.headers, req.body);
+    // المزوّد هو من يعرف كم بقي — نأخذ رقمه من هيدرز رده، نجاحًا كان أو رفضًا.
+    final announced = RateLimit.fromHeaders(res.headers);
+    if (announced != null) rateLimitSink?.call(cfg.kind, announced);
     if (res.status != 429) {
       return parseChatResponse(cfg.kind, res.status, res.body);
     }

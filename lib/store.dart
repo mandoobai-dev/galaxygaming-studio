@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'model.dart';
+import 'net.dart';
 
 class StudioStore {
   static const _kSettings = 'studio.settings.v1';
@@ -90,7 +91,10 @@ class AppState extends ChangeNotifier {
   bool ready = false;
   bool onboarded = false;
 
-  AppState(this.store);
+  AppState(this.store) {
+    // كل رد من مزوّد يمرّ هنا: نأخذ منه كم بقي، ولا نحسبه من عندنا.
+    rateLimitSink = (kind, limit) => noteRateLimit(kind, limit);
+  }
 
   Future<void> load() async {
     settings = await store.loadSettings();
@@ -122,12 +126,25 @@ class AppState extends ChangeNotifier {
   UsageEntry usageFor(ProviderKind k) =>
       usage[k] ?? UsageEntry(day: todayKey());
 
-  /// كم طلب ضل قبل السقف اللي حدّده هو — null يعني ما في سقف محدّد.
-  int? remainingToday(ProviderKind k) {
-    final cap = settings.providers[k]?.dailyCap ?? 0;
-    if (cap <= 0) return null;
-    final left = cap - usageFor(k).calls;
-    return left < 0 ? 0 : left;
+  /// كم بقي اليوم — من رقم المزوّد نفسه فقط.
+  /// null يعني «المزوّد لم يقل»، ولا يُحسب من سقف المستخدم: رقم مخترع أسوأ من
+  /// «غير معروف»، لأنه يجعل المستخدم يبني على حصة ليست موجودة.
+  int? remainingToday(ProviderKind k) => usageFor(k).remainingRequests;
+
+  /// سقف المستخدم اليومي — للعرض وحده، لا يُقدَّم على أنه «كم بقي عند المزوّد».
+  int capToday(ProviderKind k) => settings.providers[k]?.dailyCap ?? 0;
+
+  /// يُسجّل ما أعلنه المزوّد في هيدرز رده (نجاحًا كان أو 429).
+  void noteRateLimit(ProviderKind k, RateLimit rl) {
+    final e = usageFor(k);
+    final today = todayKey();
+    final next = (e.day == today ? e : UsageEntry(day: today)).copyWith(
+      remainingRequests: rl.remainingRequests,
+      remainingTokens: rl.remainingTokens,
+    );
+    usage[k] = next;
+    store.saveUsage({for (final x in usage.entries) x.key.name: x.value});
+    notifyListeners();
   }
 
   Future<void> recordCall(ProviderKind k, {String? error}) async {

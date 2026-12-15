@@ -6,6 +6,7 @@
 // «Placeholder» لأن الكود سليم نحويًّا.
 
 import 'l10n.dart';
+import 'net.dart';
 
 /// نوع النقص.
 enum CompletenessKind {
@@ -390,3 +391,28 @@ List<CompletenessIssue> findStubs(Map<String, String> files) =>
             i.kind == CompletenessKind.placeholder ||
             i.kind == CompletenessKind.emptyBody)
         .toList();
+
+/// لماذا لم يُصلح الناقص: حصة خلصت، أم عطل آخر. الرسالة تقول السبب وطريق الخروج.
+bool repairBlockedByQuota(Object e) {
+  if (e is ProviderBusy) return true;
+  final m = e is ApiException ? '${e.message} ${e.raw}' : e.toString();
+  return m.contains('كل المزوّدين رفضوا') || // l10n:content — مطابقة رسالة مزوّد
+      m.contains('429') ||
+      m.contains('410') ||
+      m.contains('5028') ||
+      m.contains('5035');
+}
+
+/// رسالة صريحة حين يجد الفحص نقصًا ولا يستطيع الإصلاح: تقول إن الشاشة ناقصة،
+/// وإن الحصة هي المانع، وما يفتح الطريق — لا رقم 429 خامًّا يبدو كعطل.
+String repairBlockedMessage(Object e, List<CompletenessIssue> issues) {
+  final detail = stubPlainMessage(issues);
+  if (repairBlockedByQuota(e)) {
+    return [
+      tr('الشاشة ناقصة، وما في حصة عند المزوّد لإصلاحها الآن — البناء متوقف، ولم يُسلَّم تطبيقًا ناقصًا.'),
+      detail,
+      tr('يفتحها: مفتاح مزوّد آخر من شاشة «المفاتيح»، أو الانتظار إلى الغد حين تتجدّد الحصة المجانية.'),
+    ].where((x) => x.trim().isNotEmpty).join(' ');
+  }
+  return [tr('تعذّر إصلاح المكان الفاضي: $e'), detail].join(' ');
+}
