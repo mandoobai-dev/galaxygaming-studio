@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:game_studio/engine.dart';
 import 'package:game_studio/kind.dart';
+import 'package:game_studio/l10n.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/net.dart';
 import 'package:game_studio/store.dart';
@@ -89,6 +90,19 @@ Widget _wrap(AppState state, Widget child) => AppScope(
       ),
     );
 
+Widget _wrapEn(AppState state, Widget child) => AppScope(
+      state: state,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('en'),
+        theme: _uiTheme(),
+        home: Directionality(
+          textDirection: TextDirection.ltr,
+          child: Scaffold(body: SafeArea(child: child)),
+        ),
+      ),
+    );
+
 /// مشروع قبل التشغيل: خمسة أقسام بالانتظار، وخانة الشكل فارغة.
 Project _fresh(ProjectType t) => Project(
       id: 'kind-${t.name}',
@@ -140,6 +154,9 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
     scrollable: find.byType(Scrollable).first,
     maxScrolls: 200,
   );
+  await tester.pumpAndSettle();
+  // شريط التمرير يختفي بعد ثانية — ننتظره ليصير الرسم ثابتًا.
+  await tester.pump(const Duration(seconds: 2));
   await tester.pumpAndSettle();
 }
 
@@ -199,6 +216,41 @@ void main() {
           matchesGoldenFile('goldens/kind-${t.name}-run.png'));
     });
   }
+
+  testWidgets('الأداة بالإنجليزية: نفس الشاشة بكلام إنجليزي', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
+    appLanguage = 'en';
+    addTearDown(() => appLanguage = 'ar');
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    final p = _fresh(ProjectType.tool);
+    await state.upsertProject(p);
+    await tester.pumpWidget(AppScope(
+      state: state,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('en'),
+        theme: _uiTheme(),
+        home: const Directionality(
+          textDirection: TextDirection.ltr,
+          child: Scaffold(body: SafeArea(child: SizedBox())),
+        ),
+      ),
+    ));
+    await tester.pumpWidget(_wrapEn(state, ProjectPage(project: p)));
+    await tester.pumpAndSettle();
+
+    expect(find.text(tr(profileFor(ProjectType.tool).runAll)), findsOneWidget);
+    await expectLater(find.byType(ProjectPage),
+        matchesGoldenFile('goldens/kind-tool-fresh-en.png'));
+  });
 
   test('كل نوع يخرج مخرجًا بكلامه: اللعبة لاعب، والأداة مهمة', () async {
     final game = await _runDemo(ProjectType.game);
