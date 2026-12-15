@@ -142,6 +142,25 @@ String _clip(String s, int max) =>
 /// الأقسام التي تُخرج واجهات أو شكلًا — هذه ترى ورقة الأسلوب والصورة المرجعية.
 const Set<String> uiDepartments = {'art', 'code', 'quality'};
 
+/// إضافة على مهمة قسم البرمجة: شكل الملفات المتعددة. ليست تغييرًا في القسم —
+/// نفس القسم ونفس مهمته، لكن المخرج يقدر يكون أكثر من ملف، والتطبيق يكتبها كلها.
+// l10n:content — مطالبة مزوّد، ليست نص واجهة.
+const String codeFilesInstruction = '''
+صيغة المخرج — عدة ملفات:
+اكتب مسار كل ملف في سطر وحده فوق بلوك الكود، بهذا الشكل بالضبط:
+### lib/main.dart
+```dart
+…
+```
+### lib/game_state.dart
+```dart
+…
+```
+ابدأ دائمًا بـlib/main.dart. كل المسارات تحت lib/ وبامتداد .dart، بلا مسارات مطلقة وبلا .. 
+قسّم اللعبة على ملفات صغيرة، كل ملف مسؤوليته واضحة (الحالة، المراحل، الواجهة، الحسابات)،
+وابقِ main.dart يشتغل. لا تكتب مسار الملف داخل بلوك الكود ولا في سطر المعلومات بعده.
+''';
+
 String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   final b = StringBuffer();
   // l10n:content
@@ -230,6 +249,10 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   if (cats.isNotEmpty) {
     b.writeln();
     b.writeln(libraryPrompt(cats));
+  }
+  if (d.id == 'code') {
+    b.writeln();
+    b.writeln(codeFilesInstruction);
   }
   b.writeln(d.task);
   return b.toString();
@@ -332,6 +355,11 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   b.writeln('ملاحظات الجودة على عملك أنت فقط:');
   b.writeln(notes.trim());
   b.writeln();
+  // l10n:content
+  if (d.id == 'code') {
+    b.writeln();
+    b.writeln(codeFilesInstruction);
+  }
   // l10n:content
   b.writeln('أعد كتابة مخرجك كاملًا بعد معالجة كل نقطة. لا تعلّق على الملاحظات، ولا تكتب مقدمة — المخرج النهائي فقط.');
   return b.toString();

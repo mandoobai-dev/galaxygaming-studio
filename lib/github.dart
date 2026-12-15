@@ -957,15 +957,94 @@ if (errors.length) {
 console.log('صور حقيقية: ' + out);
 """;
 
+/// ملف واحد من مخرج قسم البرمجة: مساره ومحتواه.
+class CodeFile {
+  final String path;
+  final String body;
+  const CodeFile(this.path, this.body);
+}
+
+final RegExp _pathToken = RegExp(r'(lib/[A-Za-z0-9_./-]+\.dart)');
+final RegExp _fence = RegExp(r'```([a-zA-Z0-9_+-]*)([^\n]*)\n([\s\S]*?)```');
+
+/// مسار آمن داخل lib/ فقط: بلا «..»، بلا مسار مطلق، وبامتداد .dart.
+String? safeCodePath(String raw) {
+  var p = raw.trim().replaceAll('`', '').replaceAll('\\', '/');
+  while (p.startsWith('./')) {
+    p = p.substring(2);
+  }
+  if (p.isEmpty || p.startsWith('/') || p.contains('..')) return null;
+  if (!p.startsWith('lib/') || !p.endsWith('.dart')) return null;
+  if (!RegExp(r'^lib/[A-Za-z0-9_./-]+\.dart$').hasMatch(p)) return null;
+  return p;
+}
+
+/// يقرأ مخرج قسم البرمجة كملفات: المسار يُكتب فوق البلوك (### lib/main.dart)
+/// أو في سطر البلوك نفسه (```dart lib/main.dart). البلوك بلا مسار لا يُعتبر
+/// ملفًا، فيرجع للسلوك القديم: أكبر بلوك = main.dart.
+List<CodeFile> parseCodeFiles(String text) {
+  final out = <String, String>{};
+  for (final m in _fence.allMatches(text)) {
+    final info = (m.group(2) ?? '').trim();
+    final body = m.group(3) ?? '';
+    if (body.trim().isEmpty) continue;
+    String? path;
+    final inInfo = _pathToken.firstMatch(info);
+    if (inInfo != null) path = safeCodePath(inInfo.group(1)!);
+    if (path == null) {
+      // السطر غير الفاضي الوحيد فوق البلوك — هو عنوان الملف إن كان مسارًا.
+      final before = text.substring(0, m.start).split('\n');
+      for (var i = before.length - 1; i >= 0; i--) {
+        final line = before[i].trim();
+        if (line.isEmpty) continue;
+        final hit = _pathToken.firstMatch(line);
+        if (hit != null && line.length <= hit.group(1)!.length + 12) {
+          path = safeCodePath(hit.group(1)!);
+        }
+        break;
+      }
+    }
+    if (path == null) continue;
+    out[path] = body; // آخر بلوك لنفس المسار يفوز
+  }
+  return [for (final e in out.entries) CodeFile(e.key, e.value)];
+}
+
 BuildPlan planRepoFiles(String codeOutput, String slug,
     {String projectJson = ''}) {
-  final dart = extractBlock(codeOutput, ['dart']);
-  if (dart == null || dart.trim().length < 20) {
-    return BuildPlan(
-      files: {},
-      error:
-          tr('لم يُرجع قسم البرمجة بلوك ```dart فيه كود main.dart. أعد تشغيله أو اطلب منه كودًا كاملًا.'),
-    );
+  // عدة ملفات إذا كتب مساراتها، وإلا أكبر بلوك واحد كما كان.
+  final parsed = parseCodeFiles(codeOutput);
+  final Map<String, String> codeFiles;
+  if (parsed.isEmpty) {
+    final dart = extractBlock(codeOutput, ['dart']);
+    if (dart == null || dart.trim().length < 20) {
+      return BuildPlan(
+        files: {},
+        error:
+            tr('لم يُرجع قسم البرمجة بلوك ```dart فيه كود main.dart. أعد تشغيله أو اطلب منه كودًا كاملًا.'),
+      );
+    }
+    codeFiles = {'lib/main.dart': dart};
+  } else {
+    codeFiles = {for (final f in parsed) f.path: f.body};
+    if (!codeFiles.containsKey('lib/main.dart')) {
+      if (codeFiles.length == 1) {
+        codeFiles['lib/main.dart'] = codeFiles.values.first;
+        codeFiles.removeWhere((k, v) => k != 'lib/main.dart');
+      } else {
+        return BuildPlan(
+          files: {},
+          error: tr('قسم البرمجة رجّع ${codeFiles.length} ملفات بلا lib/main.dart. '
+              'أعد تشغيله واطلب lib/main.dart مع بقية الملفات.'),
+        );
+      }
+    }
+    if ((codeFiles['lib/main.dart'] ?? '').trim().length < 10) {
+      return BuildPlan(
+        files: {},
+        error: tr('ملف lib/main.dart رجع فارغًا أو ناقصًا. أعد تشغيل قسم البرمجة.'),
+      );
+    }
   }
   final yaml = extractBlock(codeOutput, ['yaml', 'yml']);
   final pubspec =
@@ -975,7 +1054,7 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
   return BuildPlan(
     files: {
       '$base/pubspec.yaml': pubspec,
-      '$base/lib/main.dart': dart,
+      for (final e in codeFiles.entries) '$base/${e.key}': e.value,
       '$base/README.md':
           // l10n:content
           '# $slug\n\nبُنيت هذه اللعبة من مخرجات قسم البرمجة، وتُبنى تلقائيًّا على GitHub Actions.\n',

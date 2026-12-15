@@ -163,6 +163,8 @@ const Map<String, String> enStrings = {
       'Style sheet and reference image (shared)',
   'مراجعة الأقسام (٥ طلبات كحد أقصى)': 'Department review (5 calls max)',
   'المراجعة قيد التشغيل…': 'Review running…',
+  'ملف lib/main.dart رجع فارغًا أو ناقصًا. أعد تشغيل قسم البرمجة.':
+      'The lib/main.dart file came back empty or incomplete. Run the code department again.',
   'يقرأ الصور': 'Reads images',
   ' · يقرأ الصور': ' · reads images',
   'فعّله إذا كانت الخدمة تقبل صورًا مع الطلب — مراجعة الجودة تحتاجه لكي تقرأ لقطات البناء.':
@@ -592,6 +594,8 @@ const Map<String, String> enPatterns = {
   'GitHub لم يقبل الطلب (422): «»': 'GitHub did not accept the request (422): «1»',
   'HTTP «» من GitHub.': 'HTTP «1» from GitHub.',
   'مراجعة «» · «»:«»': 'Review «1» · «2»:«3»',
+  'قسم البرمجة رجّع «» ملفات بلا lib/main.dart. أعد تشغيله واطلب lib/main.dart مع بقية الملفات.':
+      'The code department returned «1» files with no lib/main.dart. Run it again and ask for lib/main.dart with the rest.',
   'المراجعة تقرأ «» لقطات من آخر بناء': 'The review reads «1» screenshots from the last build',
   '«» بايت': '«1» bytes',
   '«» ك.ب': '«1» KB',
