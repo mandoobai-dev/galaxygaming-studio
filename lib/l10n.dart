@@ -164,6 +164,8 @@ const Map<String, String> enStrings = {
   'مراجعة الأقسام (٥ طلبات كحد أقصى)': 'Department review (5 calls max)',
   'المراجعة قيد التشغيل…': 'Review running…',
   'يصلح الكود': 'Fixing the code',
+  'بدون ورقة أسلوب أو صورة مرجعية يكون المخرج عامًّا ولا يشبه لعبة محددة. إذا تريد شكل معيّن، ارفع صورة أو اكتب الستايل.':
+      'Without a style sheet or a reference image the output comes out generic and does not look like a specific game. If you want a particular look, upload an image or write the style.',
   'اننسخ الرابط': 'Copy the link',
   'اننسخ السجل': 'Copy the log',
   'يكتب الكود': 'Writing the code',
@@ -676,7 +678,6 @@ const Map<String, String> enStrings = {
 const Map<String, String> enPatterns = {
   'الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.':
       'Order: «1» — each department takes the output of the ones before it.',
-  'اكتمل الرد على «» مرات': 'The reply was completed over «1» passes',
   'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',
   'الحزمة جاهزة ناقصة — ما نزل: «»':
       'The pack is ready but incomplete — did not download: «1»',
@@ -693,6 +694,11 @@ const Map<String, String> enPatterns = {
   'GitHub لم يقبل الطلب (422): «»': 'GitHub did not accept the request (422): «1»',
   'HTTP «» من GitHub.': 'HTTP «1» from GitHub.',
   'مراجعة «» · «»:«»': 'Review «1» · «2»:«3»',
+  'اكتمل الرد في «» جولات': 'The reply completed in «1» passes',
+  'استُهلك في هذا التشغيل: «» طلب': 'Used in this run: «1» calls',
+  'الأقسام: «» من «» انتهت.': 'Departments: «1» of «2» finished.',
+  'GitHub ردّ بـ403 على مستودع العمل. التوكن يحتاج صلاحية Administration: Read and write وContents على «»، أو أنشئ المستودع فارغًا مع README من المتصفح ثم اضغط زر شغّل الكل مرة أخرى.':
+      'GitHub answered 403 for the work repository. The token needs Administration: Read and write plus Contents on «1», or create the repository empty with a README in the browser and then press run-all again.',
   'قسم البرمجة رجّع «» ملفات بلا lib/main.dart. أعد تشغيله واطلب lib/main.dart مع بقية الملفات.':
       'The code department returned «1» files with no lib/main.dart. Run it again and ask for lib/main.dart with the rest.',
   'المراجعة تقرأ «» لقطات من آخر بناء': 'The review reads «1» screenshots from the last build',

@@ -264,8 +264,8 @@ void main() {
     expect(find.text('الأقسام الخمسة'), findsOneWidget);
 
     // الأقسام الخمسة بأسمائها
-    for (final d in ['تصميم اللعبة', 'البرمجة والتطوير', 'الفن والرسومات',
-      'المؤثرات والموتيفات', 'الجودة والإنتاج والتسويق']) {
+    for (final d in ['التصميم', 'البرمجة والتطوير', 'الشكل والهوية',
+      'الصوت', 'الجودة والإنتاج والتسويق']) {
       expect(find.text(d), findsOneWidget, reason: d);
     }
     // الحالة الابتدائية: جاهز
@@ -295,7 +295,7 @@ void main() {
     expect(find.text('Run everything'), findsOneWidget);
     expect(find.text('Result'), findsOneWidget);
     expect(find.text('Ready'), findsNWidgets(5));
-    expect(find.text('Game design'), findsOneWidget);
+    expect(find.text('Design'), findsOneWidget);
     expect(find.text('Not built yet — run everything to get the APK link.'),
         findsOneWidget);
   });

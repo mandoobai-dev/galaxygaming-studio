@@ -166,7 +166,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
         _buildPhase = 'failed';
         _needsSetup = true;
         _buildMsg = e.message.contains('403')
-            ? tr('GitHub ردّ بـ403 على مستودع العمل. التوكن يحتاج صلاحية Administration: Read and write وContents على $workRepo، أو أنشئ المستودع فارغًا مع README من المتصفح ثم اضغط «شغّل الكل» مرة أخرى.')
+            ? tr('GitHub ردّ بـ403 على مستودع العمل. التوكن يحتاج صلاحية Administration: Read and write وContents على $workRepo، أو أنشئ المستودع فارغًا مع README من المتصفح ثم اضغط زر شغّل الكل مرة أخرى.')
             : e.message;
       });
       return;
