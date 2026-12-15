@@ -508,18 +508,45 @@ String failurePrompt(String log) {
 
 /// أخطاء dart analyze من سجل GitHub Actions → ملاحظة إصلاح لقسم البرمجة.
 /// هذا نفس فكرة «حلّل الفشل»، لكن قبل البناء لا بعده: نلتقط الخطأ في أسرع مكان.
+///
+/// صيغة dart analyze الحقيقية (مقيسة من تشغيل على Actions):
+///   error - main.dart:11:15 - The method 'X' isn't defined … - undefined_method
+/// وبعض الإصدارات تكتبها بفواصل نقطية: error • الرسالة • lib/main.dart:11:15 • code
+/// فنتقبل الشكلين، ولا نعتمد على شكل واحد.
 String analyzeNoteFromLog(String log) {
   final errors = <String>[];
   for (final raw in log.split('\n')) {
-    // سطر GitHub: بادئة وقت ثم محتوى. نبحث عن سطر خطأ مُحلِّل.
-    final line = raw.replaceFirst(RegExp(r'^\d{4}-\d\d-\d\dT[\d:.]+Z\s?'), '').trim();
-    if (!line.contains('error')) continue;
-    if (!RegExp(r'\.dart:\d+:\d+').hasMatch(line)) continue;
-    if (line.contains('error •') || line.startsWith('error •')) {
-      errors.add(line.replaceFirst(RegExp(r'^error\s*•\s*'), '- ').replaceAll(' • ', ' — '));
-    } else {
-      errors.add('- $line');
+    final line = raw
+        .replaceFirst(RegExp(r'^\d{4}-\d\d-\d\dT[\d:.]+Z\s?'), '')
+        .trim();
+    final m = RegExp(r'^error\s*[-•]\s*(.+)$').firstMatch(line);
+    if (m == null) continue;
+    final parts = m
+        .group(1)!
+        .split(RegExp(r'\s+[-•]\s+'))
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) continue;
+    // موقع الخطأ قد يكون أول جزء أو أوسطه — نبحث عنه في كل الأجزاء.
+    String? where;
+    final rest = <String>[];
+    for (final part in parts) {
+      final at = RegExp(r'([A-Za-z0-9_./-]+\.dart):(\d+):(\d+)').firstMatch(part);
+      if (at == null) {
+        rest.add(part);
+        continue;
+      }
+      var path = at.group(1)!;
+      if (!path.startsWith('lib/') && !path.startsWith('assets/')) {
+        path = 'lib/$path';
+      }
+      where = '$path:${at.group(2)}:${at.group(3)}';
+      final tail = part.substring(at.end).trim();
+      if (tail.isNotEmpty) rest.add(tail);
     }
+    if (where == null) continue;
+    errors.add('- ${[where, ...rest].join(' — ')}');
     if (errors.length >= 12) break;
   }
   if (errors.isEmpty) return '';
