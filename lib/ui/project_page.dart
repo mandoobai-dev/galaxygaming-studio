@@ -96,7 +96,7 @@ class _ProjectPageState extends State<ProjectPage>
           .firstWhere((e) => e.key.endsWith('.apk'),
               orElse: () => const MapEntry('', ''))
           .value;
-      _buildMsg = tr('تمّ — ملف APK جاهز.');
+      _buildMsg = tr('تم بناء ملف APK — نزّله وجرّبه على جهازك.');
     }
   }
 
@@ -498,7 +498,7 @@ class _ProjectPageState extends State<ProjectPage>
           _releaseUrl = releasePageUrl(repo, tag);
           _buildMsg = gate ?? (url == null
               ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
-              : tr('تمّ — ملف APK جاهز.'));
+              : tr('تم بناء ملف APK — نزّله وجرّبه على جهازك.'));
         });
         // لقطات هذا البناء هي مادة مراجعة الجودة — نجيبها الآن، لا عند الطلب.
         final shots = await _fetchShots(client: client);
