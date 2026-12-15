@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:game_studio/l10n.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
 
@@ -75,8 +76,10 @@ Widget renderWrap(AppState state, Widget child) => AppScope(
         debugShowCheckedModeBanner: false,
         locale: const Locale('ar'),
         theme: renderTheme(),
+        // الاتجاه يتبع اللغة مثل التطبيق نفسه: عربي RTL، إنجليزي LTR.
         home: Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection:
+              appLanguage == 'en' ? TextDirection.ltr : TextDirection.rtl,
           child: Scaffold(body: SafeArea(child: child)),
         ),
       ),
