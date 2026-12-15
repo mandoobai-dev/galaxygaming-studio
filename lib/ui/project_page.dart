@@ -22,6 +22,7 @@ import '../store.dart';
 import '../voice.dart';
 import 'onboarding_page.dart';
 import '../theme.dart';
+import 'run_center_page.dart';
 import '../l10n.dart';
 
 class ProjectPage extends StatefulWidget {
@@ -959,6 +960,14 @@ class _ProjectPageState extends State<ProjectPage>
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: tr('مركز التشغيل'),
+            onPressed: _running
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => RunCenterPage(project: _p))),
+            icon: const Icon(Icons.play_circle_outline_rounded),
+          ),
           IconButton(
             tooltip: tr('احفظ المشروع على GitHub'),
             onPressed: _running ? null : _saveToGitHub,

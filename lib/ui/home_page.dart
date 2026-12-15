@@ -13,6 +13,7 @@ import '../net.dart';
 import '../update.dart';
 import 'library_page.dart';
 import 'project_page.dart';
+import 'run_center_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -42,6 +43,12 @@ class HomePage extends StatelessWidget {
           label: Text(tr('مشروع جديد')),
         ),
         const SizedBox(height: 10),
+        FilledButton.tonalIcon(
+          onPressed: () => _openRunCenter(context, app),
+          icon: const Icon(Icons.play_circle_outline_rounded),
+          label: Text(tr('مركز التشغيل')),
+        ),
+        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const LibraryPage())),
@@ -68,6 +75,17 @@ class HomePage extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// مركز التشغيل يفتح على أحدث مشروع — شاشة واحدة تشغّل كل شي وتبني الـAPK.
+  void _openRunCenter(BuildContext context, AppState app) {
+    if (app.projects.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('لا يوجد مشروع بعد — أنشئ مشروعًا أولًا.'))));
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => RunCenterPage(project: app.projects.first)));
   }
 
   Future<void> _newProject(BuildContext context, AppState app) async {

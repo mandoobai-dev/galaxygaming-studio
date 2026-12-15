@@ -533,6 +533,7 @@ const Map<String, String> enStrings = {
   'نسخ تقليدي، مناسب للنصوص الطويلة.': 'A traditional naskh, suited to long texts.',
   'محرّك ألعاب 2D لـFlutter؛ MIT بيطلب إبقاء نص الترخيص.': 'A 2D game engine for Flutter; MIT asks for the licence text to be kept.',
   'بناء ٢٤ · ١٤ كانون الأول ٢٠٢٦': 'Build 24 · 14 December 2026',
+  'بناء ٢٥ · ١٥ كانون الأول ٢٠٢٦': 'Build 25 · 15 December 2026',
   'استخدام تجاري مسموح': 'commercial use allowed',
   'تجاري ممنوع': 'commercial use not allowed',
   'نسب المؤلف مطلوب': 'credit required',
@@ -585,12 +586,30 @@ const Map<String, String> enStrings = {
   'مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائماً. إذا لم يستطع التطبيق إنشاءه، يتوقف ويوضح السبب، ولا يكتب شيئًا في المستودع العام.': 'Your projects and games are written here only, and this repository is always private. If the app cannot create it, it stops and explains why, and writes nothing into the public repository.',
   'وإلا خرجت القراءة بصوت إنجليزي يقرأ العربية خطأً.': 'otherwise the reading comes out in an English voice that mispronounces Arabic.',
   'الجهاز لا يحتوي على صوت عربي مثبّت. ثبّت صوتًا عربيًّا من إعدادات النظام، وإلا خرجت القراءة بصوت إنجليزي يقرأ العربية خطأً.': 'The device has no Arabic voice installed. Install an Arabic voice in the system settings, otherwise the reading comes out in an English voice that mispronounces Arabic.',
+  // مركز التشغيل
+  'مركز التشغيل': 'Run Center',
+  'الفكرة الحالية': 'Current idea',
+  'شغّل الكل': 'Run everything',
+  'النتيجة': 'Result',
+  'نزّل الـAPK': 'Download the APK',
+  'لم يُبنَ بعد — شغّل الكل ليظهر رابط الـAPK.': 'Not built yet — run everything to get the APK link.',
+  'بانتظار الإعداد': 'Needs setup',
+  'هذا النوع يشغّل التصميم والبرمجة والجودة فقط؛ الفن والصوت عند الطلب.': 'This type runs design, code and quality only; art and audio run on demand.',
+  'الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة، ثم يُبنى الـAPK.': 'The order is fixed: design, then code, then art, then audio, then quality, and then the APK is built.',
+  'لا يوجد مشروع بعد — أنشئ مشروعًا أولًا.': 'No project yet — create one first.',
+  'لا يوجد توكن أو مستودع — أدخلهما في «المفاتيح» ليُبنى الـAPK.': 'No token or repository — enter both in Keys so the APK can be built.',
+  'تسري فورًا: بمجرد اختيار اللغة تتبدّل الواجهة ويُحفظ الاختيار بلا زر حفظ. تبقى نصوص الأقسام ومطالباتها عربية، لأنها مكتوبة للعربي.': 'Applies at once: picking a language switches the interface and saves the choice without pressing save. Department texts and prompts stay Arabic, because they are written for Arabic.',
+  'افتح المفاتيح': 'Open Keys',
+  'الأقسام الخمسة انتهت — الذي فشل هو بناء الـAPK، لا تشغيل الأقسام.': 'The five departments finished — what failed is the APK build, not the departments.',
 
 };
 
 
 /// الأنماط: نص فيه قيمة متغيّرة. «» موضع القيمة، و«1» ترتيبها في الإنجليزية.
 const Map<String, String> enPatterns = {
+  'استُهلك في هذا التشغيل: «» طلب': 'Used in this run: «1» calls',
+  'الأقسام: «» من «» انتهت.': 'Departments: «1» of «2» done.',
+  'GitHub ردّ بـ403 على مستودع العمل. التوكن يحتاج صلاحية Administration: Read and write وContents على «»، أو أنشئ المستودع فارغًا مع README من المتصفح ثم اضغط «شغّل الكل» مرة أخرى.': 'GitHub answered 403 on the work repository. The token needs Administration: Read and write and Contents on «1», or create that repository empty with a README in the browser, then press Run everything again.',
   'اكتمل الرد على «» مرات': 'The reply was completed over «1» passes',
   'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',
   'الحزمة جاهزة ناقصة — ما نزل: «»':

@@ -12,10 +12,10 @@ import 'ui/onboarding_page.dart';
 import 'ui/splash_page.dart';
 import 'ui/settings_page.dart';
 
-const String kVersion = '1.9.1';
-const int kBuildNumber = 24;
+const String kVersion = '1.9.2';
+const int kBuildNumber = 25;
 // l10n:data
-const String kBuildLine = 'بناء ٢٤ · ١٤ كانون الأول ٢٠٢٦';
+const String kBuildLine = 'بناء ٢٥ · ١٥ كانون الأول ٢٠٢٦';
 
 /// لغة الواجهة — عربي افتراضي، وإنجليزي إذا اختاره.
 const Map<String, Map<String, String>> kStrings = {

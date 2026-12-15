@@ -1,0 +1,739 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../engine.dart';
+import '../gate.dart';
+import '../github.dart';
+import '../l10n.dart';
+import '../model.dart';
+import '../net.dart';
+import '../store.dart';
+import '../theme.dart';
+import 'onboarding_page.dart' show PrivacyLine;
+import 'settings_page.dart';
+
+/// مركز التشغيل — شاشة واحدة: الفكرة الحالية في الأعلى، والأقسام الخمسة
+/// تحتها بحالتها وموديلها، وزر واحد يشغّل كل شي، والنتيجة في الأسفل مع
+/// رابط الـAPK وزر تنزيل. لا يغيّر شيئًا في المحرّك ولا في الأقسام: يستدعي
+/// التشغيل والبناء نفسهما اللذين يستدعيهما التطبيق.
+class RunCenterPage extends StatefulWidget {
+  final Project project;
+
+  /// للاختبار: نقل بديل للشبكة بدل الشبكة الحقيقية.
+  final Transport? transport;
+
+  /// للاختبار: المدة بين استعلامات البناء.
+  final Duration poll;
+
+  const RunCenterPage({
+    super.key,
+    required this.project,
+    this.transport,
+    this.poll = const Duration(seconds: 8),
+  });
+
+  @override
+  State<RunCenterPage> createState() => _RunCenterPageState();
+}
+
+class _RunCenterPageState extends State<RunCenterPage> {
+  late Project _p = widget.project;
+  bool _running = false;
+  bool _stopRequested = false;
+  int _calls = 0;
+
+  /// idle | off | commit | queued | building | done | broken | failed | norun
+  String _buildPhase = 'idle';
+  String _buildMsg = '';
+  String _buildLog = '';
+  String _apkUrl = '';
+  String _releaseUrl = '';
+
+  /// فشل من نوع إعداد (توكن/صلاحية/مستودع) — يعني الحل في صفحة المفاتيح.
+  bool _needsSetup = false;
+
+  Transport get _net => widget.transport ?? IoTransport();
+
+  bool get _building =>
+      _buildPhase == 'commit' ||
+      _buildPhase == 'queued' ||
+      _buildPhase == 'building';
+
+  bool get _busy => _running || _building;
+
+  StageRun _stageOf(String deptId) => _p.stages.firstWhere(
+        (s) => s.deptId == deptId,
+        orElse: () => StageRun(deptId: deptId),
+      );
+
+  int get _doneCount =>
+      _p.stages.where((s) => s.status == StageStatus.done).length;
+
+  /// الزر الواحد: يشغّل الأقسام بالترتيب، ثم يبني الـAPK، ثم يعرض الرابط.
+  Future<void> _runAll() async {
+    if (_busy) return;
+    final app = AppScope.of(context);
+    setState(() {
+      _running = true;
+      _stopRequested = false;
+      _calls = 0;
+      _buildPhase = 'idle';
+      _buildMsg = '';
+      _buildLog = '';
+      _apkUrl = '';
+      _releaseUrl = '';
+    });
+    final engine = StudioEngine(_net);
+    var out = _p;
+    try {
+      out = await engine.run(
+        _p,
+        app.settings,
+        force: true,
+        shouldStop: () => _stopRequested,
+        onUpdate: (p) {
+          out = p;
+          if (!mounted) return;
+          setState(() => _p = p);
+        },
+        onCall: (kind, error) {
+          if (error == null) _calls++;
+          app.recordCall(kind, error: error);
+        },
+      );
+    } finally {
+      await app.upsertProject(out);
+      if (mounted) {
+        setState(() {
+          _p = out;
+          _running = false;
+        });
+      }
+    }
+    if (!mounted) return;
+    await _build(out, app);
+  }
+
+  void _requestStop() {
+    setState(() => _stopRequested = true);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr('سيتوقّف قبل القسم التالي — والطلب الجاري لا يُلغى.')),
+    ));
+  }
+
+  /// البناء نفسه الذي يبنيه التطبيق من صفحة المشروع: يكتب الكود في مستودع
+  /// العمل الخاص، وينتظر التشغيل، ويقرأ الإصدار، ولا يعرض رابطًا مكسورًا.
+  Future<void> _build(Project p, AppState app) async {
+    final gh = app.settings.github;
+    final code = p.stages.where((s) => s.deptId == 'code');
+    final hasCode = code.isNotEmpty &&
+        code.first.status == StageStatus.done &&
+        code.first.output.trim().isNotEmpty;
+    if (!gh.ready) {
+      setState(() {
+        _buildPhase = 'off';
+        _needsSetup = true;
+        _buildMsg =
+            tr('لا يوجد توكن أو مستودع — أدخلهما في «المفاتيح» ليُبنى الـAPK.');
+      });
+      return;
+    }
+    if (!hasCode) {
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg =
+            tr('لا يوجد كود من قسم البرمجة — والبناء يحتاج main.dart أولًا.');
+      });
+      return;
+    }
+    final workRepo = gh.workRepoEffective;
+    final plan = planRepoFiles(code.first.output, slugFor(p.title, p.id),
+        projectJson: p.encode());
+    final client = GitHubClient(_net, gh.token);
+    setState(() {
+      _buildPhase = 'commit';
+      _buildMsg = tr('يُكتب الكود على $workRepo (خاص)…');
+    });
+    setState(() => _needsSetup = false);
+    // إنشاء/التحقّق من مستودع العمل أولًا: أشهر فشل هنا هو 403 من التوكن،
+    // ورسالته لازم تقول له شنو يعمل، لا رقم HTTP فقط.
+    try {
+      await client.ensurePrivateRepo(workRepo);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _buildPhase = 'failed';
+        _needsSetup = true;
+        _buildMsg = e.message.contains('403')
+            ? tr('GitHub ردّ بـ403 على مستودع العمل. التوكن يحتاج صلاحية Administration: Read and write وContents على $workRepo، أو أنشئ المستودع فارغًا مع README من المتصفح ثم اضغط «شغّل الكل» مرة أخرى.')
+            : e.message;
+      });
+      return;
+    }
+    String sha;
+    try {
+      if (!plan.ok) {
+        setState(() {
+          _buildPhase = 'failed';
+          _buildMsg = plan.error;
+        });
+        return;
+      }
+      sha = await client.commitFiles(
+        workRepo,
+        plan.files,
+        message: 'studio: ${p.title} · ${DateTime.now().toIso8601String()}',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = tr('توقّفت الكتابة على GitHub: $e');
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _buildPhase = 'queued';
+      _buildMsg = tr('كُتب الكوميت. في انتظار ظهور التشغيل…');
+    });
+
+    RunInfo? run;
+    for (var i = 0; i < 15 && run == null; i++) {
+      await Future<void>.delayed(widget.poll);
+      if (!mounted) return;
+      try {
+        run = await client.runForCommit(workRepo,
+            sha: sha, workflowPath: plan.workflowPath);
+      } on ApiException catch (e) {
+        if (e.message.contains('404') || e.message.contains('403')) {
+          if (!mounted) return;
+          setState(() {
+            _buildPhase = 'norun';
+            _buildMsg =
+                tr('لم يُرجع GitHub أي تشغيل، وردّ بـ403/404 — غالبًا Actions معطّلة على الحساب أو المستودع. افتح Settings → Actions في GitHub وفعّلها.');
+          });
+          return;
+        }
+      } catch (_) {}
+    }
+    if (run == null) {
+      if (!mounted) return;
+      setState(() {
+        _buildPhase = 'norun';
+        _buildMsg =
+            tr('سُجّل الكوميت، لكن لم يظهر أي تشغيل خلال ٩٠ ثانية. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف .github/workflows/build-apk.yml على الفرع main.');
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _buildPhase = run!.status == 'queued' ? 'queued' : 'building';
+      _buildMsg = run.status == 'queued'
+          ? tr('التشغيل رقم ${run.runNumber} بالانتظار…')
+          : tr('التشغيل رقم ${run.runNumber} يبني الآن…');
+    });
+
+    var cur = run;
+    for (var i = 0; i < 90 && !cur.finished; i++) {
+      await Future<void>.delayed(widget.poll);
+      if (!mounted) return;
+      try {
+        cur = await client.runById(workRepo, cur.id) ?? cur;
+      } catch (_) {}
+      if (!mounted) return;
+      if (cur.finished) break;
+      setState(() {
+        _buildPhase = cur.status == 'queued' ? 'queued' : 'building';
+        _buildMsg = cur.status == 'queued'
+            ? tr('التشغيل رقم ${cur.runNumber} بالانتظار…')
+            : tr('التشغيل رقم ${cur.runNumber} يبني الآن… (${(i + 1) * widget.poll.inSeconds} ث)');
+      });
+    }
+
+    if (cur.succeeded) {
+      final tag = plan.tagFor(cur.runNumber);
+      String? url;
+      var sizes = <String, int>{};
+      try {
+        url = await client.releaseApkUrl(workRepo, tag);
+      } catch (_) {}
+      try {
+        sizes = await client.releaseAssetsWithSize(workRepo, tag);
+      } catch (_) {}
+      if (!mounted) return;
+      final gate = buildGateProblem(sizes);
+      setState(() {
+        _buildPhase = gate == null ? 'done' : 'broken';
+        _apkUrl = gate == null ? (url ?? '') : '';
+        _releaseUrl = releasePageUrl(workRepo, tag);
+        _buildMsg = gate ??
+            (url == null
+                ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
+                : tr('تمّ — ملف APK جاهز.'));
+      });
+      return;
+    }
+
+    var log = '';
+    try {
+      final jobs = await client.jobs(workRepo, cur.id);
+      final failed = jobs.where((j) => j.conclusion == 'failure').toList();
+      final job =
+          failed.isNotEmpty ? failed.first : (jobs.isNotEmpty ? jobs.first : null);
+      if (job != null) log = await client.jobLog(workRepo, job.id);
+    } catch (e) {
+      log = tr('تعذّر قراءة السجل: $e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _buildPhase = 'failed';
+      _buildMsg = tr(
+          'التشغيل رقم ${cur.runNumber} فشل (${cur.conclusion.isEmpty ? tr('بدون نتيجة') : cur.conclusion}).');
+      _buildLog = log.length > 2000 ? log.substring(log.length - 2000) : log;
+    });
+  }
+
+  /// من الشاشة نفسها إلى المفاتيح — بدل ما يرجع ويبحث عن التبويب.
+  void _openKeys() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        appBar: AppBar(title: Text(tr('المفاتيح'))),
+        body: const SafeArea(child: SettingsPage()),
+      ),
+    ));
+  }
+
+  Future<void> _open(String url) async {
+    if (url.isEmpty) return;
+    try {
+      final ok = await launchUrl(Uri.parse(url),
+          mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(tr('تعذّر فتح الرابط: $url'))));
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('تعذّر فتح الرابط: $e'))));
+    }
+  }
+
+  Future<void> _copy(String text, String done) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(done)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(tr('مركز التشغيل')),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 12),
+            child: Center(
+              child: Text('$_doneCount/5',
+                  style: const TextStyle(fontSize: 12.5, color: kDim)),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: const PrivacyLine(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+        children: [
+          _IdeaCard(project: _p),
+          const SizedBox(height: 18),
+          Text(tr('الأقسام الخمسة'),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 10),
+          for (final d in departments) ...[
+            _DeptRow(
+              dept: d,
+              stage: _stageOf(d.id),
+              config: app.settings.providerFor(d.id),
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (_p.type != ProjectType.game) ...[
+            const SizedBox(height: 2),
+            Text(
+              tr('هذا النوع يشغّل التصميم والبرمجة والجودة فقط؛ الفن والصوت عند الطلب.'),
+              style: const TextStyle(fontSize: 11, color: kDim, height: 1.6),
+            ),
+          ],
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _busy ? null : _runAll,
+            icon: _busy
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.play_arrow_rounded, size: 26),
+            label: Text(
+              _busy ? tr('قيد التشغيل…') : tr('شغّل الكل'),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58)),
+          ),
+          if (_running) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _stopRequested ? null : _requestStop,
+              icon: const Icon(Icons.stop_circle_outlined, size: 18),
+              label: Text(
+                _stopRequested
+                    ? tr('سيتوقّف بعد القسم الحالي…')
+                    : tr('وقف'),
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            _calls > 0
+                ? tr('استُهلك في هذا التشغيل: $_calls طلب')
+                : tr('الترتيب ثابت: التصميم ← البرمجة ← الفن ← الصوت ← الجودة، ثم يُبنى الـAPK.'),
+            style: const TextStyle(fontSize: 11, color: kDim, height: 1.6),
+          ),
+          const SizedBox(height: 18),
+          _ResultCard(
+            doneCount: _doneCount,
+            totalCount: departments.length,
+            onOpenKeys: _needsSetup ? _openKeys : null,
+            phase: _buildPhase,
+            message: _buildMsg,
+            log: _buildLog,
+            apkUrl: _apkUrl,
+            releaseUrl: _releaseUrl,
+            onDownload: () => _open(_apkUrl),
+            onRelease: () => _open(_releaseUrl),
+            onCopyApk: () => _copy(_apkUrl, tr('اننسخ الرابط')),
+            onCopyLog: () => _copy(_buildLog, tr('اننسخ السجل')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IdeaCard extends StatelessWidget {
+  final Project project;
+  const _IdeaCard({required this.project});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(tr('الفكرة الحالية'),
+                    style: TextStyle(
+                        fontSize: 12, color: kDim, fontWeight: FontWeight.w600)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: kAccent.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(project.type.labelAr,
+                    style: const TextStyle(fontSize: 10, color: kAccent)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(project.title.isEmpty ? '—' : project.title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(project.idea.isEmpty ? '—' : project.idea,
+              style: const TextStyle(fontSize: 13, height: 1.7)),
+        ],
+      ),
+    );
+  }
+}
+
+class _DeptRow extends StatelessWidget {
+  final Department dept;
+  final StageRun stage;
+  final ProviderConfig config;
+
+  const _DeptRow({
+    required this.dept,
+    required this.stage,
+    required this.config,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, label) = switch (stage.status) {
+      StageStatus.pending => (const Color(0xFF5B6673), tr('جاهز')),
+      StageStatus.running => (kAccent, tr('قيد التشغيل')),
+      StageStatus.done => (kGreen, tr('انتهى')),
+      StageStatus.failed => (kRed, tr('فشل')),
+    };
+    final model = config.modelOrDefault;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: stage.status == StageStatus.failed
+                ? kRed.withValues(alpha: 0.5)
+                : kLine),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: const Color(0xFF1B232C),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(tr(dept.number),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr(dept.name),
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 3),
+                Text(
+                  model.isEmpty
+                      ? providerShort(config.kind)
+                      : '${providerShort(config.kind)} · $model',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: kDim),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (stage.status == StageStatus.running) ...[
+                SizedBox(
+                  width: 10,
+                  height: 10,
+                  child:
+                      CircularProgressIndicator(strokeWidth: 1.6, color: color),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: color,
+                      fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ResultCard extends StatelessWidget {
+  final int doneCount;
+  final int totalCount;
+  final VoidCallback? onOpenKeys;
+  final String phase;
+  final String message;
+  final String log;
+  final String apkUrl;
+  final String releaseUrl;
+  final VoidCallback onDownload;
+  final VoidCallback onRelease;
+  final VoidCallback onCopyApk;
+  final VoidCallback onCopyLog;
+
+  const _ResultCard({
+    required this.doneCount,
+    required this.totalCount,
+    this.onOpenKeys,
+    required this.phase,
+    required this.message,
+    required this.log,
+    required this.apkUrl,
+    required this.releaseUrl,
+    required this.onDownload,
+    required this.onRelease,
+    required this.onCopyApk,
+    required this.onCopyLog,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, label) = switch (phase) {
+      'commit' => (kAccent, tr('يكتب الكود')),
+      'queued' => (kAccent, tr('بالانتظار')),
+      'building' => (kAccent, tr('يبني')),
+      'done' => (kGreen, tr('انتهى')),
+      'broken' || 'failed' || 'norun' => (kRed, tr('فشل')),
+      'off' => (kAmber, tr('بانتظار الإعداد')),
+      _ => (const Color(0xFF5B6673), tr('ما بدأ')),
+    };
+    final failed = phase == 'failed' || phase == 'norun' || phase == 'broken';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+            color: failed ? kRed.withValues(alpha: 0.5) : kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(tr('النتيجة'),
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(label,
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: color,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            tr('الأقسام: $doneCount من $totalCount انتهت.'),
+            style: const TextStyle(fontSize: 11, color: kDim),
+          ),
+          if (failed && doneCount == totalCount) ...[
+            const SizedBox(height: 6),
+            Text(
+              tr('الأقسام الخمسة انتهت — الذي فشل هو بناء الـAPK، لا تشغيل الأقسام.'),
+              style: const TextStyle(fontSize: 11.5, color: kAmber, height: 1.6),
+            ),
+          ],
+          if (message.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(message,
+                style: TextStyle(
+                    fontSize: 12, color: failed ? kRed : kText, height: 1.6)),
+          ],
+          if (onOpenKeys != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: onOpenKeys,
+              icon: const Icon(Icons.vpn_key_rounded, size: 18),
+              label: Text(tr('افتح المفاتيح')),
+            ),
+          ],
+          if (apkUrl.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F151C),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kLine),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('رابط الـAPK'),
+                      style: TextStyle(fontSize: 11, color: kDim)),
+                  const SizedBox(height: 4),
+                  SelectableText(apkUrl,
+                      style: const TextStyle(fontSize: 11.5, color: kAccent)),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: TextButton.icon(
+                      onPressed: onCopyApk,
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: Text(tr('انسخ الرابط')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: onDownload,
+              icon: const Icon(Icons.download_rounded),
+              label: Text(tr('نزّل الـAPK')),
+            ),
+            if (releaseUrl.isNotEmpty)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: onRelease,
+                  icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                  label: Text(tr('صفحة الإصدار')),
+                ),
+              ),
+          ] else if (phase == 'idle') ...[
+            const SizedBox(height: 8),
+            Text(tr('لم يُبنَ بعد — شغّل الكل ليظهر رابط الـAPK.'),
+                style: const TextStyle(fontSize: 11.5, color: kDim, height: 1.6)),
+          ],
+          if (log.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B0F14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kLine),
+              ),
+              child: SelectableText(log,
+                  style: const TextStyle(
+                      fontSize: 10.5, height: 1.5, fontFamily: 'monospace')),
+            ),
+            TextButton.icon(
+              onPressed: onCopyLog,
+              icon: const Icon(Icons.copy_rounded, size: 16),
+              label: Text(tr('انسخ السجل')),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

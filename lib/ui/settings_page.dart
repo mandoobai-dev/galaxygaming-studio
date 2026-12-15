@@ -556,6 +556,16 @@ class _SettingsPageState extends State<SettingsPage> {
     });
   }
 
+  /// تغيير اللغة يطبّق ويُحفظ فورًا — لا ينتظر زر «احفظ».
+  /// يحفظ الإعدادات المحفوظة نفسها مع اللغة الجديدة، فلا يُثبّت تعديلات
+  /// أخرى ما زالت غير محفوظة على هذه الصفحة.
+  Future<void> _pickLanguage(String lang) async {
+    if (lang == _lang) return;
+    setState(() => _lang = lang);
+    final app = AppScope.of(context);
+    await app.saveSettings(app.settings.copyWith(language: lang));
+  }
+
   Future<void> _save() async {
     final app = AppScope.of(context);
     for (final c in _customs) {
@@ -799,14 +809,16 @@ class _SettingsPageState extends State<SettingsPage> {
                     ButtonSegment(value: 'en', label: Text('English')),
                   ],
                   selected: {_lang},
-                  onSelectionChanged: (v) => setState(() => _lang = v.first),
+                  // اللغة تسري فورًا: تُكتب وتُحفظ بمجرد الاختيار، بلا زر حفظ.
+                  // بقية الإعدادات تبقى على زر «احفظ» كما هي.
+                  onSelectionChanged: (v) => _pickLanguage(v.first),
                 ),
               ],
             ),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(14, 0, 14, 12),
-            child: Text(tr('التبديل يغيّر عناوين الواجهة والأزرار. تبقى نصوص الأقسام ومطالباتها عربية، لأنها مكتوبة للعربي.'),
+            child: Text(tr('تسري فورًا: بمجرد اختيار اللغة تتبدّل الواجهة ويُحفظ الاختيار بلا زر حفظ. تبقى نصوص الأقسام ومطالباتها عربية، لأنها مكتوبة للعربي.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),
