@@ -200,6 +200,55 @@ String reportLanguageLine(Project p) => p.isArabicOutput
 /// هل لغة المشروع عربية؟ تُقرأ من إعداد المشروع المحفوظ، لا تُستنتج لكل قسم.
 bool requestIsArabic(Project p) => p.isArabicOutput;
 
+/// هل الفشل يعني «المزوّد مضغوط» (429) فيستحق تجربة الاحتياط؟
+bool isRateLimited(Object e) {
+  final m = e.toString().toLowerCase();
+  return m.contains('429') ||
+      m.contains('rate limit') ||
+      m.contains('too many requests') ||
+      m.contains('quota') ||
+      m.contains('حدّ عدد') || // l10n:content — مطابقة رسالة مزوّد
+      m.contains('بالدقيقة'); // l10n:content — مطابقة رسالة مزوّد
+}
+
+/// نداء قسم واحد مع سلسلة الاحتياط: المزوّد المضبوط أولًا، وبعد 429 فقط
+/// يُجرَّب كل مزوّد احتياطي جاهز بالترتيب. لا يتغيّر أي إعداد عند المستخدم.
+Future<Completion> completeWithFallback(
+  Transport transport,
+  ProviderConfig primary,
+  Project p,
+  String system,
+  String user, {
+  List<MediaPart> media = const [],
+  bool arabicContinue = true,
+  Future<void> Function(Duration)? wait,
+  void Function(ProviderKind kind, String? error)? onCall,
+}) async {
+  try {
+    return await completeLong(transport, primary, system, user,
+        media: media, arabicContinue: arabicContinue, wait: wait);
+  } catch (e) {
+    if (!isRateLimited(e)) rethrow;
+    final chain = p.usableFallbacks;
+    // لا احتياط جاهز: نُبقي خطأ المزوّد نفسه كما هو، بلا تغليف.
+    if (chain.isEmpty) rethrow;
+    final tried = <String>[providerLabel(primary.kind)];
+    Object? last = e;
+    for (final f in chain) {
+      tried.add(f.name);
+      try {
+        final res = await completeLong(transport, f.toConfig(), system, user,
+            media: media, arabicContinue: arabicContinue, wait: wait);
+        onCall?.call(ProviderKind.custom, null);
+        return res;
+      } catch (e2) {
+        last = e2;
+      }
+    }
+    throw ApiException(tr('كل المزوّدين رفضوا الطلب: ${tried.join(' ← ')}. آخر خطأ: $last'));
+  }
+}
+
 /// لغة واجهة التطبيق الناتج: من طلب صاحب المشروع لا من لغة الاستوديو.
 // l10n:content — مطالبة مزوّد، ليست نص واجهة.
 String uiLanguageLine(Project p) => p.arabicUi
@@ -760,8 +809,8 @@ class StudioEngine {
         var passes = 1;
         var text = existing.output;
         if (cfg.usable) {
-          final res = await completeLong(transport, cfg, dept.systemPrompt,
-              revisionPrompt(dept, p, existing.output, own),
+          final res = await completeWithFallback(transport, cfg, p,
+              dept.systemPrompt, revisionPrompt(dept, p, existing.output, own),
               wait: wait, arabicContinue: requestIsArabic(p));
           if (!res.complete) {
             throw ApiException(tr(
@@ -923,8 +972,8 @@ class StudioEngine {
         bool demo;
         if (cfg.usable) {
           final media = await _mediaFor(cfg, p, dept.id);
-          final res = await completeLong(
-              transport, cfg, dept.systemPrompt,
+          final res = await completeWithFallback(
+              transport, cfg, p, dept.systemPrompt,
               buildUserPrompt(dept, p, prior),
               media: media,
               wait: wait,

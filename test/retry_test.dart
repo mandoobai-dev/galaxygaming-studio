@@ -324,7 +324,9 @@ void main() {
       final t = _Scripted([const HttpResult(429, body)]);
       final waits = <Duration>[];
       final engine = StudioEngine(t, wait: (d) async => waits.add(d));
-      final p = await engine.run(Project.create('لعبة', 'فكرة'), _keyed(),
+      // بلا احتياط: نفحص رسالة الحصة نفسها، لا انتقال السلسلة.
+      final p = await engine.run(
+          Project.create('لعبة', 'فكرة').withFallbackOn(false), _keyed(),
           only: 'code');
       final code = p.stages.firstWhere((s) => s.deptId == 'code');
       expect(code.status, StageStatus.failed);

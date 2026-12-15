@@ -6,6 +6,66 @@ import 'net.dart';
 
 /// سير عمل اللعبة: بيتحط لمستودع المشروع، وبيبني المجلد اللي فيه اللعبة.
 /// النسخة العامة من المستودع بتخلي دقائق Actions مجانية بلا حد.
+/// سكربت يربط توقيع الإصدار بمفتاح الاستوديو داخل مشروع مولّد.
+/// يعمل على Kotlin DSL أو Groovy حسب ما ينشئه `flutter create`.
+const String applySigningScript = r"""
+import pathlib
+import re
+
+KTS_PROPS = (
+    "import java.util.Properties\n"
+    "import java.io.FileInputStream\n"
+    "val keystoreProperties = Properties()\n"
+    "val keystorePropertiesFile = rootProject.file(\"key.properties\")\n"
+    "if (keystorePropertiesFile.exists()) {\n"
+    "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+    "}\n"
+)
+
+KTS_BLOCK = (
+    "signingConfigs {\n"
+    "        create(\"release\") {\n"
+    "            keyAlias = keystoreProperties[\"keyAlias\"] as String?\n"
+    "            keyPassword = keystoreProperties[\"keyPassword\"] as String?\n"
+    "            storeFile = keystoreProperties[\"storeFile\"]?.let { file(it) }\n"
+    "            storePassword = keystoreProperties[\"storePassword\"] as String?\n"
+    "        }\n"
+    "    }\n    "
+)
+
+GROOVY_BLOCK = (
+    "signingConfigs {\n"
+    "        release {\n"
+    "            keyAlias keystoreProperties['keyAlias']\n"
+    "            keyPassword keystoreProperties['keyPassword']\n"
+    "            storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null\n"
+    "            storePassword keystoreProperties['storePassword']\n"
+    "        }\n"
+    "    }\n    "
+)
+
+for name, is_kts in (('android/app/build.gradle.kts', True), ('android/app/build.gradle', False)):
+    f = pathlib.Path(name)
+    if not f.exists():
+        continue
+    t = f.read_text()
+    if 'key.properties' in t:
+        print('already configured:', name)
+        continue
+    if is_kts:
+        t = KTS_PROPS + t
+        t = t.replace('signingConfigs.getByName("debug")', 'signingConfigs.getByName("release")')
+        t = re.sub(r'(android \{)', lambda m: m.group(1) + '\n    ' + KTS_BLOCK, t, count=1)
+    else:
+        t = "def keystoreProperties = new Properties()\n" \
+            "def keystorePropertiesFile = rootProject.file('key.properties')\n" \
+            "if (keystorePropertiesFile.exists()) { keystoreProperties.load(new FileInputStream(keystorePropertiesFile)) }\n" + t
+        t = t.replace('signingConfigs.getByName("debug")', 'signingConfigs.getByName("release")')
+        t = re.sub(r'(android \{)', lambda m: m.group(1) + '\n    ' + GROOVY_BLOCK, t, count=1)
+    f.write_text(t)
+    print('patched', name)
+""";
+
 String gameWorkflow(String slug) => '''
 name: build-game-$slug
 on:
@@ -69,6 +129,31 @@ jobs:
         run: python3 tool/identity.py
       - name: Get packages
         run: flutter pub get
+      - name: Sign with the Studio release key
+        id: signing
+        env:
+          STORE_PASSWORD: \${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_PASSWORD: \${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KS="../../signing/upload-keystore.jks.b64"
+          if [ -z "\$STORE_PASSWORD" ] || [ -z "\$KEY_PASSWORD" ] || [ ! -s "\$KS" ]; then
+            echo "present=false" >> "\$GITHUB_OUTPUT"
+            echo "::warning::No signing secrets in this repository — this build is signed with the debug key and cannot be published to Play. Add SIGNING_STORE_PASSWORD and SIGNING_KEY_PASSWORD to this repository secrets."
+            exit 0
+          fi
+          base64 -d "\$KS" > "\$RUNNER_TEMP/upload.jks"
+          test -s "\$RUNNER_TEMP/upload.jks"
+          cat > android/key.properties <<EOF
+          storeFile=\$RUNNER_TEMP/upload.jks
+          storePassword=\$STORE_PASSWORD
+          keyPassword=\$KEY_PASSWORD
+          keyAlias=galaxygaming-upload
+          EOF
+          chmod 600 android/key.properties
+          python3 tool/apply_signing.py
+          echo "present=true" >> "\$GITHUB_OUTPUT"
+          echo "Release signing configured."
       - name: Build release APK
         run: flutter build apk --release --build-number \${{ github.run_number }}
       - name: Build release AAB
@@ -1315,6 +1400,7 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
           '# $slug\n\nبُنيت هذه اللعبة من مخرجات قسم البرمجة، وتُبنى تلقائيًّا على GitHub Actions.\n',
       '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\n',
       '$base/tool/screenshot.mjs': screenshotScript,
+      '$base/tool/apply_signing.py': applySigningScript,
       if (project != null) '$base/tool/identity.json': identityJsonFor(project, slug),
       if (project != null) '$base/tool/identity.py': identityScript,
       workflowPath: gameWorkflow(slug),

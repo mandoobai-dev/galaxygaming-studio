@@ -77,6 +77,8 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته': 'Fallback runs after a 429 from your provider, and does not change its settings',
+  'احتياط': 'Fallback',
   'تغيير نوع المشروع': 'Change the project type',
   'نوع المشروع': 'Project type',
   'تغيير النوع يغيّر معرّف حزمة التطبيق، فيصير البناء تطبيقًا منفصلًا على الهاتف.':
@@ -813,6 +815,7 @@ const Map<String, String> enPatterns = {
   'dart analyze رفض الكود (المحاولة «» من «») — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.': 'dart analyze rejected the code (attempt «1» of «2») — I sent the errors to the code department to fix, then I rebuild.',
   'dart analyze ما زال يرفض الكود بعد «» محاولات إصلاح تلقائي. افتح قسم البرمجة وعدّل الكود يدويًّا، أو اضغط «حلّل الفشل». آخر خطأ: «»': 'dart analyze still rejects the code after «1» automatic repair attempts. Open the code department and fix it by hand, or press "Analyse the failure". Last error: «2»',
   'لم يظهر تشغيل للكوميت — أشغّل سير العمل «» يدويًّا…': 'No run appeared for the commit — starting the workflow «1» manually…',
+  'كل المزوّدين رفضوا الطلب: «». آخر خطأ: «»': 'Every provider refused the request: «1». Last error: «2»',
   'لم يظهر أي تشغيل ولم أقدر أشغّل «» يدويًّا. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف «» على الفرع main.': 'No run appeared and I could not start «1» manually. Check that Actions is enabled on the repository, and that the file «2» exists on the main branch.',
   'تعذّر تشغيل سير العمل «» يدويًّا (HTTP «»).': 'Could not start the workflow «1» manually (HTTP «2»).',
   'المستودع «» غير موجود على GitHub. كتبت على «»، وهو مستودع عملك الخاص الفعلي. صحّح الاسم في «المفاتيح» ليتوقف هذا التنبيه.': 'The repository «1» does not exist on GitHub. I wrote to «2», which is your real private work repository. Fix the name in Keys to stop this notice.',

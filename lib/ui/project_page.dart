@@ -1014,6 +1014,15 @@ class _ProjectPageState extends State<ProjectPage>
 
   /// تغيير نوع المشروع: النوع يقود الأقسام والمطالبات ومعرّف الحزمة،
   /// فالمشروع القديم بلا نوع محفوظ يُقرأ لعبة، وهذا الزر يصحّحه.
+  /// مفتاح الاحتياط لهذا المشروع: مطفأ = لا يُجرَّب أي مزوّد احتياطي.
+  Future<void> _toggleFallback() async {
+    final app = AppScope.of(context);
+    final next = _p.withFallbackOn(!_p.fallbackOn);
+    await app.upsertProject(next);
+    if (!mounted) return;
+    setState(() => _p = next);
+  }
+
   Future<void> _pickType() async {
     var sel = _p.type;
     final chosen = await showDialog<ProjectType>(
@@ -1118,6 +1127,27 @@ class _ProjectPageState extends State<ProjectPage>
                   ),
                   child: Text(isEnglish ? _p.type.labelEn : _p.type.labelAr,
                       style: const TextStyle(fontSize: 10, color: kAccent)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Tooltip(
+              message: tr('الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته'),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: _toggleFallback,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: (_p.fallbackOn ? kGreen : kDim).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                      _p.fallbackOn ? tr('احتياط') : tr('احتياط'),
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: _p.fallbackOn ? kGreen : kDim)),
                 ),
               ),
             ),

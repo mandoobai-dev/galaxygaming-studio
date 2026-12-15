@@ -111,6 +111,82 @@ const List<EndpointPreset> endpointPresets = [
 ];
 
 /// إعداد مزوّد واحد: المفتاح والموديل والعنوان.
+/// مزوّد احتياطي بصيغة OpenAI: يُجرَّب بعد 429 من المزوّد المضبوط فقط،
+/// ولا يلمس أي مزوّد أو موديل مضبوط عند المستخدم.
+class FallbackProvider {
+  final String name;
+  final String baseUrl;
+  final String model;
+  final String apiKey;
+
+  /// بعض نقاط النهاية لا تحتاج مفتاحًا (OVH) — تُستعمل بلا مفتاح.
+  final bool keyless;
+
+  const FallbackProvider({
+    required this.name,
+    required this.baseUrl,
+    required this.model,
+    this.apiKey = '',
+    this.keyless = false,
+  });
+
+  bool get usable =>
+      baseUrl.trim().isNotEmpty &&
+      model.trim().isNotEmpty &&
+      (keyless || apiKey.trim().isNotEmpty);
+
+  ProviderConfig toConfig() => ProviderConfig(
+        kind: ProviderKind.custom,
+        apiKey: apiKey.trim(),
+        model: model.trim(),
+        baseUrl: baseUrl.trim(),
+        label: name,
+      );
+
+  FallbackProvider withKey(String key) => FallbackProvider(
+      name: name, baseUrl: baseUrl, model: model, apiKey: key, keyless: keyless);
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'baseUrl': baseUrl,
+        'model': model,
+        'key': apiKey,
+        'keyless': keyless,
+      };
+
+  factory FallbackProvider.fromJson(Map<String, dynamic> j) => FallbackProvider(
+        name: (j['name'] ?? '') as String,
+        baseUrl: (j['baseUrl'] ?? '') as String,
+        model: (j['model'] ?? '') as String,
+        apiKey: (j['key'] ?? '') as String,
+        keyless: (j['keyless'] ?? false) as bool,
+      );
+
+  /// OVH: بلا حساب وبلا مفتاح — يعمل فورًا.
+  static const ovh = FallbackProvider(
+    name: 'OVH AI Endpoints',
+    baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+    model: 'Olala-v1.0-mini-7A1B',
+    keyless: true,
+  );
+
+  /// Cloudflare Workers AI: يحتاج حسابًا ومفتاحًا من صاحبه.
+  static const cloudflare = FallbackProvider(
+    name: 'Cloudflare Workers AI',
+    baseUrl: 'https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1',
+    model: '@cf/openai/gpt-oss-20b',
+  );
+
+  /// Z.AI GLM: يحتاج مفتاحًا.
+  static const zai = FallbackProvider(
+    name: 'Z.AI GLM',
+    baseUrl: 'https://api.z.ai/api/paas/v4',
+    model: 'glm-4.7-flash',
+  );
+
+  static const builtIn = [ovh, cloudflare, zai];
+}
+
 class ProviderConfig {
   final ProviderKind kind;
   final String apiKey;
@@ -871,6 +947,12 @@ class Project {
   /// الفاضي = مشروع قديم، فيُشتق من عنوانه ومعرّفه كما كان.
   final String slug;
 
+  /// سلسلة الاحتياط المضبوطة لهذا المشروع. الفارغة = السلسلة الافتراضية.
+  final List<FallbackProvider> fallbacks;
+
+  /// مفتاح تشغيل الاحتياط لهذا المشروع. مطفأ = لا احتياط إطلاقًا.
+  final bool fallbackOn;
+
   /// لغة المشروع الواحدة: 'ar' أو 'en' — مصدر الحقيقة لكل مخرجات الأقسام.
   /// الفاضي = مشروع قديم قِبل هذا الحقل، فتُشتق لغته من نص الطلب مرة واحدة.
   final String lang;
@@ -894,7 +976,37 @@ class Project {
     this.slug = '',
     this.lang = '',
     this.uiLang = 'auto',
+    this.fallbacks = const [],
+    this.fallbackOn = true,
   });
+
+  /// السلسلة الفعلية: ما ضبطه صاحب المشروع، وإلا الافتراضية.
+  List<FallbackProvider> get fallbackChain =>
+      fallbacks.isEmpty ? FallbackProvider.builtIn : fallbacks;
+
+  /// المزوّدون الاحتياطيون الجاهزون فعلًا (منهم من يحتاج مفتاحًا).
+  List<FallbackProvider> get usableFallbacks =>
+      fallbackOn ? fallbackChain.where((f) => f.usable).toList() : const [];
+
+  Project withFallbackOn(bool on) => Project(
+        id: id,
+        title: title,
+        idea: idea,
+        type: type,
+        createdAt: createdAt,
+        stages: stages,
+        directions: directions,
+        versions: versions,
+        files: files,
+        styleSheet: styleSheet,
+        reviews: reviews,
+        manifest: manifest,
+        slug: slug,
+        lang: lang,
+        uiLang: uiLang,
+        fallbacks: fallbacks,
+        fallbackOn: on,
+      );
 
   /// لغة المشروع الفعلية: المحفوظة، وإلا اشتقاق مرة واحدة من نص الطلب
   /// (للمشاريع القديمة فقط). بعدها لا تُستنتج لغة داخل أي قسم.
@@ -920,6 +1032,8 @@ class Project {
         slug: slug,
         lang: code,
         uiLang: uiLang,
+        fallbacks: fallbacks,
+        fallbackOn: fallbackOn,
       );
 
   /// المفتاح الفعلي: المثبّت إن وُجد، وإلا اشتقاق قديم من العنوان والمعرّف.
@@ -996,6 +1110,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
       );
 
   int get doneCount => stages.where((s) => s.status == StageStatus.done).length;
@@ -1010,6 +1126,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
         createdAt: createdAt,
         stages: [
           for (final s in stages) s.deptId == run.deptId ? run : s,
@@ -1040,6 +1158,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
         createdAt: createdAt,
         stages: stages,
         directions: directions,
@@ -1058,6 +1178,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
         createdAt: createdAt,
         stages: stages,
         directions: directions,
@@ -1076,6 +1198,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
         createdAt: createdAt,
         stages: stages,
         directions: directions,
@@ -1096,6 +1220,8 @@ class Project {
       slug: slug,
       lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
       createdAt: createdAt,
       stages: stages,
       directions: directions,
@@ -1114,6 +1240,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
         createdAt: createdAt,
         stages: stages,
         directions: directions,
@@ -1130,6 +1258,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
         createdAt: createdAt,
         stages: stages,
         directions: {...directions, deptId: text},
@@ -1163,6 +1293,8 @@ class Project {
       slug: slug,
       lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
       createdAt: createdAt,
       stages: stages,
       directions: directions,
@@ -1183,6 +1315,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
         createdAt: createdAt,
         directions: {...directions, ...v.directions},
         versions: versions,
@@ -1213,6 +1347,8 @@ class Project {
         slug: slug,
         lang: lang,
       uiLang: uiLang,
+      fallbacks: fallbacks,
+      fallbackOn: fallbackOn,
         createdAt: createdAt,
         stages: [for (final s in stages) StageRun(deptId: s.deptId)],
         directions: directions,
@@ -1239,6 +1375,8 @@ class Project {
         'slug': slug,
         'lang': lang,
         'uiLang': uiLang,
+        'fallbacks': [for (final f in fallbacks) f.toJson()],
+        'fallbackOn': fallbackOn,
       };
 
   factory Project.fromJson(Map<String, dynamic> j) => Project(
@@ -1281,6 +1419,11 @@ class Project {
         slug: (j['slug'] ?? '') as String,
         lang: (j['lang'] ?? '') as String,
         uiLang: (j['uiLang'] ?? 'auto') as String,
+        fallbacks: [
+          for (final e in ((j['fallbacks'] ?? const []) as List))
+            if (e is Map) FallbackProvider.fromJson(Map<String, dynamic>.from(e)),
+        ],
+        fallbackOn: (j['fallbackOn'] ?? true) as bool,
       );
 
   String encode() => jsonEncode(toJson());
