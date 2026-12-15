@@ -1,3 +1,4 @@
+import 'kind.dart';
 import 'l10n.dart';
 import 'library.dart';
 import 'manifest.dart';
@@ -41,9 +42,9 @@ const List<Department> departments = [
     // l10n:data
     number: '١',
     // l10n:data
-    name: 'تصميم اللعبة',
+    name: 'التصميم',
     // l10n:data
-    note: 'التصميم والاقتصاد والمراحل والحسابات. والذوق النهائي لك.',
+    note: 'ما يُبنى، ولمن، وبأي خطوات — ولكل نوع كلامه. والذوق النهائي لك.',
     capability: Capability.works,
     defaultProvider: ProviderKind.openai,
     systemPrompt:
@@ -53,7 +54,7 @@ const List<Department> departments = [
         'وما يجب أن يُترك لصاحب المشروع. اكتب بالعربية، بعناوين وأرقام، بلا حشو وبلا وعود. '
         'لا تدّعِ أنك بنيت أو جرّبت شيئًا — أنت تكتب تصميمًا فقط.',
     // l10n:data
-    task: 'اكتب وثيقة تصميم اللعبة لهذا المشروع.',
+    task: 'اكتب وثيقة التصميم لهذا المشروع.',
   ),
   Department(
     id: 'code',
@@ -71,14 +72,14 @@ const List<Department> departments = [
         '(٢) كود main.dart كامل يشتغل بلا حزم خارجية، يخدم الحلقة الأساسية بأبسط شكل ممكن، '
         '(٣) سطرين عن طريقة التشغيل. الكود نظيف ومختصر، والتعليقات بالعربية. لا تكتب وعودًا ولا شرحًا طويلًا — كود فقط.',
     // l10n:data
-    task: 'اكتب هيكل مشروع Flutter وكود main.dart لهذا المشروع.',
+    task: 'اكتب هيكل مشروع Flutter وكود هذا المشروع.',
   ),
   Department(
     id: 'art',
     // l10n:data
     number: '٣',
     // l10n:data
-    name: 'الفن والرسومات',
+    name: 'الشكل والهوية',
     // l10n:data
     note: 'أصول CC0 جاهزة من Kenney و KayKit قوية، والواجهات ممتازة. الرسم من الصفر والأنيميشن المعقّد ضعيف.',
     capability: Capability.partial,
@@ -89,14 +90,14 @@ const List<Department> departments = [
         'قائمة أصول (كل أصل: اسمه، حجمه، وهل هو جاهز CC0 من Kenney أو KayKit أو يحتاج رسم)، '
         'وثلاث أوصاف لقطات شاشة للمتجر. كن صريحًا: الأصول الجاهزة والواجهات نقطة قوة، والرسم من الصفر والأنيميشن المعقّد نقطة ضعف.',
     // l10n:data
-    task: 'اكتب الاتجاه الفني وقائمة الأصول واللقطات لهذا المشروع.',
+    task: 'اكتب الشكل والهوية واللقطات لهذا المشروع.',
   ),
   Department(
     id: 'audio',
     // l10n:data
     number: '٤',
     // l10n:data
-    name: 'المؤثرات والموتيفات',
+    name: 'الصوت',
     // l10n:data
     note: 'مؤثرات وموسيقى CC0 من مصادر مجانية، وهي غير مخصصة لذوقك.',
     capability: Capability.partial,
@@ -106,7 +107,7 @@ const List<Department> departments = [
         'أنت مصمم صوت لألعاب الجوال. من وثيقة التصميم، اكتب: مزاج الصوت بجملتين، قائمة مؤثرات (كل سطر: الحدث ← الصوت ← مصدر CC0 مقترح مثل freesound أو Kenney Audio)، '
         'وموتيف موسيقي أساسي بوصف قصير (الآلات، والسرعة، وموضع ارتفاعه). كن صريحًا أن المصادر مجانية وليست مخصصة لذوق صاحب المشروع.',
     // l10n:data
-    task: 'اكتب خطة الصوت والمؤثرات لهذا المشروع.',
+    task: 'اكتب خطة الصوت لهذا المشروع.',
   ),
   Department(
     id: 'quality',
@@ -133,6 +134,26 @@ Department? departmentById(String id) {
     if (d.id == id) return d;
   }
   return null;
+}
+
+/// القسم كما يُعرَض ويُسأل لهذا النوع: نفس المعرّف والرقم والمزوّد،
+/// واسم ووصف ومهمة ومطالبة تخصّ النوع. الأقسام خمسة في كل نوع — اللي يتغيّر
+/// هو ما يُطلب من كل واحد منها.
+Department? departmentFor(ProjectType type, String id) {
+  final base = departmentById(id);
+  if (base == null) return null;
+  final copy = profileFor(type).dept(id);
+  if (copy == null) return base;
+  return Department(
+    id: base.id,
+    number: base.number,
+    name: copy.name,
+    note: copy.note,
+    capability: base.capability,
+    defaultProvider: base.defaultProvider,
+    systemPrompt: copy.systemPrompt,
+    task: copy.task,
+  );
 }
 
 String _clip(String s, int max) =>
@@ -173,20 +194,20 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     // l10n:content
     b.writeln('مخرجات الأقسام اللي قبلك:');
     for (final s in prior) {
-      final dept = departmentById(s.deptId);
+      final dept = departmentFor(p.type, s.deptId);
       b.writeln('— ${dept?.name ?? s.deptId}:');
       b.writeln(_clip(s.output, 2000));
       b.writeln();
     }
   }
-  // ورقة الأسلوب والصورة المرجعية: للأقسام اللي بتطلع شكل بس.
+  // ورقة الشكل والصور المرجعية: للأقسام اللي بتطلع شكل بس، وبكلام نوع المشروع.
+  final profile = profileFor(p.type);
   if (uiDepartments.contains(d.id)) {
     final style = p.styleSheet.trim();
     final hasRef = p.files.any((f) => f.deptId == 'shared' && f.isImage);
     if (style.isNotEmpty) {
       b.writeln();
-      // l10n:content
-      b.writeln('ورقة الأسلوب المشترك (إلزامي، التزم فيه حرفياً):');
+      b.writeln(profile.sheetPromptLabel);
       b.writeln(style);
     }
     if (hasRef) {
@@ -196,9 +217,7 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     }
     if (style.isEmpty && !hasRef) {
       b.writeln();
-      // l10n:content
-      b.writeln('تنبيه: لا توجد ورقة أسلوب ولا صورة مرجعية لهذا المشروع، فالمخرج سيكون عامًّا '
-          'ولا يشبه لعبة محددة. اكتب مخرجك على هذا الأساس، ولا تدّعِ أنه يطابق أسلوب لعبة معيّنة.');
+      b.writeln(profile.sheetMissingNote);
     }
   }
 
@@ -304,7 +323,7 @@ String reviewNotesPrompt(Project p, {int shots = 0, bool seesShots = false}) {
   b.writeln('شغل الأقسام الحالي:');
   for (final st in p.stages) {
     if (st.output.trim().isEmpty) continue;
-    final d = departmentById(st.deptId);
+    final d = departmentFor(p.type, st.deptId);
     b.writeln('— ${d?.name ?? st.deptId} [${st.deptId}]:');
     b.writeln(_clip(st.output, 3000));
     b.writeln();
@@ -329,8 +348,7 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   b.writeln('الفكرة: ${p.idea}');
   if (uiDepartments.contains(d.id) && p.styleSheet.trim().isNotEmpty) {
     b.writeln();
-    // l10n:content
-    b.writeln('ورقة الأسلوب المشترك (إلزامي):');
+    b.writeln(profileFor(p.type).sheetPromptLabel);
     b.writeln(p.styleSheet.trim());
   }
   final manifestBlock = p.manifest.promptBlock(d.id);
@@ -384,18 +402,39 @@ Map<String, String> parseDeptNotes(String text) {
 /// ملاحظات تجريبية بلا مفتاح — عشان الواحد يشوف شكل الجولة.
 String demoReviewNotes(Project p) {
   final b = StringBuffer();
+  final isGame = p.type == ProjectType.game;
   b.writeln('[design]');
-  // l10n:content
-  b.writeln('- حدّد حلقة اللعب في ٣ خطوات مكتوبة.');
+  if (isGame) {
+    // l10n:content
+    b.writeln('- حدّد حلقة اللعب في ٣ خطوات مكتوبة.');
+  } else {
+    // l10n:content
+    b.writeln('- حدّد المهمة الواحدة والشاشات التي تخدمها فقط.');
+  }
   b.writeln('[code]');
-  // l10n:content
-  b.writeln('- اختصر main.dart وأضف تعليق عند كل قسم.');
+  if (isGame) {
+    // l10n:content
+    b.writeln('- اختصر main.dart وأضف تعليق عند كل قسم.');
+  } else {
+    // l10n:content
+    b.writeln('- أضف تحققًا من الإدخال ورسالة خطأ واضحة.');
+  }
   b.writeln('[art]');
-  // l10n:content
-  b.writeln('- اذكر مصدر كل أصل بترخيصه.');
+  if (isGame) {
+    // l10n:content
+    b.writeln('- اذكر مصدر كل أصل بترخيصه.');
+  } else {
+    // l10n:content
+    b.writeln('- حدّد الأيقونة ولوحة الألوان بلا أصول زائدة.');
+  }
   b.writeln('[audio]');
-  // l10n:content
-  b.writeln('- اربط كل مؤثر بحدث واضح.');
+  if (isGame) {
+    // l10n:content
+    b.writeln('- اربط كل مؤثر بحدث واضح.');
+  } else {
+    // l10n:content
+    b.writeln('- قل صريحًا إن كان الصوت غير مطلوب لهذا النوع.');
+  }
   return b.toString();
 }
 
@@ -417,7 +456,8 @@ class BuildStep {
 
 List<BuildStep> planFor(Project p) {
   final out = <BuildStep>[];
-  for (final d in departments) {
+  for (final base in departments) {
+    final d = departmentFor(p.type, base.id) ?? base;
     final st = p.stages.firstWhere((s) => s.deptId == d.id);
     final dir = p.directionFor(d.id).trim();
     final has = st.output.trim().isNotEmpty;
@@ -563,7 +603,9 @@ class StudioEngine {
     if (qCfg.ready) {
       try {
         notesText = await complete(
-            transport, qCfg, departmentById('quality')!.systemPrompt,
+            transport,
+            qCfg,
+            departmentFor(p.type, 'quality')?.systemPrompt ?? departmentById('quality')!.systemPrompt,
             reviewNotesPrompt(p, shots: shots.length, seesShots: seesShots),
             media: shotMedia);
         onCall?.call(qCfg.kind, null);
@@ -576,7 +618,8 @@ class StudioEngine {
     }
     final notes = parseDeptNotes(notesText);
 
-    for (final dept in departments) {
+    for (final base in departments) {
+      final dept = departmentFor(p.type, base.id) ?? base;
       if (dept.id == 'quality') continue;
       final own = notes[dept.id] ?? '';
       if (own.trim().isEmpty) continue; // بلا ملاحظات = بلا طلب
@@ -651,7 +694,7 @@ class StudioEngine {
     void Function(Project)? onUpdate,
     void Function(ProviderKind kind, String? error)? onCall,
   }) async {
-    final dept = departmentById(deptId);
+    final dept = departmentFor(project.type, deptId);
     if (dept == null) return project;
     var p = project;
     final existing = p.stages.firstWhere((s) => s.deptId == deptId);
@@ -712,11 +755,18 @@ class StudioEngine {
     if (p.stages.any((s) => s.status == StageStatus.done)) {
       p = p.withVersion(p.snapshot(only ?? 'all'));
     }
-    // غير الألعاب: التصميم والبرمجة والجودة فقط. الفن والصوت يُشغَّلان عند الطلب.
+    // الأقسام الخمسة هي هي في كل نوع، وكل واحد يُسأل بكلام نوعه:
+    // تصميم اللعبة/التطبيق/الأداة، والفن/الهوية البصرية/الواجهة والأيقونة…
     final ids = p.type.defaultDepartments;
     final queue = only == null
-        ? departments.where((d) => ids.contains(d.id)).toList()
-        : departments.where((d) => d.id == only).toList();
+        ? [
+            for (final d in departments)
+              if (ids.contains(d.id)) departmentFor(p.type, d.id) ?? d
+          ]
+        : [
+            for (final d in departments)
+              if (d.id == only) departmentFor(p.type, d.id) ?? d
+          ];
     for (final dept in queue) {
       // الوقف بين الأقسام: ما نبدأ قسمًا جديدًا بعد ضغط «وقف».
       if (shouldStop != null && shouldStop()) break;
@@ -798,7 +848,13 @@ class StudioEngine {
 }
 
 /// مخرجات تجريبية بلا مفتاح — عشان الواحد يشوف الشكل ويمشي على الخمسة.
+/// النسخة التجريبية تحكي نوع المشروع أيضًا: أداة لا تُعطى وثيقة تصميم لعبة.
 String demoOutput(Department d, Project p) {
+  if (p.type == ProjectType.game) return _demoGame(d, p);
+  return _demoProduct(d, p);
+}
+
+String _demoGame(Department d, Project p) {
   // l10n:content
   final title = p.title.isEmpty ? 'لعبة بلا اسم' : p.title;
   // l10n:content
@@ -970,6 +1026,188 @@ $title — short rounds, one clear goal, no clutter.
 
 ## بصراحة
 جلب التنزيلات والحملات مسؤوليتك أنت، لا الوكيل. فالوكيل يجهّز النص والخطة، ولا يجلب مشتركين.''';
+  }
+  return '';
+}
+
+/// النسخة التجريبية للتطبيق والأداة: شاشات ومهمة، لا حلقة لعب.
+String _demoProduct(Department d, Project p) {
+  final isTool = p.type == ProjectType.tool;
+  // l10n:content
+  final title = p.title.isEmpty ? (isTool ? 'أداة بلا اسم' : 'تطبيق بلا اسم') : p.title;
+  // l10n:content
+  final idea = p.idea.isEmpty ? (isTool ? 'مهمة الأداة' : 'فكرة التطبيق') : p.idea;
+  // l10n:content
+  final kindName = isTool ? 'أداة' : 'تطبيق';
+  switch (d.id) {
+    case 'design':
+      // l10n:content
+      return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
+
+# وثيقة تصميم $kindName: $title
+
+## الفكرة بجملة
+$idea
+
+## المستخدم والمهمة
+مستخدم يفتح ال$kindName ليقضي مهمة واحدة، ويقفلها وقد أنجزها. لا وقت يُضاع في استكشاف واجهة.
+
+## الشاشات
+- شاشة رئيسية: المدخلات في الأعلى، والنتيجة في الوسط، وزر واحد أساسي.
+- شاشة نتيجة/تفاصيل: ما أنجزه، وما يمكن فعله بعده.
+- شاشة إعدادات قصيرة: اللغة، والنسخ الاحتياطي، والحذف.
+
+## التدفّق
+فتح ← إدخال ← نتيجة فورية ← حفظ محلي ← رجوع. ثلاث ضغطات كحد أقصى للمهمة الواحدة.
+
+## حدود
+- لا حسابات ولا شبكة في النسخة الأولى.
+- تُحفظ البيانات محليًّا على الجهاز.
+
+## ما يُترك لصاحب المشروع
+الاسم، والأيقونة، والسعر، والذوق النهائي.''';
+    case 'code':
+      // l10n:content
+      return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
+
+# هيكل مشروع Flutter: $title
+
+- pubspec.yaml — مشروع Flutter عادي بلا حزم خارجية
+- lib/main.dart — الشاشة الرئيسية والتدفّق
+- lib/data.dart — التخزين المحلي
+- test/data_test.dart — اختبار المنطق
+
+## main.dart (مختصر)
+```dart
+import 'package:flutter/material.dart';
+
+void main() => runApp(const MaterialApp(home: HomePage()));
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _input = TextEditingController();
+  String _result = '';
+
+  void _run() => setState(() => _result = _input.text.trim().isEmpty
+      ? 'أدخل قيمة أولًا'
+      : 'النتيجة: \${_input.text.trim()}');
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('$title')),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(children: [
+          TextField(controller: _input, decoration: const InputDecoration(labelText: 'المدخل')),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: _run, child: const Text('نفّذ')),
+          const SizedBox(height: 16),
+          Text(_result),
+        ]),
+      ),
+    );
+  }
+}
+```
+
+## التشغيل
+`flutter create .` داخل المجلد ثم `flutter run`. شاشة واحدة، وحفظ محلي، بلا حزم.''';
+    case 'art':
+      // l10n:content
+      return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
+
+# هوية الواجهة: $title
+
+## ثلاث كلمات
+هادئ، واضح، عملي.
+
+## لوحة الألوان
+- #0B0F14 خلفية
+- #141A21 سطح
+- #E6EDF3 نص
+- #2EA043 تمييز
+
+## الخط
+خط عربي واحد بوزنين: ١٦ للنص، و٢٠ للعناوين. أرقام لاتينية للقيم.
+
+## أيقونة ال$kindName
+مربّع بزوايا دائرية ٢٢٪، خلفية داكنة، ورمز واحد فقط في الوسط بلا نص.
+
+## قواعد الشاشة
+هوامش ١٦، زوايا ١٢، زر أساسي بعرض الشاشة وارتفاع ٤٨، وتباين نص لا يقل عن ٤.٥:١.
+
+## لقطات المتجر
+1. الشاشة الرئيسية بمدخلات حقيقية.
+2. النتيجة بعد الإدخال.
+3. الشاشة الثانية (التفاصيل) بلا بيانات وهمية.
+
+## بصراحة
+الأصول الجاهزة والواجهات قوية، والرسم من الصفر ضعيف — وال$kindName لا يحتاج رسمًا أصلًا.''';
+    case 'audio':
+      // l10n:content
+      return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
+
+# الصوت: $title
+
+## القرار
+${isTool ? 'الأداة لا تحتاج صوتًا. الصمت هو الافتراضي الصحيح، وأي صوت هنا زيادة لا قيمة لها.' : 'التطبيق يحتاج صوتًا واحدًا فقط: تأكيد عند نجاح المهمة، ولا موسيقى في الخلفية.'}
+
+## إن أردت صوتًا اختياريًّا
+- نجاح المهمة ← نقرة صاعدة قصيرة ← Kenney Audio (CC0)
+- خطأ في الإدخال ← نقرة منخفضة ← Kenney Audio (CC0)
+
+## الاهتزاز
+اهتزاز خفيف عند النجاح، ولا اهتزاز عند الخطأ.
+
+## بصراحة
+المصادر CC0 مجانية، وأي موسيقى خلفية في $kindName تُغلق من أول أسبوع.''';
+    case 'quality':
+      // l10n:content
+      return '''نسخة تجريبية — بلا مفتاح. هذه مخرجات محلية وليست من مزوّد.
+
+# الإنتاج: $title
+
+## جدول المراحل
+| المرحلة | المدة | المخرج |
+| --- | --- | --- |
+| الشاشة والمهمة | ٢ يوم | الشاشة الرئيسية تعمل |
+| الحفظ والتحقق | ٢ يوم | بيانات محفوظة ورسائل خطأ واضحة |
+| الهوية والإصدار | ١ يوم | أيقونة ونص متجر |
+| فحص وإصلاح | ١ يوم | نسخة قابلة للنشر |
+
+## فحص الجودة (١٢ بند)
+1. ال$kindName يفتح بلا انهيار.
+2. المهمة تُنجز بثلاث ضغطات كحد أقصى.
+3. الإدخال الفارغ يعطي رسالة واضحة لا شاشة بيضاء.
+4. البيانات تبقى بعد إغلاق ال$kindName.
+5. لا صلاحيات غير مستخدمة في البيان.
+6. النص العربي مقروء بلا قطع.
+7. الشاشة تعمل على ٦ بوصة و٦.٧ بوصة.
+8. لا يوجد زر لا يؤدي إلى شيء.
+9. الحالة الفارغة لها نص.
+10. العمل بلا شبكة لا يعطّل شيئًا.
+11. لا أخطاء في سجل النظام.
+12. نسخة موقّعة وجاهزة للرفع.
+
+## نص المتجر (عربي)
+$title — $kindName ينجز مهمة واحدة بسرعة، بلا تعقيد وبلا حساب.
+
+## نص المتجر (English)
+$title — one job, done fast. No clutter, no account.
+
+## أفكار للنمو
+1. مشاركة النتيجة كصورة من داخل ال$kindName.
+2. صفحة واحدة تشرح المهمة في ثلاث خطوات.
+3. دعوة أول مئة مستخدم من مجموعة واحدة يخدمها ال$kindName فعلًا.
+
+## بصراحة
+جلب التنزيلات والحملات مسؤوليتك أنت، لا الوكيل.''';
   }
   return '';
 }

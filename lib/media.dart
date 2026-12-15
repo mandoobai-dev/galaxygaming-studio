@@ -37,7 +37,7 @@ const Map<String, String> deptAccepts = {
   // l10n:data
   'quality': 'لقطات شاشة أو ملاحظات',
   // l10n:data
-  'shared': 'ورقة الأسلوب والصورة المرجعية',
+  'shared': 'ورقة الشكل والصور المرجعية',
 };
 
 const Map<String, List<String>> _deptKinds = {

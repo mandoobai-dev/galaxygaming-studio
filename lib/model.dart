@@ -197,20 +197,16 @@ extension ProjectTypeInfo on ProjectType {
           'نوع المشروع: لعبة جوال. الحلقة الأساسية هي اللعب، والفن والصوت جزء من التجربة.',
         ProjectType.app =>
           // l10n:content
-          'نوع المشروع: تطبيق جوال. الهدف خدمة وظيفة محددة للمستخدم، ولا يشترط فن ولا صوت.',
+          'نوع المشروع: تطبيق جوال. الهدف خدمة وظيفة محددة للمستخدم: شاشات وتدفّق وحفظ بيانات. '
+              'لا حلقة لعب ولا مراحل ولا نقاط — أي مخرج فيه لعبة مرفوض.',
         ProjectType.tool =>
           // l10n:content
-          'نوع المشروع: أداة جوال. الهدف إنجاز مهمة سريعة بدقة، والواجهة عملية لا استعراضية.',
+          'نوع المشروع: أداة جوال. الهدف إنجاز مهمة واحدة بدقة: مدخلات، ومخرجات، وتحقق من الإدخال. '
+              'الواجهة عملية لا استعراضية، ولا حلقة لعب ولا مراحل.',
       };
-  /// الأقسام التي تعمل افتراضيًا لهذا النوع.
-  List<String> get defaultDepartments => switch (this) {
-        ProjectType.game => departmentOrder,
-        ProjectType.app || ProjectType.tool => const [
-            'design',
-            'code',
-            'quality'
-          ],
-      };
+  /// الأقسام التي تعمل لهذا النوع. الخمسة هي هي في كل نوع — التغيير في ما
+  /// يُطلب من كل قسم، لا في عدد الأقسام.
+  List<String> get defaultDepartments => departmentOrder;
 }
 
 /// إعداد GitHub: التوكن واسم المستودع على تلفونه.
@@ -846,6 +842,7 @@ class Project {
   bool get finished => doneCount == stages.length;
 
   Project withStage(StageRun run) => Project(
+        type: type,
         id: id,
         title: title,
         idea: idea,
@@ -872,6 +869,7 @@ class Project {
       [for (final f in files) if (f.deptId == deptId) f];
 
   Project withFile(DeptFile f) => Project(
+        type: type,
         id: id,
         title: title,
         idea: idea,
@@ -886,6 +884,7 @@ class Project {
       );
 
   Project withoutFile(String fileId) => Project(
+        type: type,
         id: id,
         title: title,
         idea: idea,
@@ -900,6 +899,7 @@ class Project {
       );
 
   Project withManifest(ProjectManifest m) => Project(
+        type: type,
         id: id,
         title: title,
         idea: idea,
@@ -916,6 +916,7 @@ class Project {
   Project withReview(ReviewRound r) {
     final list = [...reviews, r];
     return Project(
+      type: type,
       id: id,
       title: title,
       idea: idea,
@@ -930,6 +931,7 @@ class Project {
   }
 
   Project withStyleSheet(String text) => Project(
+        type: type,
         id: id,
         title: title,
         idea: idea,
@@ -942,6 +944,7 @@ class Project {
       );
 
   Project withDirection(String deptId, String text) => Project(
+        type: type,
         id: id,
         title: title,
         idea: idea,
@@ -971,6 +974,7 @@ class Project {
   Project withVersion(ProjectVersion v) {
     final list = [...versions, v];
     return Project(
+      type: type,
       id: id,
       title: title,
       idea: idea,
@@ -987,6 +991,7 @@ class Project {
 
   /// السابق لنسخة محفوظة: مخرجاتها بترجع، وأي قسم ما كان منجز فيها بيرجع فاضي.
   Project restore(ProjectVersion v) => Project(
+        type: type,
         id: id,
         title: title,
         idea: idea,
@@ -1013,6 +1018,7 @@ class Project {
 
   /// ياسترجاع المشروع لكل الأقسام بالانتظار وبيمسح المخرجات.
   Project cleared() => Project(
+        type: type,
         id: id,
         title: title,
         idea: idea,
