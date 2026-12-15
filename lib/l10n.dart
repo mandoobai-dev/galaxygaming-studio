@@ -177,8 +177,8 @@ const Map<String, String> enStrings = {
       'This model becomes the code department provider instead of the default.',
   'مجاني بلا بطاقة. حده الأساسي عدد الرموز في الدقيقة.':
       'Free, no card. Its main limit is tokens per minute.',
-  'سياق ٦٥ ألف رمز على الطبقة المجانية — الأكبر هنا، ويناسب قسم البرمجة.':
-      'A 65k-token context on the free tier — the largest here, and it suits the code department.',
+  'سياق ٦٥ ألف رمز. لا طبقة مجانية دائمة: الوصول التجريبي يشترط وسيلة دفع موثّقة، بخلاف Groq. يناسب قسم البرمجة.':
+      '65K-token context. No permanent free tier: trial access requires a verified payment method, unlike Groq. It suits the code department.',
   'dart analyze رفض الكود — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.':
       'dart analyze rejected the code — the errors went to the code department to fix, then I rebuild.',
   'لا يوجد مزوّد جاهز لقسم البرمجة، فلا أستطيع إصلاح الأخطاء تلقائيًا.':
