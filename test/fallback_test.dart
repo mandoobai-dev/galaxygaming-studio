@@ -8,8 +8,9 @@ import 'package:game_studio/model.dart';
 import 'package:game_studio/net.dart';
 
 class _Fake implements Transport {
-  _Fake(this.statusFor);
+  _Fake(this.statusFor, {this.errorBody = ''});
   final Map<String, int> statusFor;
+  final String errorBody;
   final List<String> urls = [];
 
   int _status(String url) {
@@ -38,7 +39,11 @@ class _Fake implements Transport {
     urls.add(u);
     final s = _status(u);
     if (s != 200) {
-      return HttpResult(s, '{"error":{"message":"rate limited"}}');
+      return HttpResult(
+          s,
+          errorBody.isEmpty
+              ? '{"error":{"message":"rate limited"}}'
+              : errorBody);
     }
     return HttpResult(200, _body(u));
   }
@@ -146,5 +151,67 @@ void main() {
     final chain = StudioSettings.defaults().fallbackChain;
     final usable = chain.where((f) => f.usable).map((f) => f.name).toList();
     expect(usable, ['OVH AI Endpoints']);
+  });
+
+  test('موديل مسحوب 410: ينتقل للمزوّد التالي بدل إعادة المحاولة', () async {
+    final t = _Fake({'api.groq.com': 410});
+    final res = await completeWithFallback(
+        t, _primary(), _project(), 'sys', 'user',
+        wait: (_) async {});
+    expect(res.text, contains('ovh.net'));
+    expect(t.urls.where((u) => u.contains('api.groq.com')).length, 1,
+        reason: '410 لا يُعاد');
+  });
+
+  test('403 مع 5035 (موديل محجوب على الحساب): ينتقل للتالي', () async {
+    final t = _Fake({'api.groq.com': 403},
+        errorBody: '{"errors":[{"code":5035,"message":"model blocked"}]}');
+    final res = await completeWithFallback(
+        t, _primary(), _project(), 'sys', 'user',
+        wait: (_) async {});
+    expect(res.text, contains('ovh.net'));
+  });
+
+  test('خطأ حقيقي (401) لا يبدّل المزوّد', () async {
+    final t = _Fake({'api.groq.com': 401});
+    expect(
+      () => completeWithFallback(t, _primary(), _project(), 'sys', 'user',
+          wait: (_) async {}),
+      throwsA(predicate((e) => e.toString().contains('المفتاح'))),
+    );
+    expect(t.urls.length, 1);
+  });
+
+  test('التوزيع الافتراضي: خمسة أقسام على ثلاثة موديلات مجانية', () {
+    final seen = {for (final d in departmentOrder) d: defaultGroqModelFor(d)};
+    expect(seen.values.toSet().length, 3, reason: 'ثلاثة موديلات لا واحد');
+    for (final m in seen.values) {
+      expect(groqFreeModels.contains(m), isTrue, reason: m);
+    }
+    // كل موديل يحمل حصته: لا موديل يحمل الأقسام الخمسة
+    expect(seen.values.where((m) => m == 'openai/gpt-oss-120b').length, 2);
+    expect(seen.values.where((m) => m == 'openai/gpt-oss-20b').length, 2);
+    expect(seen.values.where((m) => m == 'qwen/qwen3.8-27b').length, 1);
+  });
+
+  test('موديلات Enterprise لا تُعرض ولا تُقترح', () {
+    expect(isEnterpriseOnlyModel('llama-3.3-70b-versatile'), isTrue);
+    expect(isEnterpriseOnlyModel('llama-3.1-8b-instant'), isTrue);
+    for (final m in groqFreeModels) {
+      expect(isEnterpriseOnlyModel(m), isFalse, reason: m);
+    }
+  });
+
+  test('اختيار المستخدم للموديل يغلب الافتراضي', () {
+    final s = StudioSettings.defaults().copyWith(
+      deptModel: {'code': 'openai/gpt-oss-20b'},
+    );
+    expect(s.modelFor('code', 'x', 'https://api.groq.com/openai/v1'),
+        'openai/gpt-oss-20b');
+    expect(s.modelFor('art', 'x', 'https://api.groq.com/openai/v1'),
+        defaultGroqModelFor('art'));
+    // غير Groq: يبقى ما كتبه
+    expect(s.modelFor('art', 'my-model', 'https://api.openai.com/v1'),
+        'my-model');
   });
 }

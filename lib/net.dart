@@ -162,12 +162,27 @@ String plainProviderError(int status) {
   }
   if (status == 402) return tr('المزوّد يطلب رصيدًا — انتهى الرصيد أو رُفضت البطاقة.');
   if (status == 404) return tr('الموديل أو العنوان غير موجود. راجع اسم الموديل.');
+  if (status == 410) {
+    return tr('المزوّد سحب هذا الموديل (410) — لم يبقَ متاحًا، فلا فائدة من إعادة المحاولة. اختر موديلًا آخر.');
+  }
   if (status == 413) return tr('الطلب أكبر من المسموح. أزل ملفًا أو اختصر التوجيه.');
   if (status == 429) {
     return tr('انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ من عدد الطلبات. أعد المحاولة بعد قليل أو غيّر المزوّد.');
   }
   if (status >= 500) return tr('خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.');
   return tr('لم ينجح الطلب عند المزوّد.');
+}
+
+/// هل الرفض يعني «هذا المزوّد لا يستطيع خدمة هذا الطلب» لا «انقطاع مؤقت»؟
+/// 410 موديل مسحوب، و5028/5035 عند Cloudflare تعني موديلًا متقاعدًا أو محجوبًا
+/// على الحساب. هذه لا تُعاد، بل يُنتقل إلى المزوّد التالي مباشرة.
+bool providerCannotServe(Object e) {
+  final msg = e.toString().toLowerCase();
+  final raw = e is ApiException ? e.raw.toLowerCase() : '';
+  final all = '$msg $raw';
+  return all.contains('410') ||
+      all.contains('5028') ||
+      all.contains('5035');
 }
 
 class ApiException implements Exception {

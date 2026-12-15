@@ -230,7 +230,9 @@ Future<Completion> completeWithFallback(
     return await completeLong(transport, primary, system, user,
         media: media, arabicContinue: arabicContinue, wait: wait);
   } catch (e) {
-    if (!isRateLimited(e)) rethrow;
+    // 429 يعني «مضغوط الآن»، و410/5028/5035 تعني «لا يستطيع خدمة هذا الطلب».
+    // الاثنان ينتقلان إلى المزوّد التالي؛ أي خطأ آخر يبقى خطأه.
+    if (!isRateLimited(e) && !providerCannotServe(e)) rethrow;
     final ready = p.fallbackOn
         ? (chain ?? p.fallbackChain).where((f) => f.usable).toList()
         : const <FallbackProvider>[];

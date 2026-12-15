@@ -52,6 +52,7 @@ class _SettingsPageState extends State<SettingsPage> {
   String _lang = 'ar';
   List<CustomProvider> _customs = [];
   Map<String, String> _customAssign = {};
+  Map<String, String> _deptModel = {};
 
   @override
   void didChangeDependencies() {
@@ -82,6 +83,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _lang = s.language;
     _customs = List<CustomProvider>.from(s.customs);
     _customAssign = Map<String, String>.from(s.customAssignment);
+    _deptModel = Map<String, String>.from(s.deptModel);
     _loadLock();
   }
 
@@ -239,9 +241,13 @@ class _SettingsPageState extends State<SettingsPage> {
     final cfg = _config(k);
     setState(() => _checking.add(k));
     try {
-      final models = await fetchModels(IoTransport(), cfg);
+      final all = await fetchModels(IoTransport(), cfg);
+      // لا نعرض موديلًا لا يستطيع مفتاح مجاني نداءه — ولا نقترحه عليه.
+      final models =
+          all.where((m) => !isEnterpriseOnlyModel(m)).toList(growable: false);
       if (!mounted) return;
       setState(() => _checking.remove(k));
+      final hidden = all.length - models.length;
       final picked = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -250,7 +256,25 @@ class _SettingsPageState extends State<SettingsPage> {
           content: SizedBox(
             width: double.maxFinite,
             height: 360,
-            child: ListView.builder(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hidden > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                        tr('أُخفيت $hidden موديلات لا يعمل بها مفتاح مجاني (Enterprise).'),
+                        style: const TextStyle(fontSize: 11, color: kAmber)),
+                  ),
+                if (isEnterpriseOnlyModel(cfg.modelOrDefault))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                        tr('الموديل المكتوب حاليًّا (${cfg.modelOrDefault}) لا يعمل بمفتاح مجاني — اختر من القائمة.'),
+                        style: const TextStyle(fontSize: 11, color: kRed)),
+                  ),
+                Expanded(
+                  child: ListView.builder(
               itemCount: models.length,
               itemBuilder: (c, i) => ListTile(
                 dense: true,
@@ -260,6 +284,9 @@ class _SettingsPageState extends State<SettingsPage> {
                     : null,
                 onTap: () => Navigator.pop(ctx, models[i]),
               ),
+                  ),
+                ),
+              ],
             ),
           ),
           actions: [
@@ -641,6 +668,7 @@ class _SettingsPageState extends State<SettingsPage> {
       cfToken: _cfToken.text.trim(),
       cfAccount: _cfAccount.text.trim(),
       zaiKey: _zaiKey.text.trim(),
+      deptModel: _deptModel,
     ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -762,9 +790,52 @@ class _SettingsPageState extends State<SettingsPage> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text(tr(d.name),
-                      style: const TextStyle(
-                          fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr(d.name),
+                          style: const TextStyle(
+                              fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      if (app.settings
+                          .providerFor(d.id)
+                          .baseOrDefault
+                          .toLowerCase()
+                          .contains('api.groq.com'))
+                        InkWell(
+                          onTap: () async {
+                            final picked = await showMenu<String>(
+                              context: context,
+                              items: [
+                                for (final m in groqFreeModels)
+                                  PopupMenuItem(
+                                      value: m,
+                                      child: Text(m,
+                                          style: const TextStyle(
+                                              fontSize: 12.5))),
+                                PopupMenuItem(
+                                    value: 'default',
+                                    child: Text(tr('الافتراضي'),
+                                        style:
+                                            const TextStyle(fontSize: 12))),
+                              ],
+                            );
+                            if (picked == null || !mounted) return;
+                            setState(() {
+                              if (picked == 'default') {
+                                _deptModel.remove(d.id);
+                              } else {
+                                _deptModel[d.id] = picked;
+                              }
+                            });
+                          },
+                          child: Text(
+                            tr('الموديل: ${_deptModel[d.id] ?? defaultGroqModelFor(d.id)}'),
+                            style: const TextStyle(
+                                fontSize: 10.5, color: kAccent),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
                 PopupMenuButton<String>(
                   color: kCard,

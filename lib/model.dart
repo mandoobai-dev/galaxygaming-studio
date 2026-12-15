@@ -462,6 +462,32 @@ class CustomProvider {
       );
 }
 
+/// الموديلات المجانية الثلاثة على Groq — كل واحد له ١٠٠ طلب يوميًّا مستقلّة.
+const List<String> groqFreeModels = [
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'qwen/qwen3.8-27b',
+];
+
+/// موديلات لا يستطيع مفتاح مجاني نداءها (Enterprise) — لا تُعرض ولا تُقترح.
+const List<String> enterpriseOnlyModels = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+];
+
+bool isEnterpriseOnlyModel(String id) =>
+    enterpriseOnlyModels.contains(id.trim());
+
+/// التوزيع الافتراضي: كل موديل يحمل قدرًا محدودًا، فلا يحمل موديل واحد الأقسام الخمسة.
+String defaultGroqModelFor(String deptId) => switch (deptId) {
+      'design' => 'openai/gpt-oss-120b',
+      'code' => 'openai/gpt-oss-120b',
+      'art' => 'openai/gpt-oss-20b',
+      'audio' => 'openai/gpt-oss-20b',
+      'quality' => 'qwen/qwen3.8-27b',
+      _ => 'openai/gpt-oss-20b',
+    };
+
 class StudioSettings {
   final Map<ProviderKind, ProviderConfig> providers;
   final Map<String, ProviderKind> assignment;
@@ -491,6 +517,9 @@ class StudioSettings {
   /// مفتاح Z.AI GLM.
   final String zaiKey;
 
+  /// قسم ← موديل Groq الذي يستخدمه. الفارغ = التوزيع الافتراضي.
+  final Map<String, String> deptModel;
+
   StudioSettings({
     required this.providers,
     required this.assignment,
@@ -503,6 +532,7 @@ class StudioSettings {
     this.cfToken = '',
     this.cfAccount = '',
     this.zaiKey = '',
+    this.deptModel = const {},
   });
 
   /// معرّف حساب Cloudflare: يقبل ٣٢ حرفًا سادس عشريًّا أو عنوانًا كاملًا.
@@ -535,6 +565,16 @@ class StudioSettings {
         },
       );
 
+  /// الموديل الفعلي للقسم: ما اختاره هو، وإلا التوزيع الافتراضي على موديلات
+  /// Groq المجانية — وكل موديل يحمل حصته اليومية وحدها.
+  String modelFor(String deptId, String written, String baseUrl) {
+    final chosen = (deptModel[deptId] ?? '').trim();
+    if (chosen.isNotEmpty) return chosen;
+    final base = baseUrl.toLowerCase();
+    if (base.contains('api.groq.com')) return defaultGroqModelFor(deptId);
+    return written;
+  }
+
   /// المزوّد الفعلي للقسم: موديله الخاص إذا اختار واحد، وإلا المزوّد المحدد.
   ProviderConfig providerFor(String deptId) {
     final customId = customAssignment[deptId];
@@ -544,7 +584,7 @@ class StudioSettings {
           return ProviderConfig(
             kind: ProviderKind.custom,
             apiKey: c.apiKey,
-            model: c.model,
+            model: modelFor(deptId, c.model, c.baseUrl),
             baseUrl: c.baseUrl,
             dailyCap: c.dailyCap,
             label: c.name,
@@ -604,6 +644,7 @@ class StudioSettings {
     String? cfToken,
     String? cfAccount,
     String? zaiKey,
+    Map<String, String>? deptModel,
   }) =>
       StudioSettings(
         providers: providers ?? this.providers,
@@ -617,6 +658,7 @@ class StudioSettings {
         cfToken: cfToken ?? this.cfToken,
         cfAccount: cfAccount ?? this.cfAccount,
         zaiKey: zaiKey ?? this.zaiKey,
+        deptModel: deptModel ?? this.deptModel,
       );
 
   Map<String, dynamic> toJson() => {
@@ -676,6 +718,10 @@ class StudioSettings {
       cfToken: (j['cfToken'] ?? '') as String,
       cfAccount: (j['cfAccount'] ?? '') as String,
       zaiKey: (j['zaiKey'] ?? '') as String,
+      deptModel: {
+        for (final e in ((j['deptModel'] ?? const {}) as Map).entries)
+          e.key.toString(): e.value.toString(),
+      },
     );
   }
 }

@@ -77,6 +77,8 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'المزوّد سحب هذا الموديل (410) — لم يبقَ متاحًا، فلا فائدة من إعادة المحاولة. اختر موديلًا آخر.': 'The provider retired this model (410) — it is no longer available, so retrying is pointless. Pick another model.',
+  'الافتراضي': 'Default',
   'مفاتيح الاحتياط': 'Fallback keys',
   'تُستعمل تلقائيًّا بعد أن يرد مزوّدك بـ429، بلا أي إعداد آخر. اتركها فارغة إن لم تردها.': 'Used automatically after your provider answers 429, with no other setup. Leave them empty if you do not want them.',
   'مفتاح Cloudflare (API token)': 'Cloudflare API token',
@@ -724,6 +726,9 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'أُخفيت «» موديلات لا يعمل بها مفتاح مجاني (Enterprise).': '«1» models that a free key cannot call (Enterprise) were hidden.',
+  'الموديل المكتوب حاليًّا («») لا يعمل بمفتاح مجاني — اختر من القائمة.': 'The model you typed («1») does not work with a free key — pick one from the list.',
+  'الموديل: «»': 'Model: «1»',
   'تم على «»': 'Done on «1»',
   'بناء «» · «»': 'Build «1» · «2»',
   'قسم «»: «»': 'Department «1»: «2»',
