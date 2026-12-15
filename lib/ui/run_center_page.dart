@@ -8,6 +8,7 @@ import '../github.dart';
 import '../l10n.dart';
 import '../model.dart';
 import '../net.dart';
+import '../security.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'onboarding_page.dart' show PrivacyLine;
@@ -271,7 +272,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
         _buildMsg = gate ??
             (url == null
                 ? tr('نجح البناء، لكني لم أجد ملف APK في الإصدار. افتح التشغيل على GitHub.')
-                : tr('تمّ — ملف APK جاهز.'));
+                : tr('تم بناء ملف APK — نزّله وجرّبه على جهازك.'));
       });
       return;
     }
@@ -329,24 +330,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
   }
 
   /// البناء شيء والجودة شيء آخر: هذا السطر يقول أي واحد صار فعلًا.
-  String _qualityNote() {
-    if (_buildPhase != 'done') return '';
-    final q = _p.stages.firstWhere((s) => s.deptId == 'quality');
-    if (q.status == StageStatus.pending) {
-      return tr('انبنى الـAPK، والجودة لم تراجعه — البناء ليس دليل جودة.');
-    }
-    if (q.status == StageStatus.failed) {
-      return tr('انبنى الـAPK، لكن قسم الجودة فشل — فلا مراجعة لهذا البناء.');
-    }
-    if (q.status == StageStatus.running) {
-      return tr('قسم الجودة قيد التشغيل على هذا البناء.');
-    }
-    final rounds = _p.reviews.length;
-    if (rounds == 0) {
-      return tr('انبنى الـAPK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا البناء.');
-    }
-    return tr('انبنى الـAPK، والجودة راجعته في $rounds جولة — راجع الملاحظات قبل ما تعتبره جاهزًا.');
-  }
+  String _qualityNote() => _buildPhase == 'done' ? qualityStateLine(_p) : '';
 
   @override
   Widget build(BuildContext context) {
@@ -442,6 +426,10 @@ class _RunCenterPageState extends State<RunCenterPage> {
                 if (s.status == StageStatus.failed) s
             ],
             qualityNote: _qualityNote(),
+            secrets: [
+              for (final c in AppScope.of(context).settings.providers.values)
+                c.apiKey
+            ],
           ),
         ],
       ),
@@ -609,6 +597,9 @@ class _ResultCard extends StatelessWidget {
   /// حالة الجودة بعد البناء: راجع أو لا.
   final String qualityNote;
 
+  /// مفاتيح المزوّدين — تُخفى قبل عرض أي نص أصلي منهم.
+  final List<String> secrets;
+
   const _ResultCard({
     required this.doneCount,
     required this.totalCount,
@@ -624,6 +615,7 @@ class _ResultCard extends StatelessWidget {
     required this.onCopyLog,
     this.failedStages = const [],
     this.qualityNote = '',
+    this.secrets = const [],
   });
 
   @override
@@ -632,7 +624,7 @@ class _ResultCard extends StatelessWidget {
       'commit' => (kAccent, tr('يكتب الكود')),
       'queued' => (kAccent, tr('بالانتظار')),
       'building' => (kAccent, tr('يبني')),
-      'done' => (kGreen, tr('انتهى')),
+      'done' => (kGreen, tr('تم بناء ملف APK')),
       'broken' || 'failed' || 'norun' => (kRed, tr('فشل')),
       'off' => (kAmber, tr('بانتظار الإعداد')),
       _ => (const Color(0xFF5B6673), tr('ما بدأ')),
@@ -713,7 +705,7 @@ class _ResultCard extends StatelessWidget {
               if (s.errorRaw.trim().isNotEmpty) ...[
                 const SizedBox(height: 4),
                 SelectableText(
-                  s.errorRaw.trim(),
+                  redactSecrets(s.errorRaw.trim(), secrets: secrets),
                   style: const TextStyle(
                       fontSize: 10, color: Color(0xFF8B98A5), height: 1.5),
                 ),

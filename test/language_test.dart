@@ -98,4 +98,53 @@ void main() {
       expect(Project.create('آلة حاسبة', 'A calculator').arabicUi, isTrue);
     });
   });
+
+  group('حالة الجودة بعد البناء', () {
+    Project withCode(String code) => Project.create('Calc', 'A calculator')
+        .withStage(StageRun(
+            deptId: 'code', status: StageStatus.done, output: code))
+        .withStage(const StageRun(
+            deptId: 'quality', status: StageStatus.done, output: 'خطة'));
+
+    Project withReview(Project p, String seen) => p.withReview(ReviewRound(
+          n: 1,
+          at: DateTime.fromMillisecondsSinceEpoch(0),
+          notes: const {'code': 'ملاحظة'},
+          before: const {'code': 'قديم'},
+          after: {'code': seen},
+        ));
+
+    test('الجودة ما اشتغلت: البناء ليس دليل جودة', () {
+      final p = Project.create('Calc', 'A calculator').withStage(StageRun(
+          deptId: 'code', status: StageStatus.done, output: 'void main() {}'));
+      final line = qualityStateLine(p);
+      expect(line, contains('لم تراجعه'));
+      expect(line, contains('تم بناء ملف APK'));
+    });
+
+    test('جولة على كود قديم ما بتنحسب لهذا البناء', () {
+      final p = withReview(withCode('void main() {}'), 'void main() { old }');
+      expect(qualityStateLine(p), contains('بلا جولة مراجعة على هذا الكود'));
+    });
+
+    test('جولة على نفس الكود بتنحسب', () {
+      final p = withReview(withCode('void main() {}'), 'void main() {}');
+      final line = qualityStateLine(p);
+      expect(line, contains('راجعته في الجولة 1'));
+      expect(line.contains('بلا جولة مراجعة'), isFalse);
+    });
+
+    test('قسم الجودة فاشل: ما في مراجعة', () {
+      final p = Project.create('Calc', 'A calculator')
+          .withStage(const StageRun(
+              deptId: 'quality', status: StageStatus.failed, error: 'فشل'));
+      expect(qualityStateLine(p), contains('قسم الجودة فشل'));
+    });
+
+    test('الجودة قيد التشغيل: بتقال بصراحة', () {
+      final p = Project.create('Calc', 'A calculator').withStage(
+          const StageRun(deptId: 'quality', status: StageStatus.running));
+      expect(qualityStateLine(p), contains('قيد التشغيل'));
+    });
+  });
 }

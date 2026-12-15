@@ -35,6 +35,9 @@ class _Fake implements Transport {
   /// رمز رد المزوّدين — 401 يجرّب بطاقة الفشل وسبب التوقف.
   int providerStatus = 200;
 
+  /// جسم رسالة الخطأ — يجرّب إخفاء المفتاح قبل العرض.
+  String providerErrorBody = '{"error":{"message":"bad key for this model"}}';
+
   String? _match(String url) {
     String? best;
     for (final k in replies.keys) {
@@ -63,8 +66,7 @@ class _Fake implements Transport {
     }
     providerCalls++;
     if (providerStatus != 200) {
-      return HttpResult(
-          providerStatus, '{"error":{"message":"bad key for this model"}}');
+      return HttpResult(providerStatus, providerErrorBody);
     }
     if (url.contains('anthropic')) {
       // قسم البرمجة لازم يرجّع بلوك dart، وإلا البناء يرفض ويقول السبب.
@@ -319,10 +321,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('شغّل الكل'));
     await tester.pumpAndSettle();
-    expect(find.text('تمّ — ملف APK جاهز.'), findsOneWidget);
+    expect(find.text('تم بناء ملف APK — نزّله وجرّبه على جهازك.'), findsOneWidget);
+    expect(find.text('تم بناء ملف APK'), findsOneWidget);
     expect(
         find.text(
-            'انبنى الـAPK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا البناء.'),
+            'تم بناء ملف APK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا الكود.'),
         findsOneWidget);
   });
 
@@ -342,6 +345,26 @@ void main() {
     expect(find.text('سبب التوقف'), findsOneWidget);
     expect(find.textContaining('المفتاح غير صحيح'), findsOneWidget);
     expect(find.textContaining('bad key for this model'), findsOneWidget);
+  });
+
+  testWidgets('مفتاح المزوّد ما بينعرض في النص الأصلي بمركز التشغيل', (tester) async {
+    _phone(tester);
+    final state = await _state();
+    final fake = _Fake()
+      ..providerStatus = 401
+      ..providerErrorBody =
+          '{"error":{"message":"Incorrect API key provided: sk-test-1234567890"}}';
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: state.projects.first,
+            transport: fake,
+            poll: Duration.zero)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('شغّل الكل'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('sk-test-1234567890'), findsNothing);
+    expect(find.textContaining('•••'), findsWidgets);
   });
 
   testWidgets('زر «شغّل الكل» يشغّل الأقسام الخمسة ويبني الـAPK ويعرض الرابط وزر التنزيل',
@@ -367,7 +390,8 @@ void main() {
     expect(find.text('انتهى'), findsWidgets);
     // البناء مرّ على GitHub وانتهى برابط
     expect(fake.urls.any((u) => u.contains('/git/blobs')), isTrue);
-    expect(find.text('تمّ — ملف APK جاهز.'), findsOneWidget);
+    expect(find.text('تم بناء ملف APK — نزّله وجرّبه على جهازك.'), findsOneWidget);
+    expect(find.text('تم بناء ملف APK'), findsOneWidget);
     expect(
         find.text(
             'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/$slug-7.apk'),

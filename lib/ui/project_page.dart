@@ -16,6 +16,7 @@ import '../manifest.dart';
 import '../media.dart';
 import '../model.dart';
 import '../net.dart';
+import '../security.dart';
 import '../playpack.dart';
 import '../publish.dart';
 import '../report.dart';
@@ -1447,7 +1448,15 @@ class _StageCard extends StatelessWidget {
                   title: Text(tr('التفاصيل من المزوّد'),
                       style: TextStyle(fontSize: 11, color: kDim)),
                   children: [
-                    SelectableText(stage.errorRaw,
+                    SelectableText(
+                        redactSecrets(stage.errorRaw,
+                            secrets: [
+                              for (final c in AppScope.of(context)
+                                  .settings
+                                  .providers
+                                  .values)
+                                c.apiKey
+                            ]),
                         style: const TextStyle(
                             fontSize: 10.5,
                             color: Color(0xFF8A96A3),

@@ -300,6 +300,45 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   return b.toString();
 }
 
+/// آخر جولة مراجعة راجعت نفس مخرج البرمجة الموجود الآن.
+///
+/// جولة على كود قديم ما بتنحسب لهذا البناء: المقارنة بمحتوى مخرج قسم البرمجة،
+/// لا بعدد الجولات — عشان ما ننسب مراجعة سابقة لبناء جديد.
+ReviewRound? reviewForCurrentCode(Project p) {
+  final code = p.stages
+      .firstWhere((s) => s.deptId == 'code', orElse: () => const StageRun(deptId: 'code'))
+      .output
+      .trim();
+  if (code.isEmpty) return null;
+  for (final r in p.reviews.reversed) {
+    final seen = (r.after['code'] ?? r.before['code'] ?? '').trim();
+    if (seen.isEmpty) continue;
+    if (seen == code) return r;
+  }
+  return null;
+}
+
+/// سطر حالة الجودة بعد البناء: يقول بالضبط مين راجع ومين لا.
+/// جولة على كود قديم ما بتنحسب — والبناء وحده ما بينعرض كأنه اجتياز.
+String qualityStateLine(Project p) {
+  final q = p.stages.firstWhere((s) => s.deptId == 'quality',
+      orElse: () => const StageRun(deptId: 'quality'));
+  if (q.status == StageStatus.pending) {
+    return tr('تم بناء ملف APK، والجودة لم تراجعه — البناء ليس دليل جودة.');
+  }
+  if (q.status == StageStatus.failed) {
+    return tr('تم بناء ملف APK، لكن قسم الجودة فشل — فلا مراجعة لهذا البناء.');
+  }
+  if (q.status == StageStatus.running) {
+    return tr('قسم الجودة قيد التشغيل على هذا الكود.');
+  }
+  final review = reviewForCurrentCode(p);
+  if (review == null) {
+    return tr('تم بناء ملف APK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا الكود.');
+  }
+  return tr('تم بناء ملف APK، والجودة راجعته في الجولة ${review.n} — راجع الملاحظات قبل ما تعتبره جاهزًا.');
+}
+
 enum ChangeKind { fresh, same, changed, failed }
 
 String changeLabel(ChangeKind k) => switch (k) {

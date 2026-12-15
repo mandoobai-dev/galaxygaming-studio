@@ -848,7 +848,17 @@ class Project {
   });
 
   /// المفتاح الفعلي: المثبّت إن وُجد، وإلا اشتقاق قديم من العنوان والمعرّف.
-  String get repoSlug => slug.isNotEmpty ? slug : slugFromTitle(title, id);
+  /// يُنظَّف دائمًا قبل الاستخدام: المفتاح بيدخل مسارًا واسم ملف في سير البناء،
+  /// فلا يقبل إلا حروفًا صغيرة وأرقامًا و«-» و«_» و«.».
+  String get repoSlug {
+    final raw = slug.isNotEmpty ? slug : slugFromTitle(title, id);
+    final clean = raw
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9._-]+'), '-')
+        .replaceAll(RegExp(r'^[^a-z0-9]+|[^a-z0-9]+$'), '');
+    if (clean.length >= 2) return clean;
+    return slugFromTitle('', id);
+  }
 
   /// هل واجهة التطبيق الناتج عربية؟ 'auto' بتقرأ نص الفكرة والعنوان.
   bool get arabicUi {

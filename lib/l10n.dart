@@ -376,6 +376,12 @@ const Map<String, String> enStrings = {
   'لعبة قصيرة: جولة، ونقاط، وترقية.': 'A short game: a round, points, an upgrade.',
   'بعد البدء: لكل قسم توجيهه وملفاته، وزر «أعد بناء الكل» يمرّ على الأقسام الخمسة بالترتيب.': 'After you start: each department has its own direction and files, and "Rebuild everything" walks the five departments in order.',
   'تمّ — ملف APK جاهز.': 'Done — the APK is ready.',
+  'تم بناء ملف APK': 'Built',
+  'تم بناء ملف APK — نزّله وجرّبه على جهازك.': 'The APK is built — download it and try it on your phone.',
+  'تم بناء ملف APK، والجودة لم تراجعه — البناء ليس دليل جودة.': 'The APK is built and Quality has not reviewed it — a build is not proof of quality.',
+  'تم بناء ملف APK، لكن قسم الجودة فشل — فلا مراجعة لهذا البناء.': 'The APK is built, but the Quality department failed — so this build has no review.',
+  'قسم الجودة قيد التشغيل على هذا الكود.': 'The Quality department is running on this code.',
+  'تم بناء ملف APK، والجودة كتبت مخرجها بلا جولة مراجعة على هذا الكود.': 'The APK is built and Quality wrote its output without a review round on this code.',
   'أُضيف التشخيص إلى توجيه قسم البرمجة.': 'The diagnosis was added to the code department\'s direction.',
   'الصوت مكتوم. شغّله من صفحة المفاتيح ← الصوت.': 'Sound is muted. Turn it on in Keys → Sound.',
   'بلّغ عن هذا المخرج': 'Report this output',
@@ -687,7 +693,7 @@ const Map<String, String> enStrings = {
 const Map<String, String> enPatterns = {
   'بناء «» · «»': 'Build «1» · «2»',
   'قسم «»: «»': 'Department «1»: «2»',
-  'انبنى الـAPK، والجودة راجعته في «» جولة — راجع الملاحظات قبل ما تعتبره جاهزًا.': 'The APK is built and Quality reviewed it over «1» round(s) — read the notes before calling it ready.',
+  'تم بناء ملف APK، والجودة راجعته في الجولة «» — راجع الملاحظات قبل ما تعتبره جاهزًا.': 'The APK is built and Quality reviewed it in round «1» — read the notes before calling it ready.',
   'الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.':
       'Order: «1» — each department takes the output of the ones before it.',
   'الحزمة جاهزة — «» ملف.': 'The pack is ready — «1» files.',

@@ -88,11 +88,21 @@ jobs:
             echo "identity: no identity.json — nothing to verify"
             exit 0
           fi
-          FOUND=\$(grep -rho 'package="[^"]*"' build/app/intermediates/merged_manifest*/release/*/AndroidManifest.xml 2>/dev/null | head -1 | sed 's/package="//;s/"//')
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          FOUND=""
+          AAPT=\$(ls "\$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | sort -V | tail -1)
+          if [ -n "\$AAPT" ] && [ -f "\$APK" ]; then
+            FOUND=\$("\$AAPT" dump badging "\$APK" 2>/dev/null | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -1)
+            [ -n "\$FOUND" ] && echo "identity: read from the built APK"
+          fi
+          if [ -z "\$FOUND" ]; then
+            FOUND=\$(grep -rho 'package="[^"]*"' build/app/intermediates/merged_manifest*/release/*/AndroidManifest.xml 2>/dev/null | head -1 | sed 's/package="//;s/"//')
+            [ -n "\$FOUND" ] && echo "identity: read from the merged manifest"
+          fi
           echo "identity expected=\$EXPECTED found=\$FOUND"
           if [ -z "\$FOUND" ]; then
-            echo "::warning::merged manifest not found — identity check skipped"
-            exit 0
+            echo "::error::could not read the built identity from the APK or the merged manifest — refusing to publish an unverified build"
+            exit 1
           fi
           if [ "\$FOUND" != "\$EXPECTED" ]; then
             echo "::error::APK identity is \$FOUND, expected \$EXPECTED"
@@ -100,7 +110,11 @@ jobs:
           fi
       - name: Name the artifacts after this project
         run: |
-          NAME=\$(python3 -c "import json;print(json.load(open('tool/identity.json'))['slug'])" 2>/dev/null || echo game)
+          NAME=\$(python3 -c "import json,re;s=json.load(open('tool/identity.json'))['slug'];print(re.sub(r'[^a-z0-9._-]','',s.lower()))" 2>/dev/null || echo '')
+          if [ -z "\$NAME" ]; then
+            echo "::error::identity.json has no usable slug — refusing to name an artifact with an empty name"
+            exit 1
+          fi
           cp build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/\$NAME-\${{ github.run_number }}.apk"
           cp build/app/outputs/bundle/release/app-release.aab "build/app/outputs/bundle/release/\$NAME-\${{ github.run_number }}.aab"
       - name: Build web for screenshots
@@ -760,7 +774,8 @@ if not patched:
 manifest = 'android/app/src/main/AndroidManifest.xml'
 if os.path.exists(manifest):
     src = open(manifest, encoding='utf-8').read()
-    safe = label.replace('&', '&amp;').replace('"', '&quot;').replace('<', '&lt;')
+    safe = (label.replace('&', '&amp;').replace('"', '&quot;')
+                 .replace('<', '&lt;').replace('>', '&gt;'))
     out, n = re.subn(r'android:label="[^"]*"', 'android:label="%s"' % safe, src, count=1)
     if n:
         open(manifest, 'w', encoding='utf-8').write(out)
