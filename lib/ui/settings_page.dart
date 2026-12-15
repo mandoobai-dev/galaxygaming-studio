@@ -431,6 +431,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final key = TextEditingController();
     final model = TextEditingController();
     var vision = false;
+    var assignToCode = false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -440,6 +441,22 @@ class _SettingsPageState extends State<SettingsPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final p in endpointPresets)
+                    ActionChip(
+                      label: Text(p.name, style: const TextStyle(fontSize: 12)),
+                      onPressed: () {
+                        name.text = p.name;
+                        base.text = p.baseUrl;
+                        model.text = p.model;
+                        if (p.vision) vision = true;
+                      },
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
               TextField(
                 controller: name,
                 decoration: InputDecoration(
@@ -483,6 +500,20 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ),
+              StatefulBuilder(
+                builder: (sctx, setLocal) => SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  value: assignToCode,
+                  onChanged: (v) => setLocal(() => assignToCode = v),
+                  title: Text(tr('وجّهه لقسم البرمجة'),
+                      style: const TextStyle(fontSize: 12.5)),
+                  subtitle: Text(
+                    tr('يصير هذا الموديل مزوّد قسم البرمجة بدل الافتراضي.'),
+                    style: const TextStyle(fontSize: 10.5, color: kDim),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -508,11 +539,12 @@ class _SettingsPageState extends State<SettingsPage> {
           .showSnackBar(SnackBar(content: Text(baseProblem)));
       return;
     }
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
     setState(() {
       _customs = [
         ..._customs,
         CustomProvider(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          id: id,
           name: name.text.trim(),
           baseUrl: base.text.trim(),
           apiKey: key.text.trim(),
@@ -520,6 +552,7 @@ class _SettingsPageState extends State<SettingsPage> {
           vision: vision,
         ),
       ];
+      if (assignToCode) _customAssign['code'] = id;
     });
   }
 

@@ -60,6 +60,42 @@ int providerDefaultDailyCap(ProviderKind k) => switch (k) {
       _ => 0,
     };
 
+/// مزوّد جاهز معروف مجانًا: اسمه وعنوانه وموديله — يُضاف بضغطة بدل كتابة كل حقل.
+/// الحقائق هنا من صفحات المزوّدين نفسها (ديسمبر ٢٠٢٦)، والرقم في الملاحظة هو
+/// السياق المجاني المعلن، لا وعدًا من التطبيق.
+class EndpointPreset {
+  final String name;
+  final String baseUrl;
+  final String model;
+  final String note;
+  final bool vision;
+
+  const EndpointPreset({
+    required this.name,
+    required this.baseUrl,
+    required this.model,
+    required this.note,
+    this.vision = false,
+  });
+}
+
+const List<EndpointPreset> endpointPresets = [
+  EndpointPreset(
+    name: 'Groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    model: 'openai/gpt-oss-120b',
+    // l10n:data
+    note: 'مجاني بلا بطاقة. حده الأساسي عدد الرموز في الدقيقة.',
+  ),
+  EndpointPreset(
+    name: 'Cerebras',
+    baseUrl: 'https://api.cerebras.ai/v1',
+    model: 'gpt-oss-120b',
+    // l10n:data
+    note: 'سياق ٦٥ ألف رمز على الطبقة المجانية — الأكبر هنا، ويناسب قسم البرمجة.',
+  ),
+];
+
 /// إعداد مزوّد واحد: المفتاح والموديل والعنوان.
 class ProviderConfig {
   final ProviderKind kind;

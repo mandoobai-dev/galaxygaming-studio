@@ -11,6 +11,7 @@ import 'package:game_studio/model.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
 import 'package:game_studio/ui/project_page.dart';
+import 'package:game_studio/ui/settings_page.dart';
 
 const _fontPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
 const _boldPath = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
@@ -168,5 +169,38 @@ void main() {
     expect(find.text('يصلح الكود'), findsOneWidget);
     await expectLater(find.byType(ProjectPage),
         matchesGoldenFile('goldens/project-analyzing.png'));
+  });
+
+  testWidgets('المفاتيح: Cerebras مزوّد ثانٍ موجّه لقسم البرمجة', (tester) async {
+    if (!_canGolden) {
+      markTestSkipped('golden fonts missing on this machine');
+      return;
+    }
+    tester.view.physicalSize = const Size(1080, 4200);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final state = AppState(StudioStore());
+    await state.load();
+    final preset = endpointPresets.firstWhere((p) => p.name == 'Cerebras');
+    final custom = CustomProvider(
+      id: 'cere',
+      name: preset.name,
+      baseUrl: preset.baseUrl,
+      model: preset.model,
+      apiKey: 'csk-test',
+      dailyCap: 0,
+    );
+    await state.saveSettings(StudioSettings.defaults()
+        .withCustom(custom)
+        .assignCustom('code', 'cere'));
+    await tester.pumpWidget(_wrap(state, const SettingsPage()));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Cerebras'), findsWidgets);
+    await expectLater(find.byType(SettingsPage),
+        matchesGoldenFile('goldens/settings-cerebras.png'));
   });
 }

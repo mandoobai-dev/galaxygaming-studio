@@ -164,6 +164,13 @@ const Map<String, String> enStrings = {
   'مراجعة الأقسام (٥ طلبات كحد أقصى)': 'Department review (5 calls max)',
   'المراجعة قيد التشغيل…': 'Review running…',
   'يصلح الكود': 'Fixing the code',
+  'وجّهه لقسم البرمجة': 'Point it at the code department',
+  'يصير هذا الموديل مزوّد قسم البرمجة بدل الافتراضي.':
+      'This model becomes the code department provider instead of the default.',
+  'مجاني بلا بطاقة. حده الأساسي عدد الرموز في الدقيقة.':
+      'Free, no card. Its main limit is tokens per minute.',
+  'سياق ٦٥ ألف رمز على الطبقة المجانية — الأكبر هنا، ويناسب قسم البرمجة.':
+      'A 65k-token context on the free tier — the largest here, and it suits the code department.',
   'dart analyze رفض الكود — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.':
       'dart analyze rejected the code — the errors went to the code department to fix, then I rebuild.',
   'لا يوجد مزوّد جاهز لقسم البرمجة، فلا أستطيع إصلاح الأخطاء تلقائيًا.':
