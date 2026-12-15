@@ -1295,7 +1295,7 @@ class _GitHubCard extends StatelessWidget {
           ),
           Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text(tr('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائمًا. إذا لم يستطع التطبيق إنشاءه، يتوقف ويوضح السبب، ولا يكتب شيئًا في المستودع العام.'),
+            child: Text(tr('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائمًا. الافتراضي: $defaultWorkRepo. وإن تعذّر الوصول إليه أو إنشاءه، يتوقف ويقول السبب والاسم الصحيح على الشاشة.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),

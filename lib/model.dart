@@ -236,6 +236,10 @@ extension ProjectTypeInfo on ProjectType {
 }
 
 /// إعداد GitHub: التوكن واسم المستودع على تلفونه.
+/// مستودع العمل الافتراضي لهذا الاستوديو: المستودع الخاص الفعلي على GitHub.
+/// كان الافتراضي قديمًا مشتقًا من اسم قديم فتكوّن `galaxygaming-work` وهو غير موجود.
+const String defaultWorkRepo = 'mandoobai-dev/galaxygaming-studio-work';
+
 class GitHubConfig {
   final String token;
 
@@ -254,11 +258,18 @@ class GitHubConfig {
     this.privateRepo = false,
   });
 
-  /// مستودع العمل الفعلي: اللي كتبه، أو اسم مشتق من المستودع العام.
+  /// مستودع العمل الفعلي: اللي كتبه، أو اسم مشتق من المستودع العام،
+  /// وإلا المستودع الخاص المعروف لهذا الاستوديو.
   String get workRepoEffective {
     final explicit = workRepo.trim();
     if (explicit.contains('/')) return explicit;
-    if (owner.isEmpty || name.isEmpty) return '';
+    return derivedWorkRepo;
+  }
+
+  /// الاسم المشتق من المستودع العام. يُستعمل للتحقق من الاسم الصحيح
+  /// حين يكون المكتوب في الإعدادات غير موجود على GitHub.
+  String get derivedWorkRepo {
+    if (owner.isEmpty || name.isEmpty) return defaultWorkRepo;
     return '$owner/$name-work';
   }
 

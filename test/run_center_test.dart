@@ -60,6 +60,10 @@ class _Fake implements Transport {
         }
         return const HttpResult(200, '{"private":true,"default_branch":"main"}');
       }
+      // الاسم القديم غير الموجود — نفس ما كان محفوظًا في إعداداته.
+      if (url.endsWith('/repos/mandoobai-dev/galaxygaming-work')) {
+        return const HttpResult(404, '{"message":"Not Found"}');
+      }
       if (url.endsWith('/user/repos')) {
         return const HttpResult(
             403, '{"message":"Resource not accessible by personal access token"}');
@@ -710,6 +714,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('لا يوجد مشروع بعد — أنشئ مشروعًا أولًا.'), findsOneWidget);
     expect(find.byType(RunCenterPage), findsNothing);
+  });
+
+  testWidgets('اسم مستودع عمل غير موجود: يكتب على الاسم الصحيح ويقولها على الشاشة',
+      (tester) async {
+    _phone(tester);
+    final base = _settings();
+    final state = await _state(
+        settings: base.copyWith(
+            github: const GitHubConfig(
+      token: 'gh-test-token',
+      repo: 'mandoobai-dev/galaxygaming-studio',
+      workRepo: 'mandoobai-dev/galaxygaming-work',
+    )));
+    final slug = state.projects.first.repoSlug;
+    final fake = _githubFake(slug);
+    await tester.pumpWidget(_app(
+        state,
+        RunCenterPage(
+            project: state.projects.first,
+            transport: fake,
+            poll: Duration.zero)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('شغّل الكل'));
+    await tester.pumpAndSettle();
+
+    // الاسم الخطأ مذكور، والاسم الصحيح مذكور، والبناء مشي على الصحيح
+    expect(find.textContaining('mandoobai-dev/galaxygaming-work'),
+        findsWidgets);
+    expect(
+        find.textContaining('mandoobai-dev/galaxygaming-studio-work'),
+        findsWidgets);
+    expect(find.textContaining('غير موجود على GitHub'), findsOneWidget);
+    expect(find.text('تم بناء ملف APK'), findsOneWidget);
   });
 
   testWidgets('403 على مستودع العمل: تعليمات واضحة وزر يفتح المفاتيح',

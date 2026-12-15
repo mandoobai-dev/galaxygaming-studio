@@ -49,6 +49,9 @@ class _RunCenterPageState extends State<RunCenterPage> {
   /// idle | off | commit | queued | building | done | broken | failed | norun
   String _buildPhase = 'idle';
   String _buildMsg = '';
+
+  /// تنبيه مستودع العمل (اسم غير موجود، أو استُعمل الاسم الصحيح بدلًا منه).
+  String _repoNotice = '';
   String _buildLog = '';
   String _apkUrl = '';
   bool _savingApk = false;
@@ -206,7 +209,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
       });
       return;
     }
-    final workRepo = gh.workRepoEffective;
+    var workRepo = gh.workRepoEffective;
     final plan = planRepoFiles(code.first.output, p.repoSlug,
         projectJson: p.encode(), project: p);
     final client = GitHubClient(_net, gh.token);
@@ -217,18 +220,25 @@ class _RunCenterPageState extends State<RunCenterPage> {
     setState(() => _needsSetup = false);
     // إنشاء/التحقّق من مستودع العمل أولًا: أشهر فشل هنا هو 403 من التوكن،
     // ورسالته لازم تقول له شنو يعمل، لا رقم HTTP فقط.
+    var repoNotice = '';
     try {
-      await client.ensurePrivateRepo(workRepo);
+      final check =
+          await client.resolveWorkRepo(workRepo, fallback: gh.derivedWorkRepo);
+      workRepo = check.repo;
+      repoNotice = check.notice;
+      if (repoNotice.isNotEmpty) setState(() => _repoNotice = repoNotice);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _buildPhase = 'failed';
         _needsSetup = true;
-        _buildMsg = e.message.contains('403')
-            ? tr('GitHub ردّ بـ403 على مستودع العمل. التوكن يحتاج صلاحية Administration: Read and write وContents على $workRepo، أو أنشئ المستودع فارغًا مع README من المتصفح ثم اضغط زر شغّل الكل مرة أخرى.')
-            : e.message;
+        _buildMsg = e.message;
       });
       return;
+    }
+    if (repoNotice.isNotEmpty) {
+      setState(() => _buildMsg =
+          '$repoNotice\n${tr('يُكتب الكود على $workRepo (خاص)…')}');
     }
     String sha;
     try {
@@ -513,6 +523,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
             phase: _buildPhase,
             message: _buildMsg,
             log: _buildLog,
+            notice: _repoNotice,
             apkUrl: _apkUrl,
             releaseUrl: _releaseUrl,
             onDownload: _saveApkToPhone,
@@ -706,6 +717,9 @@ class _ResultCard extends StatelessWidget {
   final String phase;
   final String message;
   final String log;
+
+  /// تنبيه مستودع العمل: يُعرض دائمًا حتى لا يضيع بين رسائل البناء.
+  final String notice;
   final String apkUrl;
   final String releaseUrl;
   final VoidCallback onDownload;
@@ -733,6 +747,7 @@ class _ResultCard extends StatelessWidget {
     required this.phase,
     required this.message,
     required this.log,
+    this.notice = '',
     required this.apkUrl,
     required this.releaseUrl,
     required this.onDownload,
@@ -807,6 +822,12 @@ class _ResultCard extends StatelessWidget {
             Text(message,
                 style: TextStyle(
                     fontSize: 12, color: failed ? kRed : kText, height: 1.6)),
+          ],
+          if (notice.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(notice,
+                style: const TextStyle(
+                    fontSize: 11.5, color: kAmber, height: 1.6)),
           ],
           if (qualityNote.isNotEmpty) ...[
             const SizedBox(height: 6),

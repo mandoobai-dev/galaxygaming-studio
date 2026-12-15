@@ -289,6 +289,16 @@ class JobInfo {
 }
 
 /// عميل GitHub: يكلّم api.github.com بالتوكن اللي على التلفون.
+
+/// نتيجة التحقق من مستودع العمل: الاسم الذي ستُكتب عليه المشاريع فعلًا،
+/// وتنبيه يُعرض على الشاشة إذا اضطررنا لاستعمال اسم غير المكتوب.
+class WorkRepoCheck {
+  const WorkRepoCheck(this.repo, {this.notice = ''});
+  final String repo;
+  final String notice;
+  bool get changed => notice.isNotEmpty;
+}
+
 class GitHubClient {
   final Transport transport;
   final String token;
@@ -334,9 +344,21 @@ class GitHubClient {
   /// يتأكد إن مستودع العمل موجود وخاص. وإن لم يكن موجودًا ينشئه خاصًّا.
   /// بيرمي استثناء واضح إذا ما قدر — ما في كتابة صامتة على المستودع العام.
   Future<void> ensurePrivateRepo(String repo) async {
+    await resolveWorkRepo(repo);
+  }
+
+  /// يتحقق من مستودع العمل قبل أي كتابة، ويرجّع الاسم الذي ستُكتب عليه فعلًا:
+  /// موجود وخاص → نكتب عليه. غير موجود → نجرّب الاسم المشتق الصحيح
+  /// (مستودعك الخاص الفعلي)، وإلا ننشئه، وإلا نرمي رسالة تقول السبب والاسم الصحيح.
+  /// [fallback] هو الاسم المشتق من المستودع العام.
+  Future<WorkRepoCheck> resolveWorkRepo(String configured,
+      {String fallback = ''}) async {
+    final repo = configured.trim();
     if (!repo.contains('/')) {
       throw ApiException(tr('اسم مستودع العمل غير صالح: $repo'));
     }
+    final alt = fallback.trim();
+    final hasAlt = alt.isNotEmpty && alt != repo;
     final r = await transport.get('$apiBase/repos/$repo', _headers);
     if (r.status == 200) {
       final j = _json(r);
@@ -344,18 +366,36 @@ class GitHubClient {
         throw ApiException(
             tr('المستودع $repo موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — ' 'غيّره إلى خاص أو احذفه، فينشئ التطبيق واحدًا خاصًّا.'));
       }
-      return;
+      return WorkRepoCheck(repo);
+    }
+    if (r.status == 403) {
+      throw ApiException(hasAlt
+          ? tr('GitHub ردّ بـ403 على مستودع العمل $repo. التوكن لا يملك وصولًا إليه — أعطه صلاحية Administration: Read and write وContents، أو صحّح الاسم في «المفاتيح» إلى $alt.')
+          : tr('GitHub ردّ بـ403 على مستودع العمل $repo. التوكن لا يملك وصولًا إليه — أعطه صلاحية Administration: Read and write وContents ثم أعد المحاولة.'));
     }
     if (r.status != 404) {
-      throw ApiException(tr('تعذّر التحقّق من مستودع العمل (HTTP ${r.status}).'));
+      throw ApiException(tr('تعذّر التحقّق من مستودع العمل $repo (HTTP ${r.status}). تحقّق من الشبكة ومن التوكن ثم أعد المحاولة.'));
+    }
+    // غير موجود: الاسم المشتق غالبًا هو الصحيح، وهو المستودع الخاص الفعلي.
+    if (hasAlt) {
+      final a = await transport.get('$apiBase/repos/$alt', _headers);
+      if (a.status == 200) {
+        final j = _json(a);
+        if (j is Map && j['private'] == true) {
+          return WorkRepoCheck(alt,
+              notice: tr('المستودع $repo غير موجود على GitHub. ' 'كتبت على $alt، وهو مستودع عملك الخاص الفعلي. ' 'صحّح الاسم في «المفاتيح» ليتوقف هذا التنبيه.'));
+        }
+      }
     }
     final name = repo.split('/').last;
     final created = await transport.post('$apiBase/user/repos', _headers,
         jsonEncode({'name': name, 'private': true, 'auto_init': true}));
     if (created.status < 200 || created.status >= 300) {
-      throw ApiException(
-          tr('تعذّر إنشاء مستودع العمل الخاص $repo (HTTP ${created.status}).'));
+      throw ApiException(hasAlt
+          ? tr('مستودع العمل $repo غير موجود على GitHub، وتعذّر إنشاءه (HTTP ${created.status}). التوكن يحتاج صلاحية إنشاء المستودعات (Administration: Read and write)، أو أنشئ المستودع فارغًا مع README من المتصفح ثم أعد المحاولة. الاسم الصحيح لمستودعك هو $alt.')
+          : tr('مستودع العمل $repo غير موجود على GitHub، وتعذّر إنشاءه (HTTP ${created.status}). التوكن يحتاج صلاحية إنشاء المستودعات (Administration: Read and write)، أو أنشئ المستودع فارغًا مع README من المتصفح ثم أعد المحاولة.'));
     }
+    return WorkRepoCheck(repo);
   }
 
   Future<void> createRepo(String name, {required bool private}) async {

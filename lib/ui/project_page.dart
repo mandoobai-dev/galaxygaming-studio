@@ -239,6 +239,9 @@ class _ProjectPageState extends State<ProjectPage>
   // حالة البناء على GitHub
   String _buildPhase = 'idle'; // idle | commit | queued | building | done | broken | failed | norun
   String _buildMsg = '';
+
+  /// تنبيه مستودع العمل (اسم غير موجود، أو استُعمل الاسم الصحيح بدلًا منه).
+  String _repoNotice = '';
   String _buildLog = '';
 
   /// أصلحنا الكود مرة واحدة تلقائيًا بسبب dart analyze في هذا البناء؟
@@ -339,7 +342,7 @@ class _ProjectPageState extends State<ProjectPage>
       });
       return;
     }
-    final workRepo = gh.workRepoEffective;
+    var workRepo = gh.workRepoEffective;
     if (workRepo.isEmpty) {
       setState(() {
         _buildPhase = 'failed';
@@ -360,9 +363,15 @@ class _ProjectPageState extends State<ProjectPage>
         _p.stages.firstWhere((s) => s.deptId == 'code').output;
     final plan = planRepoFiles(codeOutput, _p.repoSlug,
         projectJson: _p.encode(), project: _p);
-    // مستودع العمل لازم يكون خاص قبل أي كتابة
+    // مستودع العمل لازم يكون خاص قبل أي كتابة، وإن كان الاسم غير موجود
+    // على GitHub نقولها على الشاشة ونكتب على الاسم الصحيح.
+    var repoNotice = '';
     try {
-      await GitHubClient(IoTransport(), gh.token).ensurePrivateRepo(workRepo);
+      final check = await GitHubClient(IoTransport(), gh.token)
+          .resolveWorkRepo(workRepo, fallback: gh.derivedWorkRepo);
+      workRepo = check.repo;
+      repoNotice = check.notice;
+      if (repoNotice.isNotEmpty) setState(() => _repoNotice = repoNotice);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -384,7 +393,10 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _buildBusy = true;
       _buildPhase = 'commit';
-      _buildMsg = tr('يُكتب الكود على $workRepo (خاص)…');
+      _buildMsg = [
+        if (repoNotice.isNotEmpty) repoNotice,
+        tr('يُكتب الكود على $workRepo (خاص)…'),
+      ].join('\n');
       _buildLog = '';
     });
 
@@ -1236,6 +1248,7 @@ class _ProjectPageState extends State<ProjectPage>
             canBuild: _canBuild,
             repoReady: app.settings.github.ready,
             repoName: app.settings.github.workRepoEffective,
+            notice: _repoNotice,
             onBuild: _runBuild,
             onOpenRunCenter: _running
                 ? null
@@ -1724,6 +1737,9 @@ class _BuildCard extends StatelessWidget {
   final bool canBuild;
   final bool repoReady;
   final String repoName;
+
+  /// تنبيه مستودع العمل: يُعرض دائمًا حتى لا يضيع بين رسائل البناء.
+  final String notice;
   final VoidCallback onBuild;
 
   /// فتح مركز التشغيل — مكان النتيجة والتنزيل.
@@ -1742,6 +1758,7 @@ class _BuildCard extends StatelessWidget {
     required this.canBuild,
     required this.repoReady,
     required this.repoName,
+    this.notice = '',
     required this.onBuild,
     this.onOpenRunCenter,
   });
@@ -1822,6 +1839,12 @@ class _BuildCard extends StatelessWidget {
                         ? kRed
                         : kText,
                     height: 1.6)),
+          ],
+          if (notice.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(notice,
+                style: const TextStyle(
+                    fontSize: 11.5, color: kAmber, height: 1.6)),
           ],
           if (log.isNotEmpty) ...[
             const SizedBox(height: 10),

@@ -231,7 +231,9 @@ void main() {
     await state.saveSettings(StudioSettings.defaults());
     await tester.pumpWidget(_wrap(state, const SettingsPage()));
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
+    await tester.scrollUntilVisible(
+        find.widgetWithText(TextButton, 'أضف موديلًا'), 300,
+        scrollable: find.byType(Scrollable).first);
     await tester.pump(const Duration(milliseconds: 400));
 
     await tester.tap(find.widgetWithText(TextButton, 'أضف موديلًا'));
