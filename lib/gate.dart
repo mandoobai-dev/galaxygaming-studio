@@ -46,7 +46,7 @@ List<String> qualityPreflight(Project p, {bool isGame = true}) {
     issues.add(tr('خانة «الفكرة» في البيان المشترك فارغة.'));
   }
   if (p.manifest['loop'].isEmpty) {
-    issues.add(tr('خانة «الحلقة الأساسية» فارغة — ولا تعرف الجودة ما يفعله اللاعب.'));
+    issues.add(tr('خانة «الحلقة الأساسية» فارغة — فلا تعرف الجودة ما يفعله اللاعب.'));
   }
   return issues;
 }

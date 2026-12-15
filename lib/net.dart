@@ -164,7 +164,7 @@ String plainProviderError(int status) {
   if (status == 404) return tr('الموديل أو العنوان غير موجود. راجع اسم الموديل.');
   if (status == 413) return tr('الطلب أكبر من المسموح. أزل ملفًا أو اختصر التوجيه.');
   if (status == 429) {
-    return tr('انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.');
+    return tr('انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ من عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.');
   }
   if (status >= 500) return tr('خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.');
   return tr('لم ينجح الطلب عند المزوّد.');
@@ -353,7 +353,7 @@ String parseChatResponse(ProviderKind kind, int status, String body) {
         raw: rawProviderError(status, json, body));
   }
   if (json is! Map) {
-    throw ApiException(tr('رد غير مفهوم من المزوّد.'));
+    throw ApiException(tr('ردٌّ غير مفهوم من المزوّد.'));
   }
   switch (kind) {
     case ProviderKind.anthropic:
@@ -402,7 +402,7 @@ List<String> parseModels(ProviderKind kind, int status, String body) {
     throw ApiException(plainProviderError(status),
         raw: rawProviderError(status, json, body));
   }
-  if (json is! Map) throw ApiException(tr('رد غير مفهوم من المزوّد.'));
+  if (json is! Map) throw ApiException(tr('ردٌّ غير مفهوم من المزوّد.'));
   final List<String> out = [];
   if (kind == ProviderKind.gemini) {
     for (final m in (json['models'] as List? ?? const [])) {

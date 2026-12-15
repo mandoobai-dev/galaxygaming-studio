@@ -380,7 +380,7 @@ class _UpdateBannerState extends State<_UpdateBanner> {
               style: const TextStyle(
                   fontSize: 12.5, fontWeight: FontWeight.w700, color: kAccent)),
           const SizedBox(height: 4),
-          Text(tr('افتح الرابط ونزّل ملف APK الجديد بدل النسخة القديمة.'),
+          Text(tr('افتح الرابط وحمّل ملف APK الجديد بدل النسخة القديمة.'),
               style: TextStyle(fontSize: 11, color: kDim)),
           const SizedBox(height: 6),
           Row(

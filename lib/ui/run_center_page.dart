@@ -482,8 +482,8 @@ class _RunCenterPageState extends State<RunCenterPage> {
             releaseUrl: _releaseUrl,
             onDownload: () => _open(_apkUrl),
             onRelease: () => _open(_releaseUrl),
-            onCopyApk: () => _copy(_apkUrl, tr('اننسخ الرابط')),
-            onCopyLog: () => _copy(_buildLog, tr('اننسخ السجل')),
+            onCopyApk: () => _copy(_apkUrl, tr('انسخ الرابط')),
+            onCopyLog: () => _copy(_buildLog, tr('انسخ السجل')),
             failedStages: [
               for (final s in _p.stages)
                 if (s.status == StageStatus.failed) s

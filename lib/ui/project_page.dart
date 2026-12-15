@@ -174,7 +174,7 @@ class _ProjectPageState extends State<ProjectPage>
       setState(() {
         _packMsg = res.failed.isEmpty
             ? tr('الحزمة جاهزة — ${res.files.length} ملف.')
-            : tr('الحزمة جاهزة ناقصة — ما نزل: ${res.failed.join(' · ')}');
+            : tr('الحزمة جاهزة ناقصة — تعذّر تنزيل: ${res.failed.join(' · ')}');
       });
       await SharePlus.instance.share(
         ShareParams(files: [XFile(res.zipPath)], subject: _p.title),
@@ -223,7 +223,7 @@ class _ProjectPageState extends State<ProjectPage>
     final messenger = ScaffoldMessenger.of(context);
     if (app.settings.muted || !app.settings.voiceEnabled) {
       messenger.showSnackBar(SnackBar(
-          content: Text(tr('الصوت مكتوم. شغّله من صفحة المفاتيح ← الصوت.'))));
+          content: Text(tr('الصوت مكتوم. فعّله من صفحة المفاتيح ← الصوت.'))));
       return;
     }
     if (_tts.speaking) {
