@@ -34,7 +34,7 @@ jobs:
       - name: Get packages
         run: flutter pub get
       - name: Analyze before building
-        run: dart analyze --fatal-infos=false --fatal-warnings=false lib
+        run: dart analyze --no-fatal-warnings lib
 
   build:
     needs: analyze

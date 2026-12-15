@@ -69,7 +69,9 @@ void main() {
     final plan = planRepoFiles(
         '```dart\nvoid main() => runApp(const App());\n```', 'probe');
     final wf = plan.files[plan.workflowPath]!;
-    expect(wf, contains('dart analyze'));
+    expect(wf, contains('dart analyze --no-fatal-warnings lib'));
+    expect(wf, isNot(contains('--fatal-infos=')),
+        reason: 'dart analyze لا يقبل قيمة لـ--fatal-infos؛ قيمة تُفشل الخطوة بالكود 64 قبل أي تحليل');
     expect(wf, contains('needs: analyze'));
     expect(wf.indexOf('dart analyze'), lessThan(wf.indexOf('flutter build apk')));
   });
