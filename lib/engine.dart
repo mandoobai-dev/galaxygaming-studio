@@ -566,7 +566,10 @@ String analyzeNoteFromLog(String log) {
 /// المحرّك: يمشي على الأقسام بالترتيب، وكل قسم بياخذ مخرجات اللي قبله.
 class StudioEngine {
   final Transport transport;
-  StudioEngine(this.transport);
+
+  /// الانتظار عند حدّ السرعة — الاختبارات بتحط نسخة ما بتنام.
+  final Future<void> Function(Duration)? wait;
+  StudioEngine(this.transport, {this.wait});
 
   /// المرفقات اللي بينبعث بهاي الطلب: صور للمزوّدين اللي بيقروها، وصوت لجيميني.
   Future<List<MediaPart>> _mediaFor(
@@ -603,7 +606,8 @@ class StudioEngine {
     final text = await complete(transport, cfg,
         // l10n:content
         'أنت مهندس بناء (build engineer) هادئ ومحدد. تقرأ سجل فشل وتحدد ما انكسر وما يُصلح.',
-        failurePrompt(log));
+        failurePrompt(log),
+        wait: wait);
     return text.trim();
   }
 
@@ -634,7 +638,8 @@ class StudioEngine {
             qCfg,
             departmentFor(p.type, 'quality')?.systemPrompt ?? departmentById('quality')!.systemPrompt,
             reviewNotesPrompt(p, shots: shots.length, seesShots: seesShots),
-            media: shotMedia);
+            media: shotMedia,
+            wait: wait);
         onCall?.call(qCfg.kind, null);
       } catch (e) {
         onCall?.call(qCfg.kind, e.toString());
@@ -661,7 +666,7 @@ class StudioEngine {
         var text = existing.output;
         if (cfg.ready) {
           final res = await completeLong(transport, cfg, dept.systemPrompt,
-              revisionPrompt(dept, p, existing.output, own));
+              revisionPrompt(dept, p, existing.output, own), wait: wait);
           if (!res.complete) {
             throw ApiException(tr(
                 'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — بقي المخرج السابق كما هو. أعد المحاولة.'));
@@ -734,7 +739,7 @@ class StudioEngine {
     final sw = Stopwatch()..start();
     try {
       final res = await completeLong(transport, cfg, dept.systemPrompt,
-          revisionPrompt(dept, p, existing.output, notes));
+          revisionPrompt(dept, p, existing.output, notes), wait: wait);
       if (!res.complete) {
         throw ApiException(tr('انقطع رد المزوّد ولم يكتمل — بقي الكود السابق كما هو.'));
       }
@@ -825,7 +830,8 @@ class StudioEngine {
           final res = await completeLong(
               transport, cfg, dept.systemPrompt,
               buildUserPrompt(dept, p, prior),
-              media: media);
+              media: media,
+              wait: wait);
           if (!res.complete) {
             throw ApiException(tr(
                 'انقطع رد المزوّد ولم يكتمل بعد ثلاث محاولات — لم يُخزَّن أي شيء. أعد تشغيل القسم.'));

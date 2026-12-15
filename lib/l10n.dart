@@ -296,6 +296,7 @@ const Map<String, String> enStrings = {
   'الموديل أو العنوان غير موجود. راجع اسم الموديل.': 'The model or the address does not exist. Check the model name.',
   'الطلب أكبر من المسموح. أزل ملفًا أو اختصر التوجيه.': 'The request is larger than allowed. Remove a file or shorten the direction.',
   'انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ عدد الطلبات. أعد المحاولة بعد قليل أو بدّل المزوّد.': 'You have reached today\'s limit at this provider, or it caps requests. Try again shortly or switch provider.',
+  'المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. جرّب بعد قليل.': 'The provider hit its per-minute token limit and refused the request. Try again shortly.',
   'خدمة المزوّد متوقفة الآن. أعد المحاولة بعد دقائق.': 'The provider\'s service is down right now. Try again in a few minutes.',
   'لم ينجح الطلب عند المزوّد.': 'The request did not succeed at the provider.',
   'رد غير مفهوم من المزوّد.': 'Unreadable response from the provider.',
@@ -759,4 +760,6 @@ const Map<String, String> enPatterns = {
   'المستودع «» موجود لكنه عام. لا أكتب مشاريعك في مستودع عام — غيّره إلى خاص أو احذفه، فينشئ التطبيق واحدًا خاصًّا.': 'The repository «1» exists but is public. I do not write your projects into a public repository — make it private or delete it, and the app creates a private one.',
   'يجب أن يكون الاتصال https. العنوان الحالي: «»:// — ولا يُرسل المفتاح على اتصال غير مشفّر.': 'The connection must be https. The current address is «1»:// — and the key is not sent over an unencrypted connection.',
   'التوكن يعمل لحساب «» · المستودع «»/«» غير موجود. أنشئه مرة واحدة من المتصفح (فارغًا، ومع README)، ثم ارجع إلى هنا.': 'Token works for account «1» · repository «2»/«3» does not exist. Create it once from the browser (empty, with a README), then come back here.',
+  'المزوّد طلب الانتظار «» ثانية قبل إعادة المحاولة — أطول من الحد الذي يقبله الاستوديو. جرّب بعد هذا الوقت.': 'The provider asked us to wait «1» seconds before retrying, which is longer than the Studio accepts. Try again after that.',
+  'المزوّد حدّ عدد الرموز بالدقيقة: انتظرنا «» ثانية وأعدنا نفس الطلب «» مرة، وما زال يرفض. جرّب بعد دقيقة.': 'The provider hit its per-minute token limit: we waited «1» seconds and retried the same request «2» times, and it still refused. Try again in a minute.',
 };

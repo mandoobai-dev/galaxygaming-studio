@@ -9,7 +9,11 @@ class HttpResult {
   final int status;
   final String body;
   final String location;
-  const HttpResult(this.status, this.body, {this.location = ''});
+
+  /// هيدرز الرد بأحرف صغيرة — منها retry-after اللي بيحدد مدة الانتظار.
+  final Map<String, String> headers;
+  const HttpResult(this.status, this.body,
+      {this.location = '', this.headers = const {}});
 }
 
 /// أي شيء بيوصل الشبكة. الاختبارات بتحط نسخة وهمية مكانه.
@@ -32,6 +36,15 @@ class IoTransport implements Transport {
 
   HttpClient _open() =>
       HttpClient()..connectionTimeout = const Duration(seconds: 25);
+
+  /// هيدرز الرد كخريطة بأحرف صغيرة — نحتاج retry-after عند 429.
+  static Map<String, String> _headers(HttpClientResponse res) {
+    final out = <String, String>{};
+    res.headers.forEach((name, values) {
+      out[name.toLowerCase()] = values.join(', ');
+    });
+    return out;
+  }
 
   /// حارس النقل: لا نرسل مفتاحًا أو محادثة على http غير مشفّر.
   void _requireSecure(String url) {
@@ -59,7 +72,7 @@ class IoTransport implements Transport {
       req.add(bytes);
       final res = await req.close().timeout(timeout);
       final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      return HttpResult(res.statusCode, text);
+      return HttpResult(res.statusCode, text, headers: _headers(res));
     } finally {
       client.close(force: true);
     }
@@ -76,7 +89,8 @@ class IoTransport implements Transport {
       final res = await req.close().timeout(timeout);
       final text = await res.transform(utf8.decoder).join().timeout(timeout);
       final loc = res.headers.value('location') ?? '';
-      return HttpResult(res.statusCode, text, location: loc);
+      return HttpResult(res.statusCode, text,
+          location: loc, headers: _headers(res));
     } finally {
       client.close(force: true);
     }
@@ -94,7 +108,7 @@ class IoTransport implements Transport {
       req.add(bytes);
       final res = await req.close().timeout(timeout);
       final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      return HttpResult(res.statusCode, text);
+      return HttpResult(res.statusCode, text, headers: _headers(res));
     } finally {
       client.close(force: true);
     }
@@ -113,7 +127,7 @@ class IoTransport implements Transport {
       req.add(bytes);
       final res = await req.close().timeout(timeout);
       final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      return HttpResult(res.statusCode, text);
+      return HttpResult(res.statusCode, text, headers: _headers(res));
     } finally {
       client.close(force: true);
     }
@@ -127,7 +141,7 @@ class IoTransport implements Transport {
       headers.forEach((k, v) => req.headers.set(k, v));
       final res = await req.close().timeout(timeout);
       final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      return HttpResult(res.statusCode, text);
+      return HttpResult(res.statusCode, text, headers: _headers(res));
     } finally {
       client.close(force: true);
     }
@@ -463,8 +477,11 @@ Future<Completion> completeLong(
   String user, {
   List<MediaPart> media = const [],
   int maxPasses = 3,
+  RetryPolicy policy = RetryPolicy.standard,
+  Future<void> Function(Duration)? wait,
 }) async {
-  var text = await complete(t, cfg, system, user, media: media);
+  var text = await complete(t, cfg, system, user,
+      media: media, policy: policy, wait: wait);
   var passes = 1;
   while (passes < maxPasses && looksTruncated(text)) {
     final tail = text.length > 4000 ? text.substring(text.length - 4000) : text;
@@ -476,6 +493,8 @@ Future<Completion> completeLong(
       'أكمل ردك من حيث انقطع تمامًا. لا تعد كتابة ما سبق ولا تشرح، وابدأ من '
           'أول محرف ناقص. أغلق أي بلوك كود فتحته.\n\nآخر ما كتبته:\n$tail',
       media: media,
+      policy: policy,
+      wait: wait,
     );
     if (more.trim().isEmpty) break;
     text = '$text\n$more';
@@ -484,10 +503,121 @@ Future<Completion> completeLong(
   return Completion(text, passes, !looksTruncated(text));
 }
 
+/// سياسة الانتظار عند حدّ السرعة (HTTP 429): المزوّد بيقول كم ثانية ينتظر،
+/// فننتظر ونعيد نفس الطلب — بدل ما نعيد القسم أو الجولة من أولها.
+class RetryPolicy {
+  /// عدد المحاولات الكلي — أول طلب محسوب منها.
+  final int attempts;
+
+  /// أطول انتظار واحد نقبله. أطول من هيك منفشل بسرعة برسالة تقول المدة.
+  final Duration maxWait;
+
+  /// الانتظار لما المزوّد ما يحدد مدة.
+  final Duration fallbackWait;
+
+  /// هامش فوق مدة المزوّد — الحدود بالثانية، والطلب بيرجع قبلها بلحظة.
+  final Duration grace;
+
+  const RetryPolicy({
+    this.attempts = 4,
+    this.maxWait = const Duration(seconds: 90),
+    this.fallbackWait = const Duration(seconds: 20),
+    this.grace = const Duration(milliseconds: 500),
+  });
+
+  static const RetryPolicy standard = RetryPolicy();
+}
+
+Future<void> _waitReal(Duration d) => Future<void>.delayed(d);
+
+int _seconds(Duration d) => (d.inMilliseconds / 1000).ceil();
+
+/// المدة اللي طلبها المزوّد قبل إعادة المحاولة: هيدر retry-after أولًا،
+/// وبعده نص الرسالة (Groq بيكتب: try again in 32.0775s).
+Duration? providerWait(HttpResult res) {
+  final header = (res.headers['retry-after'] ?? '').trim();
+  if (header.isNotEmpty) {
+    final secs = double.tryParse(header);
+    if (secs != null && secs >= 0) {
+      return Duration(milliseconds: (secs * 1000).round());
+    }
+    try {
+      final when = HttpDate.parse(header);
+      final d = when.difference(DateTime.now());
+      if (d > Duration.zero) return d;
+    } catch (_) {
+      // هيدر غير مفهوم — نكمل على نص الرسالة.
+    }
+  }
+  final body = res.body;
+  final mins = RegExp(r'in\s+(\d+)\s*m\s*([\d.]+)\s*s', caseSensitive: false)
+      .firstMatch(body);
+  if (mins != null) {
+    return Duration(
+        milliseconds: int.parse(mins.group(1)!) * 60000 +
+            (double.parse(mins.group(2)!) * 1000).round());
+  }
+  final secs = RegExp(
+          r'(?:try again|retry|wait)\s+(?:in|after)\s+([\d.]+)\s*(ms|s)\b',
+          caseSensitive: false)
+      .firstMatch(body);
+  if (secs != null) {
+    final v = double.parse(secs.group(1)!);
+    return secs.group(2)!.toLowerCase() == 'ms'
+        ? Duration(milliseconds: v.round())
+        : Duration(milliseconds: (v * 1000).round());
+  }
+  return null;
+}
+
+/// رسالة دقيقة لما تنتهي محاولات 429: تقول إنه حدّ بالدقيقة، وكم انتظرنا،
+/// وكم مرة أعدنا — بلا ادعاء أن الرصيد اليومي خلص.
+ApiException _rateLimited(HttpResult res, List<Duration> waits,
+    {Duration? asked}) {
+  dynamic json;
+  try {
+    json = jsonDecode(res.body);
+  } catch (_) {
+    json = null;
+  }
+  final raw = rawProviderError(res.status, json, res.body);
+  if (asked != null) {
+    return ApiException(
+        tr('المزوّد طلب الانتظار ${_seconds(asked)} ثانية قبل إعادة المحاولة — أطول من الحد الذي يقبله الاستوديو. جرّب بعد هذا الوقت.'),
+        raw: raw);
+  }
+  if (waits.isEmpty) {
+    return ApiException(
+        tr('المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. جرّب بعد قليل.'),
+        raw: raw);
+  }
+  final total = waits.fold(Duration.zero, (a, b) => a + b);
+  return ApiException(
+      tr('المزوّد حدّ عدد الرموز بالدقيقة: انتظرنا ${_seconds(total)} ثانية وأعدنا نفس الطلب ${waits.length} مرة، وما زال يرفض. جرّب بعد دقيقة.'),
+      raw: raw);
+}
+
+/// طلب واحد لقسم واحد. عند 429 ننتظر المدة اللي طلبها المزوّد ونعيد نفس
+/// الطلب — القسم ما بينعاد، ولا الجولة، ولا ينضاع أي شغل ناجح قبله.
 Future<String> complete(
     Transport t, ProviderConfig cfg, String system, String user,
-    {List<MediaPart> media = const []}) async {
+    {List<MediaPart> media = const [],
+    RetryPolicy policy = RetryPolicy.standard,
+    Future<void> Function(Duration)? wait}) async {
   final req = buildChatRequest(cfg, system, user, media: media);
-  final res = await t.post(req.url, req.headers, req.body);
-  return parseChatResponse(cfg.kind, res.status, res.body);
+  final waits = <Duration>[];
+  for (var attempt = 1;; attempt++) {
+    final res = await t.post(req.url, req.headers, req.body);
+    if (res.status != 429) {
+      return parseChatResponse(cfg.kind, res.status, res.body);
+    }
+    final asked = providerWait(res);
+    if (attempt >= policy.attempts) throw _rateLimited(res, waits);
+    final want = (asked ?? policy.fallbackWait) + policy.grace;
+    if (want > policy.maxWait) {
+      throw _rateLimited(res, waits, asked: asked);
+    }
+    waits.add(want);
+    await (wait ?? _waitReal)(want);
+  }
 }
