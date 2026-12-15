@@ -613,7 +613,7 @@ const Map<String, String> enStrings = {
   'تحميل ملف APK': 'Download the APK',
   'الملف جاهز': 'file ready',
   'بلا ملف APK': 'no APK file',
-  'افتح مركز التشغيل للنتيجة والتنزيل': 'Open Run Center for the result and the download',
+  'الذهاب إلى مركز التشغيل لمعاينة النتيجة والتحميل': 'Go to Run Center to view the result and download',
   'التشغيل جارٍ — تفاصيل الأقسام تنفتح بعد أن ينتهي.': 'A run is in progress — department details open once it finishes.',
   'هذا ملف بناء سابق — جودة هذا الملف غير مؤكدة، والكود الحالي قد يكون تغيّر بعده.': 'This artifact comes from an earlier build — its quality is unconfirmed, and the current code may have changed since.',
   'لم يُبنَ بعد — شغّل الكل ليظهر رابط الـAPK.': 'Not built yet — run everything to get the APK link.',

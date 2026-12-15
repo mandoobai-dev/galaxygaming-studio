@@ -51,7 +51,7 @@ void main() {
     expect(find.text('انسخ الرابط'), findsNothing);
 
     // وفي طريق واضح لمركز التشغيل.
-    expect(find.text('افتح مركز التشغيل للنتيجة والتنزيل'), findsOneWidget);
+    expect(find.text('الذهاب إلى مركز التشغيل لمعاينة النتيجة والتحميل'), findsOneWidget);
   });
 
   testWidgets('القسم اللي جاي من المركز بينفتح مميّزًا', (tester) async {

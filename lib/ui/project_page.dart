@@ -1776,10 +1776,21 @@ class _BuildCard extends StatelessWidget {
             const SizedBox(height: 6),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: TextButton.icon(
+              child: TextButton(
                 onPressed: onOpenRunCenter,
-                icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
-                label: Text(tr('افتح مركز التشغيل للنتيجة والتنزيل')),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.play_circle_outline_rounded, size: 18),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        tr('الذهاب إلى مركز التشغيل لمعاينة النتيجة والتحميل'),
+                        softWrap: true,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -2343,9 +2354,12 @@ class _PublishCard extends StatelessWidget {
             children: [
               Text(tr('النشر'),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-              const Spacer(),
-              Text(tr('٦ — من مخرجات الأقسام'),
-                  style: const TextStyle(fontSize: 10.5, color: kDim)),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(tr('٦ — من مخرجات الأقسام'),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontSize: 10.5, color: kDim)),
+              ),
             ],
           ),
           const SizedBox(height: 4),
