@@ -77,6 +77,7 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'هذا بديل مؤقت لم يُنتجه الموديل — ليس مخططًا حقيقيًّا، ولا يُعتمد. أعد التوليد حتى يرجع مخطط فعلي.': 'This is a temporary fallback the model did not produce — not a real blueprint, and it cannot be approved. Regenerate until a real one comes back.',
   'البناء متوقف': 'Build is on hold',
   'بانتظار شرط': 'Waiting for a condition',
   'البناء متوقف — راجع السبب أعلاه': 'Build is on hold — see the reason above',

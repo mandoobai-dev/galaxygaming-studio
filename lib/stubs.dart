@@ -19,7 +19,23 @@ enum CompletenessKind {
   neverFilled,
   deadCode,
   unknownImport,
+  nonAsciiIdentifier,
+  themeIgnored,
 }
+
+/// نص السطر بلا تعليقات ولا نصوص محرفية — لفحص الأسماء وحدها.
+String _codeOnly(String line) {
+  var out = line;
+  out = out.replaceAll(RegExp(r'//.*$'), '');
+  out = out.replaceAll(RegExp(r'/\*.*?\*/'), '');
+  // نصوص بين علامتي تنصيص: العربية داخلها نص واجهة لا اسم.
+  out = out.replaceAll(RegExp(r'"(?:[^"\\]|\\.)*"'), '""');
+  out = out.replaceAll(RegExp(r"'(?:[^'\\]|\\.)*'"), "''");
+  return out;
+}
+
+/// اسم يحمل حروفًا عربية: class تطبيق، var صفحة، إلخ.
+final RegExp _arabicIdentifier = RegExp(r'[\u0600-\u06FF][\u0600-\u06FF0-9_]*');
 
 /// نقص واحد، بمكانه في الملفات، وبكلام عربي صريح.
 class CompletenessIssue {
@@ -101,7 +117,7 @@ bool _isComment(String line) {
 /// يعيد كل نقاط النقص في ملفات المشروع (مسار ← محتوى).
 /// [design] هو مخرج قسم التصميم، لمقارنة الشاشات الموعودة بالمبنيّة.
 List<CompletenessIssue> checkCompleteness(Map<String, String> files,
-    {String design = ''}) {
+    {String design = '', bool requireTheme = false}) {
   final issues = <CompletenessIssue>[];
   final dart = <String, String>{};
   String pubspec = '';
@@ -330,8 +346,47 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     }
   }
 
+  // ١٠) معرّفات عربية: Dart يرفض الحروف العربية في أسماء الأنواع والمتغيّرات.
+  for (final e in dart.entries) {
+    final lines = e.value.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final code = _codeOnly(lines[i]);
+      if (code.trim().isEmpty) continue;
+      final id = _arabicIdentifier.firstMatch(code);
+      if (id == null) continue;
+      issues.add(CompletenessIssue(CompletenessKind.nonAsciiIdentifier, e.key,
+          i + 1,
+          // l10n:content
+          'اسم بـ«${id.group(0)}» حروف عربية — Dart يرفضها في الأسماء'));
+    }
+  }
+
+  // ١١) السمة المطلوبة: شاشات المخطط لازم تستورد ملف السمة المولَّد.
+  if (requireTheme) {
+    final users = dart.entries.where((e) =>
+        !e.key.endsWith('theme/app_theme.dart') &&
+        (e.value.contains('Widget') || e.value.contains('MaterialApp')));
+    var importers = 0;
+    for (final e in dart.entries) {
+      if (e.key.endsWith('theme/app_theme.dart')) continue;
+      if (!RegExp(r'''import\s+['"][^'"]*app_theme\.dart['"]''').hasMatch(e.value)) {
+        continue;
+      }
+      importers++;
+    }
+    if (users.isNotEmpty && importers == 0) {
+      issues.add(CompletenessIssue(
+          CompletenessKind.themeIgnored,
+          'lib/theme/app_theme.dart',
+          0,
+          // l10n:content
+          'لا شاشة تستورد ملف السمة المولَّد — الشكل المعتمد غير مستعمل'));
+    }
+  }
+
   return issues;
 }
+
 
 
 List<String> _plannedScreens(String design) {

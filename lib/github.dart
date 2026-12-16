@@ -502,6 +502,23 @@ class GitHubClient {
     throw ApiException(tr('لم أجد الفرع $branch — يجب أن يحتوي المستودع على ملف واحد على الأقل.'));
   }
 
+  /// كل المسارات تحت [prefix] في شجرة الكوميت.
+  Future<List<String>> _pathsUnder(
+      String repo, String treeSha, String prefix) async {
+    final r = await transport.get(
+        '$apiBase/repos/$repo/git/trees/$treeSha?recursive=1', _headers);
+    final j = _json(r);
+    if (j is! Map || j['tree'] is! List) return const [];
+    final out = <String>[];
+    for (final t in (j['tree'] as List)) {
+      if (t is Map && t['type'] == 'blob' && t['path'] is String) {
+        final path = t['path'] as String;
+        if (path.startsWith(prefix)) out.add(path);
+      }
+    }
+    return out;
+  }
+
   Future<String> _headTree(String repo, String commitSha) async {
     final r =
         await transport.get('$apiBase/repos/$repo/git/commits/$commitSha', _headers);
@@ -518,6 +535,9 @@ class GitHubClient {
     Map<String, String> files, {
     required String message,
     String branch = 'main',
+    /// مجلد يُنظَّف قبل الكتابة: كل ملف تحته وليس في [files] يُحذف.
+    /// حتى لا يفشل بناء اليوم بسبب ملفات كتبها تشغيل الأمس.
+    String pruneUnder = '',
   }) async {
     // مستودع جديد فاضي ما عنده ولا كوميت: ننشئ أول كوميت وفرع باسم main.
     String? parent;
@@ -553,6 +573,19 @@ class GitHubClient {
     }
 
     final entries = <Map<String, dynamic>>[];
+    // تنظيف أولًا: ملفات التشغيل السابق تحت المجلد تُمحى من الشجرة.
+    if (pruneUnder.isNotEmpty && baseTree != null) {
+      final stale = await _pathsUnder(repo, baseTree, pruneUnder);
+      for (final path in stale) {
+        if (files.containsKey(path)) continue;
+        entries.add({
+          'path': path,
+          'mode': '100644',
+          'type': 'blob',
+          'sha': null,
+        });
+      }
+    }
     for (final e in files.entries) {
       final blob = await transport.post(
         '$apiBase/repos/$repo/git/blobs',

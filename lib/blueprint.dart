@@ -47,6 +47,9 @@ class Blueprint {
   /// الشاشات بالترتيب، ولكل واحدة سطر غرض واحد.
   final List<BlueprintScreen> screens;
 
+  /// بديل مضمون لم يُنتجه الموديل — لا يُعتمد كما لو كان مخططًا حقيقيًّا.
+  final bool fallback;
+
   const Blueprint({
     required this.appName,
     required this.template,
@@ -56,6 +59,7 @@ class Blueprint {
     required this.radius,
     required this.spacing,
     required this.screens,
+    this.fallback = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -67,6 +71,7 @@ class Blueprint {
         'radius': radius,
         'spacing': spacing,
         'screens': [for (final s in screens) s.toJson()],
+        'fallback': fallback,
       };
 
   factory Blueprint.fromJson(Map<String, dynamic> j) => Blueprint(
@@ -83,6 +88,7 @@ class Blueprint {
           for (final s in (j['screens'] as List? ?? const []))
             if (s is Map) BlueprintScreen.fromJson(Map<String, dynamic>.from(s)),
         ],
+        fallback: (j['fallback'] ?? false) as bool,
       );
 
   Blueprint copyWith({
@@ -104,9 +110,11 @@ class Blueprint {
         radius: radius ?? this.radius,
         spacing: spacing ?? this.spacing,
         screens: screens ?? this.screens,
+        fallback: fallback,
       );
 
-  /// مخطط افتراضي مضمون حين لا يرجع الموديل JSON صالحًا — لا يتوقف المشروع.
+  /// مخطط بديل حين لا يرجع الموديل JSON صالحًا — موسوم بأنه بديل، ولا يُعتمد.
+  /// غرض الشاشة سطر واحد دائمًا: لا يجوز أن يحمل نصّ الطلب كله.
   static Blueprint fallbackFor(String title, String type, String idea) => Blueprint(
         appName: title.isEmpty ? 'بلا اسم' : title, // l10n:data
         template: blueprintTemplates.contains(type) ? type : blueprintTemplates[1],
@@ -120,9 +128,22 @@ class Blueprint {
               // l10n:data
               name: 'الشاشة الرئيسية',
               // l10n:data
-              purpose: idea.isEmpty ? 'ما يفعله المستخدم أولًا' : idea),
+              purpose: oneLine(idea)),
         ],
+        fallback: true,
       );
+
+  /// أقصى طول لغرض شاشة: سطر واحد. ما زاد يُقصّ.
+  static const int maxPurposeLength = 120;
+
+  /// سطر واحد قصير من نصّ طويل: أول جملة، وبحد أقصى ٩٠ محرفًا.
+  static String oneLine(String text) {
+    final flat = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (flat.isEmpty) return 'ما يفعله المستخدم أولًا'; // l10n:data
+    final cut = flat.split(RegExp('[.!?\\u061F]')).first.trim();
+    final base = cut.isEmpty ? flat : cut;
+    return base.length <= 90 ? base : '${base.substring(0, 90)}…';
+  }
 
   /// نص قصير يُعطى لكل قسم: الشكل المتفق عليه، بلا حرية اختراع.
   String get summary => [

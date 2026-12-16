@@ -218,7 +218,8 @@ class _RunCenterPageState extends State<RunCenterPage> {
         .firstWhere((s) => s.deptId == 'design',
             orElse: () => const StageRun(deptId: 'design'))
         .output;
-    final stubs = checkCompleteness(plan.files, design: designOut);
+    final stubs = checkCompleteness(plan.files,
+        design: designOut, requireTheme: p.blueprintApproved);
     if (stubs.isNotEmpty) {
       setState(() {
         _buildPhase = 'failed';
@@ -268,6 +269,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
         workRepo,
         plan.files,
         message: 'studio: ${p.title} · ${DateTime.now().toIso8601String()}',
+        pruneUnder: 'games/${plan.slug}/lib/',
       );
     } catch (e) {
       if (!mounted) return;

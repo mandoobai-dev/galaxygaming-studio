@@ -189,6 +189,16 @@ const String codeFilesInstruction = '''
 وابقِ main.dart يشتغل. لا تكتب مسار الملف داخل بلوك الكود ولا في سطر المعلومات بعده.
 ''';
 
+/// قاعدة الأسماء: لاتينية فقط. العربية في النصوص وواجهة المستخدم، لا في الأسماء.
+// l10n:content — مطالبة مزوّد
+const String identifiersRule = '''
+الأسماء — قاعدة صارمة:
+- أسماء الأنواع والدوال والمتغيّرات والملفات بالإنجليزية وحدها: [A-Za-z0-9_].
+- ممنوع أي اسم فيه حروف عربية أو أي حرف غير لاتيني: Dart يرفض class تطبيق ويوقف البناء.
+- العربية مسموحة في نصوص الواجهة فقط، بين علامتي تنصيص، وفي التعليقات.
+- أسماء الملفات لاتينية أيضًا: lib/calculator_page.dart لا lib/صفحة.dart.
+''';
+
 /// قاعدة الاستيراد: لا حزمة إلا ما في pubspec. أي استيراد مخترع يُسقط البناء.
 // l10n:content — مطالبة مزوّد
 const String importsRule = '''
@@ -243,25 +253,43 @@ Future<Blueprint> draftBlueprint(
 }
 المشروع: «${p.title}» — الفكرة: ${p.idea}
 اكتب من ٣ إلى ٥ شاشات مرتّبة، ولكل واحدة غرض من سطر واحد. لا كلام خارج JSON.''';
-  try {
-    final res = await completeWithFallback(
-        transport, cfg, p, system, user,
-        wait: wait, arabicContinue: true, chain: chain);
-    final json = extractJsonObject(res.text);
-    if (json != null) {
-      final b = Blueprint.fromJson(json);
-      if (b.screens.isNotEmpty && b.appName.trim().isNotEmpty) {
-        return b.copyWith(
-          template: blueprintTemplates.contains(b.template)
-              ? b.template
-              : blueprintTemplates[1],
-          direction: blueprintDirections.contains(b.direction)
-              ? b.direction
-              : blueprintDirections[0],
-        );
+  // محاولتان: إن رجع بلا JSON صالح نعيد النداء مرة واحدة، ثم نعلن البديل.
+  for (var attempt = 1; attempt <= 2; attempt++) {
+    try {
+      final res = await completeWithFallback(
+          transport, cfg, p, system,
+          attempt == 1
+              ? user
+              // l10n:content — مطالبة مزوّد
+              : '$user\n\nردك السابق لم يكن JSON صالحًا. أعد الآن بكائن JSON واحد فقط، بلا أي كلام قبله أو بعده.',
+          wait: wait, arabicContinue: true, chain: chain);
+      final json = extractJsonObject(res.text);
+      if (json != null) {
+        final b = Blueprint.fromJson(json);
+        if (b.screens.isNotEmpty && b.appName.trim().isNotEmpty) {
+          return b.copyWith(
+            template: blueprintTemplates.contains(b.template)
+                ? b.template
+                : blueprintTemplates[1],
+            direction: blueprintDirections.contains(b.direction)
+                ? b.direction
+                : blueprintDirections[0],
+            screens: [
+              for (final sc in b.screens)
+                BlueprintScreen(
+                  name: sc.name,
+                  purpose: sc.purpose.length > Blueprint.maxPurposeLength
+                      ? Blueprint.oneLine(sc.purpose)
+                      : sc.purpose,
+                ),
+            ],
+          );
+        }
       }
+    } catch (_) {
+      // مزوّد رفض: نجرّب مرة ثانية، ثم نعلن البديل بصراحة.
     }
-  } catch (_) {}
+  }
   return Blueprint.fallbackFor(p.title, p.type.labelAr, p.idea);
 }
 
@@ -465,6 +493,8 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   if (d.id == 'code') {
     b.writeln();
     b.writeln(codeFilesInstruction);
+    b.writeln();
+    b.writeln(identifiersRule);
     b.writeln();
     b.writeln(importsRule);
   }

@@ -385,7 +385,8 @@ class _ProjectPageState extends State<ProjectPage>
     final designOut = _p.stages
         .firstWhere((s) => s.deptId == 'design', orElse: () => const StageRun(deptId: 'design'))
         .output;
-    final stubs = checkCompleteness(plan.files, design: designOut);
+    final stubs = checkCompleteness(plan.files,
+        design: designOut, requireTheme: _p.blueprintApproved);
     if (stubs.isNotEmpty) {
       final note = stubRepairNote(stubs);
       if (shouldAutoFixAgain(_autoFixPasses, note)) {
@@ -466,6 +467,8 @@ class _ProjectPageState extends State<ProjectPage>
         repo,
         plan.files,
         message: 'studio: ${_p.title} · ${DateTime.now().toIso8601String()}',
+        // ملفات lib من تشغيل سابق تُمحى: لا يفشل بناء اليوم بسبب أمس.
+        pruneUnder: 'games/${plan.slug}/lib/',
       );
     } catch (e) {
       if (!mounted) return;
@@ -2813,6 +2816,21 @@ class _BlueprintCard extends StatelessWidget {
           else ...[
             Text('${b.appName} · ${b.template} · ${b.direction}',
                 style: const TextStyle(fontSize: 12.5, height: 1.6)),
+            if (b.fallback) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: kRed.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: kRed.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  tr('هذا بديل مؤقت لم يُنتجه الموديل — ليس مخططًا حقيقيًّا، ولا يُعتمد. أعد التوليد حتى يرجع مخطط فعلي.'),
+                  style: const TextStyle(fontSize: 11, color: kRed, height: 1.6),
+                ),
+              ),
+            ],
             const SizedBox(height: 6),
             Row(
               children: [
@@ -2848,7 +2866,9 @@ class _BlueprintCard extends StatelessWidget {
               spacing: 8,
               children: [
                 if (!approved)
-                  FilledButton(onPressed: onApprove, child: Text(tr('اعتمد المخطط'))),
+                  FilledButton(
+                      onPressed: b.fallback ? null : onApprove,
+                      child: Text(tr('اعتمد المخطط'))),
                 if (approved)
                   OutlinedButton(onPressed: onUnapprove, child: Text(tr('عدّل'))),
                 OutlinedButton(onPressed: busy ? null : onSuggest, child: Text(tr('أعد التوليد'))),
