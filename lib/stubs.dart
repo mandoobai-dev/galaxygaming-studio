@@ -21,6 +21,7 @@ enum CompletenessKind {
   unknownImport,
   nonAsciiIdentifier,
   themeIgnored,
+  duplicateTheme,
 }
 
 /// نص السطر بلا تعليقات ولا نصوص محرفية — لفحص الأسماء وحدها.
@@ -369,7 +370,7 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     var importers = 0;
     for (final e in dart.entries) {
       if (e.key.endsWith('theme/app_theme.dart')) continue;
-      if (!RegExp(r'''import\s+['"][^'"]*app_theme\.dart['"]''').hasMatch(e.value)) {
+      if (!RegExp(r'''import\s+['"][^'"]*theme/app_theme\.dart['"]''').hasMatch(e.value)) {
         continue;
       }
       importers++;
@@ -384,8 +385,21 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     }
   }
 
+  // ١٢) ملف سمة ثانٍ: الموديل يخترع AppTheme خاصًّا به بدل المولَّد.
+  for (final e in dart.entries) {
+    if (e.key.endsWith('theme/app_theme.dart')) continue;
+    if (!RegExp(r'class\s+AppTheme\b').hasMatch(e.value)) continue;
+    issues.add(CompletenessIssue(
+        CompletenessKind.duplicateTheme,
+        e.key,
+        0,
+        // l10n:content
+        'ملف سمة ثانٍ باسم AppTheme — الشاشات تستورد theme/app_theme.dart المولَّد وحده'));
+  }
+
   return issues;
 }
+
 
 
 

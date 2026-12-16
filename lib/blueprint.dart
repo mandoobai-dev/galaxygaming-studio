@@ -88,7 +88,12 @@ class Blueprint {
           for (final s in (j['screens'] as List? ?? const []))
             if (s is Map) BlueprintScreen.fromJson(Map<String, dynamic>.from(s)),
         ],
-        fallback: (j['fallback'] ?? false) as bool,
+        // ترحيل السجلات القديمة: غرض شاشة أطول من الحد يعني بديلًا مخزَّنًا
+        // قبل أن نعرف أن نميّزه — يُعامل بديلًا، ولا يُعتمد كما هو.
+        fallback: (j['fallback'] ?? false) as bool ||
+            ((j['screens'] as List? ?? const []).any((s) =>
+                s is Map &&
+                (s['purpose']?.toString().length ?? 0) > maxPurposeLength)),
       );
 
   Blueprint copyWith({

@@ -815,6 +815,69 @@ String autoFixExhaustedMessage(String note) {
   return tr('dart analyze ما زال يرفض الكود بعد $autoFixMaxPasses محاولات إصلاح تلقائي. ' 'افتح قسم البرمجة وعدّل الكود يدويًّا، أو اضغط «حلّل الفشل». آخر خطأ: $short');
 }
 
+/// توقيع الخطأ: نصّ الأخطاء بلا أرقام الأسطر ولا التواريخ — لمعرفة هل تغيّر
+/// شيء بين محاولتين. توقيع متكرر يعني أن الحلقة تدور، لا أن الإصلاح يتقدّم.
+String failureSignature(String note) {
+  final parts = <String>[];
+  for (final raw in note.split('\n')) {
+    final line = raw.trim();
+    if (!line.startsWith('- ')) continue;
+    final segs = line.substring(2).split(' — ').map((e) => e.trim()).toList();
+    if (segs.isEmpty) continue;
+    // الموقع بلا أرقام أسطر: نقل السطر ليس عطلًا جديدًا.
+    final where = segs.first.replaceAll(RegExp(r':\d+(:\d+)?'), '');
+    // سطور التوجيه في الملاحظة تبدأ بـ«- » أيضًا — نتجاهلها: ليست أخطاء.
+    if (!where.contains('.dart')) continue;
+    final code = segs.length > 1 ? segs.last : '';
+    // الرسالة بلا أسماء بين علامتي تنصيص وبأول ٨٠ محرفًا: اختلاف الاسم وحده
+    // (sinh مقابل cosh) هو نفس العطل، ونصيحة المحلّل الطويلة تُقصّ.
+    final body = (segs.length > 2 ? segs.sublist(1, segs.length - 1).join(' ') : '')
+        .replaceAll(RegExp(r"'[A-Za-z_][A-Za-z0-9_]*'"), "''")
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    // نصيحة المحلّل («Try correcting the name…») زخرفة تتغيّر مع كل اسم.
+    final hint = body.indexOf('Try correcting');
+    final core = hint >= 0 ? body.substring(0, hint).trim() : body;
+    final short = core.length > 80 ? core.substring(0, 80) : core;
+    parts.add('$where|$code|$short');
+  }
+  parts.sort();
+  return parts.join('\n');
+}
+
+/// هل الخطأ من نوع «دالة/عضو غير موجود»؟ هذه تُنفَّذ يدويًّا، لا تُستورد.
+bool noteHasUndefinedNames(String note) =>
+    note.contains('undefined_method') ||
+    note.contains('undefined_function') ||
+    note.contains("isn't defined") ||
+    note.contains('غير معرّفة'); // l10n:content — مطابقة رسالة مزوّد
+
+/// توجيه يُضاف لملاحظة الإصلاح حين يكون الخطأ اسمًا غير موجود.
+// l10n:content — مطالبة مزوّد
+const String undefinedNamesGuidance = '''
+قاعدة الأسماء غير الموجودة:
+- إذا قال المحلّل إن دالة أو عضوًا غير معرّف، فهو ليس في المكتبة: نفّذه أنت.
+- لا تُضِف استيرادًا ولا تفترض وجود الدالة في dart:math — غير الموجودة لا تُستورد.
+- مثال محسوم: dart:math فيها sin وcos وtan وexp وlog وsqrt وpow، ولا يوجد فيها sinh ولا cosh ولا tanh.
+  اكتبها بنفسك:
+    double sinh(double x) => (exp(x) - exp(-x)) / 2;
+    double cosh(double x) => (exp(x) + exp(-x)) / 2;
+    double tanh(double x) => sinh(x) / cosh(x);
+- وينطبق هذا على أي دالة أخرى يشتكي منها المحلّل: عرّفها في الكود ثم استعملها.
+''';
+
+/// رسالة توقف حين يتكرر نفس الخطأ: تسمّي المتكرر وتقول إن محاولة أخرى لا تفيد.
+String repeatedFailureMessage(String note) {
+  final first = note
+      .split('\n')
+      .map((e) => e.trim())
+      .where((e) => e.startsWith('- '))
+      .map((e) => e.substring(2))
+      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
+  final short = first.length > 180 ? '${first.substring(0, 180)}…' : first;
+  return tr('توقّفت: نفس الخطأ رجع كما هو، ومحاولة إصلاح أخرى بنفس التعليم لن تغيّره. المتكرر: $short');
+}
+
 String analyzeNoteFromLog(String log) {
   final errors = <String>[];
   for (final raw in log.split('\n')) {
@@ -862,6 +925,11 @@ String analyzeNoteFromLog(String log) {
   // l10n:content
   b.writeln('أصلح كل خطأ في الملف المذكور بالضبط (لا تعيد كتابة ما ليس فيه خطأ)، '
       'وأعد إخراج الملفات كاملة بنفس صيغة المسارات: مسار كل ملف فوق بلوكه.');
+  if (noteHasUndefinedNames(errors.join(' '))) {
+    // l10n:content — مطالبة مزوّد
+    b.writeln();
+    b.write(undefinedNamesGuidance);
+  }
   return b.toString();
 }
 

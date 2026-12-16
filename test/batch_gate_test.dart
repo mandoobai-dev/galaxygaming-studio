@@ -178,4 +178,23 @@ void main() {
     expect(prompt, contains('class تطبيق'));
     expect(prompt, contains('package:path'));
   });
+
+  test('ملف سمة ثانٍ باسم AppTheme يُمسك', () {
+    final issues = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/theme/app_theme.dart': 'class AppTheme { static const double radius = 16; }',
+      'lib/app_theme.dart': 'class AppTheme { static ThemeData light() => ThemeData(); }',
+      'lib/main.dart': [
+        "import 'package:flutter/material.dart';",
+        "import 'theme/app_theme.dart';",
+        'class App extends StatelessWidget {',
+        '  const App({super.key});',
+        '  @override',
+        '  Widget build(BuildContext c) => MaterialApp(theme: AppTheme.theme());',
+        '}',
+      ].join('\n'),
+    }, requireTheme: true);
+    expect(issues.where((i) => i.kind == CompletenessKind.duplicateTheme), isNotEmpty);
+    expect(issues.where((i) => i.kind == CompletenessKind.themeIgnored), isEmpty);
+  });
 }

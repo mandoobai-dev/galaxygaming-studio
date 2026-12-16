@@ -77,6 +77,8 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'الإصلاح لم يغيّر الكود، فلم يُكتب كوميت جديد — ولن أقرأ نفس الفشل مرة أخرى كأنه محاولة جديدة.': 'The repair did not change the code, so no new commit was written — and I will not read the same failure again as if it were a new attempt.',
+  'لم يتغيّر الكود، فلم يُكتب كوميت جديد — لا بناء جديد ليُنتظر.': 'The code did not change, so no new commit was written — there is no new build to wait for.',
   'هذا بديل مؤقت لم يُنتجه الموديل — ليس مخططًا حقيقيًّا، ولا يُعتمد. أعد التوليد حتى يرجع مخطط فعلي.': 'This is a temporary fallback the model did not produce — not a real blueprint, and it cannot be approved. Regenerate until a real one comes back.',
   'البناء متوقف': 'Build is on hold',
   'بانتظار شرط': 'Waiting for a condition',
@@ -752,6 +754,7 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'توقّفت: نفس الخطأ رجع كما هو، ومحاولة إصلاح أخرى بنفس التعليم لن تغيّره. المتكرر: «»': 'Stopped: the same error came back unchanged, and another repair attempt with the same instruction will not change it. Repeating: «1»',
   '«»: الكم المتبقي غير معروف': '«1»: remaining unknown',
   '«»: باقي «» عند المزوّد': '«1»: «2» left at the provider',
   'اليوم: «» طلب · الكم المتبقي غير معروف (المزوّد لم يعلنه)': 'Today: «1» calls · remaining unknown (the provider did not say)',

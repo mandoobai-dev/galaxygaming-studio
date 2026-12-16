@@ -249,6 +249,10 @@ class _ProjectPageState extends State<ProjectPage>
 
   /// أصلحنا الكود مرة واحدة تلقائيًا بسبب dart analyze في هذا البناء؟
   int _autoFixPasses = 0;
+  /// توقيع آخر فشل — تكراره يعني أن الحلقة تدور لا أن الإصلاح يتقدّم.
+  String _lastFailSignature = '';
+  /// آخر كوميت كتبناه: محاولة بلا كوميت جديد ليست محاولة.
+  String _lastCommitSha = '';
   Map<String, String> _assets = {};
   String _diagnosis = '';
   bool _analysing = false;
@@ -364,7 +368,11 @@ class _ProjectPageState extends State<ProjectPage>
     final app = AppScope.of(context);
     final gh = app.settings.github;
     // كل بناء يبدأ من زر صاحبه: إصلاح تلقائي واحد فقط لكل بناء.
-    if (!retry) _autoFixPasses = 0;
+    if (!retry) {
+      _autoFixPasses = 0;
+      _lastFailSignature = '';
+      _lastCommitSha = '';
+    }
     // كل إيقاف سببه حالة قابلة للتغيير: يُعرض محسوبًا لا مخزَّنًا، فيزول بزواله.
     final blocked = _blockReason(gh);
     if (blocked.isNotEmpty) {
@@ -479,11 +487,27 @@ class _ProjectPageState extends State<ProjectPage>
       });
       return;
     }
+    // كوميت مطابق للسابق = لا بناء جديد؛ لا نحسبها محاولة ولا ننتظر تشغيلًا.
+    final noNewCommit = sha.isNotEmpty && sha == _lastCommitSha;
+    _lastCommitSha = sha;
     if (!mounted) return;
     setState(() {
       _buildPhase = 'queued';
-      _buildMsg = tr('كُتب الكوميت. في انتظار ظهور التشغيل…');
+      _buildMsg = noNewCommit
+          ? tr('لم يتغيّر الكود، فلم يُكتب كوميت جديد — لا بناء جديد ليُنتظر.')
+          : tr('كُتب الكوميت. في انتظار ظهور التشغيل…');
     });
+
+    if (noNewCommit) {
+      // لا نعيد قراءة نفس الفشل كأنه محاولة جديدة.
+      if (!mounted) return;
+      setState(() {
+        _buildBusy = false;
+        _buildPhase = 'failed';
+        _buildMsg = tr('الإصلاح لم يغيّر الكود، فلم يُكتب كوميت جديد — ولن أقرأ نفس الفشل مرة أخرى كأنه محاولة جديدة.');
+      });
+      return;
+    }
 
     // ننتظر تشغيل مرتبط بالكوميت نفسه
     RunInfo? run;
@@ -625,6 +649,20 @@ class _ProjectPageState extends State<ProjectPage>
       // dart analyze رفض الكود قبل البناء: الأخطاء ترجع ملاحظة إصلاح لقسم
       // البرمجة، ونعيد البناء مرة واحدة — «حلّل الفشل» لكن قبل الفشل.
       final note = analyzeNoteFromLog(log);
+      // نفس التوقيع مرتين = الحلقة تدور: نقول ما يتكرر بدل محاولة أخرى.
+      final signature = failureSignature(note);
+      final repeated = signature.isNotEmpty && signature == _lastFailSignature;
+      _lastFailSignature = signature;
+      if (note.isNotEmpty && repeated) {
+        if (!mounted) return;
+        setState(() {
+          _buildBusy = false;
+          _buildPhase = 'failed';
+          _buildMsg = repeatedFailureMessage(note);
+          _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
+        });
+        return;
+      }
       if (shouldAutoFixAgain(_autoFixPasses, note)) {
         _autoFixPasses++;
         if (!mounted) return;
