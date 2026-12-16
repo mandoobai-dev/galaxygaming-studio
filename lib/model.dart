@@ -544,12 +544,30 @@ class StudioSettings {
     return m?.group(0) ?? raw;
   }
 
-  /// سلسلة الاحتياط الجاهزة: الافتراضية بمفاتيحه، بلا أي تغيير على مزوّداته.
+  /// مزوّد Groq الجاهز إن كان مضبوطًا عند المستخدم — أول الاحتياط وأقواه مجانًا.
+  FallbackProvider? get groqFallback {
+    final c = providers[ProviderKind.custom];
+    if (c == null || !c.usable) return null;
+    final url = c.baseOrDefault.trim();
+    if (url.isEmpty) return null;
+    return FallbackProvider(
+      name: 'Groq',
+      baseUrl: url,
+      model: c.model.trim(),
+      apiKey: c.apiKey.trim(),
+    );
+  }
+
+  /// سلسلة الاحتياط الجاهزة، بترتيب الأفضل خدمةً لا الأرخص:
+  /// Groq ← Cloudflare ← OVH ← Z.AI.
+  /// OVH آخر ما يُعتمد عليه لأنه يحدّ بالـIP، وعلى شبكة الجوال المشتركة يردّ
+  /// بمهلة انتظار عبثية (١٥ يومًا) فلا يخدم أحدًا.
   List<FallbackProvider> get fallbackChain => [
-        FallbackProvider.ovh,
+        if (groqFallback != null) groqFallback!,
         FallbackProvider.cloudflare
             .withKey(cfToken.trim())
             .withAccount(cloudflareAccount),
+        FallbackProvider.ovh,
         FallbackProvider.zai.withKey(zaiKey.trim()),
       ];
 
@@ -971,7 +989,7 @@ class DeptFile {
       );
 }
 
-/// نسخة محفوظة من المشروع — كل إعادة بناء بتنحفظ عشان يرجع لأي وحدة.
+/// نسخة محفوظة من المشروع — كل إعادة بناء تُحفظ ليرجع إلى أي واحدة.
 class ProjectVersion {
   final int n;
   final DateTime at;
@@ -1071,7 +1089,7 @@ class Project {
 
   /// مفتاح المشروع في المستودع: اسم المجلد والوسم. يُثبَّت أول مرة ولا يتبع
   /// تغيير العنوان، ومشروعان بنفس الاسم بياخذوا مفتاحين مختلفين.
-  /// الفاضي = مشروع قديم، فيُشتق من عنوانه ومعرّفه كما كان.
+  /// الفارغ = مشروع قديم، فيُشتق من عنوانه ومعرّفه كما كان.
   final String slug;
 
   /// المخطط المعتمد للشكل: يُولَّد مرة، يُعرض، يُعتمد، ثم تبني عليه كل شاشة.
@@ -1087,7 +1105,7 @@ class Project {
   final bool fallbackOn;
 
   /// لغة المشروع الواحدة: 'ar' أو 'en' — مصدر الحقيقة لكل مخرجات الأقسام.
-  /// الفاضي = مشروع قديم قِبل هذا الحقل، فتُشتق لغته من نص الطلب مرة واحدة.
+  /// الفارغ = مشروع قديم قِبل هذا الحقل، فتُشتق لغته من نص الطلب مرة واحدة.
   final String lang;
 
   /// لغة واجهة التطبيق الناتج: 'auto' (تتبع لغة المشروع) أو 'ar' أو 'en'.
@@ -1496,7 +1514,7 @@ class Project {
     );
   }
 
-  /// السابق لنسخة محفوظة: مخرجاتها بترجع، وأي قسم ما كان منجز فيها بيرجع فاضي.
+  /// السابق لنسخة محفوظة: مخرجاتها بترجع، وأي قسم ما كان منجز فيها يرجع فارغًا.
   Project restore(ProjectVersion v) => Project(
         type: type,
         id: id,

@@ -49,7 +49,7 @@ class CompletenessIssue {
   String get where => '$file:$line';
 }
 
-/// عبارات تدل على مكان فاضي — عربية وإنجليزية.
+/// عبارات تدل على مكان فارغ — عربية وإنجليزية.
 const List<String> stubMarks = [
   'placeholder',
   'coming soon',
@@ -63,7 +63,8 @@ const List<String> stubMarks = [
   'قريبا', // l10n:content
   'غير منفّذ', // l10n:content
   'غير منفذ', // l10n:content
-  'مكان فاضي', // l10n:content
+  'مكان فارغ', // l10n:content
+  'مكان فاضي', // l10n:content — صيغة لهجية تظهر في كود مولَّد قديم
   'مؤقتًا', // l10n:content
 ];
 
@@ -127,7 +128,7 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     if (e.key.endsWith('pubspec.yaml')) pubspec = e.value;
   }
 
-  // ١) علامات مكان فاضي
+  // ١) علامات مكان فارغ
   for (final e in dart.entries) {
     final lines = e.value.split('\n');
     for (var i = 0; i < lines.length; i++) {
@@ -144,7 +145,7 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
                 // l10n:content — وصف داخلي في تقرير الفحص
                 ? 'تعليق يعترف بالنقص: ${lines[i].trim()}'
                 // l10n:content — وصف داخلي في تقرير الفحص
-                : 'نص مكان فاضي: ${lines[i].trim()}'));
+                : 'نص مكان فارغ: ${lines[i].trim()}'));
         hit = true;
         break;
       }
@@ -300,7 +301,7 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     final line = '\n'.allMatches(e.value.substring(0, m.start)).length + 1;
     issues.add(CompletenessIssue(CompletenessKind.neverFilled, e.key, line,
         // l10n:content
-        '$load يرجّع فاضي عند أي خطأ، و$writer لا يناديه أحد — القائمة تبقى فاضية'));
+        '$load ترجع فارغًا عند أي خطأ، و$writer لا يناديه أحد — القائمة تبقى فارغة'));
   }
 
   // ٨) كود لا يناديه أحد
@@ -450,7 +451,7 @@ String stubRepairNote(List<CompletenessIssue> issues) {
     b.writeln('- ${i.where} ${i.detail}');
   }
   // l10n:content
-  b.writeln('استبدل كل مكان فاضي بتنفيذ حقيقي يعمل بلا خدمة خارجية: '
+  b.writeln('استبدل كل مكان فارغ بتنفيذ حقيقي يعمل بلا خدمة خارجية: '
       'بيانات محلية حقيقية داخل التطبيق، أو رسم فعلي، أو شاشة تقول للمستخدم '
       'بصراحة ما تحتاجه الفكرة وما لا يستطيع التطبيق فعله الآن. '
       'ولا تكتب كلمة placeholder ولا TODO ولا «قريبًا» ولا تترك حاوية بلا محتوى، '
@@ -463,7 +464,7 @@ String stubPlainMessage(List<CompletenessIssue> issues) {
   if (issues.isEmpty) return '';
   final b = StringBuffer();
   // l10n:content
-  b.write(tr('لم أعتبر هذا البناء ناجحًا: الشاشة الرئيسية مكان فاضي. '));
+  b.write(tr('لم أعدّ هذا البناء ناجحًا: الشاشة الرئيسية مكان فارغ. '));
   b.write(tr('الناقص ${issues.length} نقطة، وأولها: '));
   final shown = issues.take(4).map((i) => '${i.detail} (${i.where})').join(' • ');
   b.write(shown);
@@ -471,7 +472,7 @@ String stubPlainMessage(List<CompletenessIssue> issues) {
   return b.toString();
 }
 
-/// توافق مع النداءات القديمة: الأماكن الفاضية وحدها.
+/// توافق مع النداءات القديمة: الأماكن الفارغة وحدها.
 List<CompletenessIssue> findStubs(Map<String, String> files) =>
     checkCompleteness(files)
         .where((i) =>
@@ -495,10 +496,10 @@ String repairBlockedMessage(Object e, List<CompletenessIssue> issues) {
   final detail = stubPlainMessage(issues);
   if (repairBlockedByQuota(e)) {
     return [
-      tr('الشاشة ناقصة، وما في حصة عند المزوّد لإصلاحها الآن — البناء متوقف، ولم يُسلَّم تطبيقًا ناقصًا.'),
+      tr('الشاشة ناقصة، ولا توجد حصة عند المزوّد لإصلاحها الآن — البناء متوقف، ولم يُسلَّم تطبيقًا ناقصًا.'),
       detail,
       tr('يفتحها: مفتاح مزوّد آخر من شاشة «المفاتيح»، أو الانتظار إلى الغد حين تتجدّد الحصة المجانية.'),
     ].where((x) => x.trim().isNotEmpty).join(' ');
   }
-  return [tr('تعذّر إصلاح المكان الفاضي: $e'), detail].join(' ');
+  return [tr('تعذّر إصلاح المكان الفارغ: $e'), detail].join(' ');
 }

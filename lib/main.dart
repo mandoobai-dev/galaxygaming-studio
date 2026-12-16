@@ -18,8 +18,8 @@ const String kVersion = '1.11.9';
 const int kBuildNumber = 55;
 
 /// رقم البناء اللي انبنى فيه هذا الـAPK فعلًا. CI بيمرّره بـ--dart-define
-/// (نفس رقم التشغيل اللي بيصير versionCode ووسم الإصدار)، فالسطر اللي بيشوفه
-/// هو رقمه الحقيقي مش رقم مكتوب بالكود ممكن ينسى يتحدّث.
+/// (نفس رقم التشغيل الذي يحدث versionCode ووسم الإصدار)، فالسطر اللي بيشوفه
+/// هو رقمه الحقيقي، لا رقم مكتوب في الكود قد يُنسى تحديثه.
 const int kCompiledBuild =
     int.fromEnvironment('BUILD_NUMBER', defaultValue: kBuildNumber);
 

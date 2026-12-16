@@ -111,7 +111,7 @@ void main() {
     final msg = repairBlockedMessage(
         ProviderBusy('المزوّد رفض الطلب (429)'), issues);
     expect(msg, contains('الشاشة ناقصة'));
-    expect(msg, contains('ما في حصة'));
+    expect(msg, contains('لا توجد حصة'));
     expect(msg, contains('مفتاح مزوّد آخر'));
     expect(msg, contains('الغد'));
     expect(msg, isNot(contains('429')));

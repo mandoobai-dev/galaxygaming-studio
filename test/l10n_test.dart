@@ -14,7 +14,7 @@ import 'package:game_studio/ui/onboarding_page.dart';
 void main() {
   tearDown(() => appLanguage = 'ar');
 
-  test('كل نص بالجدول له مقابل إنجليزي غير فاضي', () {
+  test('كل نص بالجدول له مقابل إنجليزي غير فارغ', () {
     for (final e in enStrings.entries) {
       expect(e.value.trim(), isNotEmpty, reason: e.key);
       expect(e.value, isNot(e.key), reason: e.key);

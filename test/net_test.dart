@@ -86,7 +86,7 @@ void main() {
       expect(plainProviderError(404), contains('الموديل'));
     });
 
-    test('رد فاضي بيرمي', () {
+    test('رد فارغ بيرمي', () {
       expect(() => parseChatResponse(ProviderKind.openai, 200, '{"choices":[]}'),
           throwsA(isA<ApiException>()));
     });

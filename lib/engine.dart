@@ -59,7 +59,7 @@ const List<Department> departments = [
         'وإن كانت الفكرة تحتاج خدمة خارجية لا يستطيع المشروع الوصول إليها (خرائط حية، '
         'بيانات طيران، واجهة برمجية مدفوعة، حساب عند جهة)، قل ذلك صريحًا في أول الوثيقة: '
         '«هذه الفكرة تحتاج … ولا نستطيع تنفيذه الآن»، ثم اقترح بديلًا قابلًا للتنفيذ '
-        'ببيانات محلية. لا تصمّم شاشة فارغة ولا مكانًا فاضيًا.',
+        'ببيانات محلية. لا تصمّم شاشة فارغة ولا مكانًا فارغًا.',
     // l10n:data
     task: 'اكتب وثيقة التصميم لهذا المشروع.',
   ),
@@ -293,7 +293,7 @@ Future<Blueprint> draftBlueprint(
   return Blueprint.fallbackFor(p.title, p.type.labelAr, p.idea);
 }
 
-/// لغة التقارير: تتبع لغة الاستوديو نفسها، مش لغة التطبيق الناتج.
+/// لغة التقارير: تتبع لغة الاستوديو نفسها، لا لغة التطبيق الناتج.
 // l10n:content — مطالبة مزوّد، ليست نص واجهة.
 /// لغة التقرير من **لغة الطلب** (عنوان المشروع وفكرته)، لا من لغة واجهة
 /// الاستوديو: طلب بالإنجليزية وواجهة عربية يجب أن يخرج تقريره إنجليزيًّا.
@@ -310,6 +310,14 @@ String reportLanguageLine(Project p) => p.isArabicOutput
 
 /// هل لغة المشروع عربية؟ تُقرأ من إعداد المشروع المحفوظ، لا تُستنتج لكل قسم.
 bool requestIsArabic(Project p) => p.isArabicOutput;
+
+/// سبب عدم استخدام مزوّد احتياطي، بكلام يصلح عرضه للمستخدم.
+String unconfiguredNote(FallbackProvider f) {
+  if (f.baseUrl.trim().isEmpty || f.model.trim().isEmpty) {
+    return tr('${f.name} غير مكتمل الإعداد');
+  }
+  return tr('${f.name} غير مضبوط: أضف مفتاحه');
+}
 
 /// هل الفشل يعني «المزوّد مضغوط» (429) فيستحق تجربة الاحتياط؟
 bool isRateLimited(Object e) {
@@ -348,7 +356,7 @@ Future<Completion> completeWithFallback(
         on: p.fallbackOn);
 
 /// نفس المسار بلا مشروع: كل نداء موديل في التطبيق يمرّ من هنا — قسم، إصلاح
-/// مكان فاضي، ملاحظات مراجعة، تحليل فشل، مخطط — بسلسلة واحدة مرتّبة.
+/// مكان فارغ، ملاحظات مراجعة، تحليل فشل، مخطط — بسلسلة واحدة مرتّبة.
 /// 429 عند مزوّد واحد لا يوقف شيئًا ما دام في السلسلة مزوّد جاهز.
 Future<Completion> completeWithChain(
   Transport transport,
@@ -369,10 +377,26 @@ Future<Completion> completeWithChain(
     // 429 يعني «مضغوط الآن»، و410/5028/5035 تعني «لا يستطيع خدمة هذا الطلب».
     // الاثنان ينتقلان إلى المزوّد التالي؛ أي خطأ آخر يبقى خطأه.
     if (!isRateLimited(e) && !providerCannotServe(e)) rethrow;
-    final ready =
-        on ? chain.where((f) => f.usable).toList() : const <FallbackProvider>[];
-    // لا احتياط جاهز: نُبقي خطأ المزوّد نفسه كما هو، بلا تغليف.
-    if (ready.isEmpty) rethrow;
+    // لا نعيد المزوّد نفسه الذي فشل للتوّ: لو كان المضبوط هو Groq فلا فائدة
+    // من محاولته مرة ثانية كأول احتياطي.
+    final ready = on
+        ? chain
+            .where((f) => f.usable)
+            .where((f) =>
+                !(f.baseUrl.trim() == primary.baseOrDefault.trim() &&
+                    f.model.trim() == primary.model.trim()))
+            .toList()
+        : const <FallbackProvider>[];
+    // ما لم يُجرَّب لأنه بلا مفتاح: يُسمّى صراحةً، لا يُترك المستخدم يخمّن.
+    final skipped = on
+        ? chain.where((f) => !f.usable).map(unconfiguredNote).toList()
+        : const <String>[];
+    // لا احتياط جاهز: إن كان السبب نقص مفتاح نقوله بالاسم، وإلا نُبقي الخطأ.
+    if (ready.isEmpty) {
+      if (skipped.isEmpty) rethrow;
+      throw ApiException(tr(
+              'لا يوجد مزوّد احتياطي جاهز: ${skipped.join(' · ')}. آخر خطأ من المزوّد المضبوط: $e'));
+    }
     final tried = <String>[providerLabel(primary.kind)];
     Object? last = e;
     for (final f in ready) {
@@ -387,7 +411,9 @@ Future<Completion> completeWithChain(
         last = e2;
       }
     }
-    throw ApiException(tr('كل المزوّدين رفضوا الطلب: ${tried.join(' ← ')}. آخر خطأ: $last ' 'والحل: أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح، أو أعد المحاولة بعد قليل.'));
+    final skippedLine =
+        skipped.isEmpty ? '' : ' ' + tr('ولم يُجرَّب: ${skipped.join(' · ')}.');
+    throw ApiException(tr('كل المزوّدين رفضوا الطلب: ${tried.join(' ← ')}. آخر خطأ: $last ' 'والحل: أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح، أو أعد المحاولة بعد قليل.') + skippedLine);
   }
 }
 
@@ -398,6 +424,16 @@ String uiLanguageLine(Project p) => p.arabicUi
     ? 'واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالعربية الفصحى.'
     // l10n:content — مطالبة مزوّد، ليست نص واجهة.
     : 'واجهة التطبيق الناتج وكل نص يراه مستخدمه: بالإنجليزية، حتى لو كان التقرير بلغة أخرى.';
+
+/// الفصحى قاعدة ثابتة: كل نص يراه مستخدم التطبيق المولَّد بالفصحى، لا لهجة.
+// l10n:content — مطالبة مزوّد
+const String fushaRule = '''
+لغة كل نص يراه مستخدم التطبيق: العربية الفصحى وحدها.
+- ممنوع أي لهجة عامية، شامية أو غيرها: لا «بدك» ولا «ما في» ولا «هلق» ولا «منيح» ولا «كيفك» ولا «شو».
+- ينطبق على الأزرار والتسميات والتلميحات والرسائل والنوافذ والأخطاء وحالات الفراغ، كلها.
+- فصحى مبسطة واضحة، بلا كلمات مهجورة ولا تراكيب ثقيلة.
+- إن كان نص التطبيق إنجليزيًّا فلا عربية فيه أصلًا؛ والقاعدة تحكم كل نص عربي يُكتب.
+''';
 
 /// الأقسام التي تكتب واجهة أو نصًّا يراه مستخدم التطبيق.
 const Set<String> uiWritingDepartments = {'code', 'art', 'quality'};
@@ -514,6 +550,8 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   }
   if (uiWritingDepartments.contains(d.id)) {
     b.writeln(uiLanguageLine(p));
+    b.writeln();
+    b.writeln(fushaRule);
   }
   b.writeln(d.task);
   return b.toString();
@@ -522,7 +560,7 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
 /// آخر جولة مراجعة راجعت نفس مخرج البرمجة الموجود الآن.
 ///
 /// جولة على كود قديم ما بتنحسب لهذا البناء: المقارنة بمحتوى مخرج قسم البرمجة،
-/// لا بعدد الجولات — عشان ما ننسب مراجعة سابقة لبناء جديد.
+/// لا بعدد الجولات — حتى لا ننسب مراجعة سابقة لبناء جديد.
 ReviewRound? reviewForCurrentCode(Project p) {
   final code = p.stages
       .firstWhere((s) => s.deptId == 'code', orElse: () => const StageRun(deptId: 'code'))
@@ -684,7 +722,7 @@ Map<String, String> parseDeptNotes(String text) {
   return out;
 }
 
-/// ملاحظات تجريبية بلا مفتاح — عشان الواحد يشوف شكل الجولة.
+/// ملاحظات تجريبية بلا مفتاح — حتى يرى المستخدم شكل الجولة.
 String demoReviewNotes(Project p) {
   final b = StringBuffer();
   final isGame = p.type == ProjectType.game;
@@ -1262,7 +1300,7 @@ class StudioEngine {
   }
 }
 
-/// مخرجات تجريبية بلا مفتاح — عشان الواحد يشوف الشكل ويمشي على الخمسة.
+/// مخرجات تجريبية بلا مفتاح — حتى يرى المستخدم الشكل ويمضي على الخمسة.
 /// النسخة التجريبية تحكي نوع المشروع أيضًا: أداة لا تُعطى وثيقة تصميم لعبة.
 String demoOutput(Department d, Project p) {
   // النسخة التجريبية بلغة الطلب أيضًا: طلب إنجليزي لا يستلم مخرجًا عربيًّا.

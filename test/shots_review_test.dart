@@ -151,7 +151,7 @@ void main() {
     expect(m.label, 'phone-1.png');
   });
 
-  test('مستودع بلا لقطات يرجّع قائمة فاضية بلا استثناء', () async {
+  test('مستودع بلا لقطات يرجّع قائمة فارغة بلا استثناء', () async {
     final c = GitHubClient(_RepoTransport(empty: true), 'tok');
     expect(await c.shotPaths('me/work', 'burj'), isEmpty);
   });

@@ -22,10 +22,10 @@ abstract class Transport {
   Future<HttpResult> get(String url, Map<String, String> headers);
   Future<HttpResult> patch(String url, Map<String, String> headers, String body);
 
-  /// PUT — تستخدمه Contents API عند أول كتابة في مستودع فاضي.
+  /// PUT — تستخدمه Contents API عند أول كتابة في مستودع فارغ.
   Future<HttpResult> put(String url, Map<String, String> headers, String body);
 
-  /// طلب واحد بلا متابعة تحويلات — لازم عشان روابط GitHub الموقّعة،
+  /// طلب واحد بلا متابعة تحويلات — لازم من أجل روابط GitHub الموقّعة،
   /// اللي بترفض الهيدرز لو انبعتت مع التحويل.
   Future<HttpResult> getOnce(String url, Map<String, String> headers);
 }
@@ -547,7 +547,7 @@ class Completion {
   final int passes;
   final bool complete;
 
-  /// اسم المزوّد الاحتياطي الذي أنقذ الطلب — فاضي إذا جاوب مزوّدك المضبوط.
+  /// اسم المزوّد الاحتياطي الذي أنقذ الطلب — فارغ إذا أجاب مزوّدك المضبوط.
   final String servedBy;
 
   const Completion(this.text, this.passes, this.complete,
@@ -603,7 +603,7 @@ class RetryPolicy {
   /// عدد المحاولات الكلي — أول طلب محسوب منها.
   final int attempts;
 
-  /// أطول انتظار واحد نقبله. أطول من هيك منفشل بسرعة برسالة تقول المدة.
+  /// أطول انتظار واحد نقبله. أطول من ذلك نفشل بسرعة برسالة تقول المدة.
   final Duration maxWait;
 
   /// الانتظار لما المزوّد ما يحدد مدة.
@@ -667,8 +667,8 @@ Duration? providerWait(HttpResult res) {
 /// نوع الـ429: حدّ مؤقت بالدقيقة، أو حصة/رصيد خلص، أو رفض ما بيقول نوعه.
 enum RateLimitKind { temporary, exhausted, unknown }
 
-/// علامات أن الرسالة تقول إن الحصة أو الرصيد خلص — هاد ما بينعاد.
-/// «billing» لحالها مش علامة: رسالة Groq عن حدّ الدقيقة بتحمل رابط billing.
+/// علامات أن الرسالة تقول إن الحصة أو الرصيد انتهى — وهذا لا يُعاد.
+/// «billing» وحدها ليست علامة: رسالة Groq عن حدّ الدقيقة بتحمل رابط billing.
 final List<RegExp> _exhaustedMarks = [
   RegExp(r'insufficient[_ ]quota'),
   RegExp(r'insufficient[_ ]balance'),
@@ -735,7 +735,7 @@ ApiException _notTemporary(HttpResult res, RateLimitKind kind) {
 }
 
 /// رسالة دقيقة لما تنتهي محاولات 429: تقول إنه حدّ بالدقيقة، وكم انتظرنا،
-/// وكم مرة أعدنا — بلا ادعاء أن الرصيد اليومي خلص.
+/// وكم مرة أعدنا — بلا ادعاء أن الرصيد اليومي انتهى.
 ApiException _rateLimited(HttpResult res, List<Duration> waits,
     {Duration? asked}) {
   dynamic json;

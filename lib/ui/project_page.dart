@@ -208,7 +208,7 @@ class _ProjectPageState extends State<ProjectPage>
     });
   }
 
-  /// يحط التشخيص بتوجيه قسم البرمجة، عشان إعادة البناء القادمة تصلحه.
+  /// يحط التشخيص بتوجيه قسم البرمجة، حتى تُصلحه إعادة البناء القادمة.
   void _applyDiagnosis() {
     if (_diagnosis.trim().isEmpty) return;
     final next = _p.withDirection(
@@ -402,7 +402,7 @@ class _ProjectPageState extends State<ProjectPage>
         setState(() {
           _buildBusy = true;
           _buildPhase = 'analyzing';
-          _buildMsg = tr('وجدت مكانًا فاضيًا في الشاشات — أرسلته لقسم البرمجة ليصلحه (المحاولة $_autoFixPasses من $autoFixMaxPasses).');
+          _buildMsg = tr('وجدت مكانًا فارغًا في الشاشات، وأرسلته إلى قسم البرمجة ليصلحه (المحاولة $_autoFixPasses من $autoFixMaxPasses).');
         });
         try {
           final fixed = await StudioEngine(IoTransport()).reviseWithNote(
@@ -1084,7 +1084,7 @@ class _ProjectPageState extends State<ProjectPage>
   }
 
   /// يحفظ المشروع (بياناته كاملة) بمستودعه: projects/<slug>.json
-  /// عشان يرجعه على تلفون جديد بالتوكن نفسه.
+  /// ليستعيده على هاتف جديد بالتوكن نفسه.
   Future<void> _saveToGitHub() async {
     final app = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);

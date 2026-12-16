@@ -227,7 +227,7 @@ void main() {
       expect(plan.tagFor(7), 'game-my-game-7');
     });
 
-    test('بلا بلوك dart بيرجّع خطأ واضح مش ملف فاضي', () {
+    test('بلا بلوك dart بيرجّع خطأ واضح مش ملف فارغ', () {
       final plan = planRepoFiles('ما في كود هون', 'g');
       expect(plan.ok, isFalse);
       expect(plan.error.contains('dart'), isTrue);

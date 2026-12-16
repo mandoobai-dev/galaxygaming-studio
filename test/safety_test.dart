@@ -138,7 +138,7 @@ void main() {
       expect(verify.contains('exit 1'), isTrue);
     });
 
-    test('اسم الملف ما بينكتب لو المفتاح فاضي', () {
+    test('اسم الملف ما بينكتب لو المفتاح فارغ', () {
       final wf = gameWorkflow('calc-1');
       expect(wf.contains('has no usable slug'), isTrue);
     });

@@ -1,5 +1,5 @@
 // كل نداء موديل يمرّ بالسلسلة: 429 عند المزوّد المضبوط لا يوقف إصلاح
-// المكان الفاضي، ولا ملاحظات المراجعة، ولا تحليل فشل البناء.
+// المكان الفارغ، ولا ملاحظات المراجعة، ولا تحليل فشل البناء.
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -84,24 +84,24 @@ Project _project() => Project(
     );
 
 void main() {
-  test('إصلاح المكان الفاضي ينتقل للاحتياطي حين 429', () async {
+  test('إصلاح المكان الفارغ ينتقل للاحتياطي حين 429', () async {
     final t = _Split();
     final p = await StudioEngine(t).reviseWithNote(
-        _project(), _settings(), 'code', 'lib/screens/map_screen.dart:58 مكان فاضي');
+        _project(), _settings(), 'code', 'lib/screens/map_screen.dart:58 مكان فارغ');
     final code = p.stages.firstWhere((s) => s.deptId == 'code');
     expect(t.primaryCalls, 1, reason: 'المزوّد المضبوط جُرّب أولًا');
     expect(t.fallbackCalls, greaterThan(0), reason: 'ثم الاحتياطي');
     expect(code.status, StageStatus.done);
-    // أول الجاهز في السلسلة هو OVH (بلا مفتاح)، فيخدم هو.
-    expect(code.output, contains('ovh.net'));
-    expect(code.providerName, contains('OVH'));
+    // Groq هو المضبوط نفسه فلا يُعاد، وأول الجاهز بعده Cloudflare.
+    expect(code.output, contains('api.cloudflare.com'));
+    expect(code.providerName, contains('Cloudflare'));
   });
 
   test('تحليل فشل البناء ينتقل للاحتياطي حين 429', () async {
     final t = _Split();
     final text = await StudioEngine(t).analyseFailure('error: 1 issue', _settings());
     expect(t.fallbackCalls, greaterThan(0));
-    expect(text, contains('ovh.net'));
+    expect(text, contains('api.cloudflare.com'));
   });
 
   test('ملاحظات المراجعة تنتقل للاحتياطي حين 429', () async {

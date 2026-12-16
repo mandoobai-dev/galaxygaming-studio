@@ -61,7 +61,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
   /// فشل من نوع إعداد (توكن/صلاحية/مستودع) — يعني الحل في صفحة المفاتيح.
   bool _needsSetup = false;
 
-  /// الملف المعروض جاي من بناء سابق منشور، مش من جولة هذه الشاشة.
+  /// الملف المعروض جاي من بناء سابق منشور، لا من جولة هذه الشاشة.
   /// حالة الجودة الحالية ما بتنطبق عليه — الكود قد يكون تغيّر بعده.
   bool _previousArtifact = false;
 
@@ -73,7 +73,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadLastBuild());
   }
 
-  /// آخر بناء منشور لهذا المشروع — عشان يفتح المركز على نتيجة موجودة
+  /// آخر بناء منشور لهذا المشروع — حتى يفتح المركز على نتيجة موجودة
   /// بدل ما يقول «لم يُبنَ بعد» ويضطر يعيد التشغيل.
   Future<void> _loadLastBuild() async {
     if (!mounted) return;
@@ -768,7 +768,7 @@ class _ResultCard extends StatelessWidget {
   final VoidCallback onCopyApk;
   final VoidCallback onCopyLog;
 
-  /// الأقسام التي فشلت ولماذا — الرسالة اللي وصلت، مش تخمين.
+  /// الأقسام التي فشلت ولماذا — الرسالة اللي وصلت، لا تخمين.
   final List<StageRun> failedStages;
   final List<String> demoNotes;
 

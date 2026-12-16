@@ -25,7 +25,7 @@ class VoiceInput {
     return _ready;
   }
 
-  /// بيسمع بالعربي وياسترجاع النص مع كل تحديث عشان المستخدم يشوفه ويعدّله.
+  /// بيسمع بالعربي وياسترجاع النص مع كل تحديث حتى يراه المستخدم ويعدّله.
   Future<void> listen({
     required void Function(String text, bool finalResult) onText,
     void Function(String error)? onError,

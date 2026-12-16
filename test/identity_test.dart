@@ -158,7 +158,7 @@ void main() {
       expect(j['label'], 'Scientific Calculator');
     });
 
-    test('عنوان فاضي: العنوان الظاهر بيرجع للمفتاح بدل سلسلة فاضية', () {
+    test('عنوان فارغ: العنوان الظاهر بيرجع للمفتاح بدل سلسلة فارغة', () {
       final p = _p('', 'فكرة', id: '1700000000000009');
       final j = jsonDecode(identityJsonFor(p, p.repoSlug)) as Map;
       expect(j['label'], p.repoSlug);

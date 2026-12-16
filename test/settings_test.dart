@@ -31,7 +31,7 @@ void main() {
     expect(back.stages.length, p.stages.length);
   });
 
-  test('مسح كل البيانات بيرجّع التطبيق فاضي', () async {
+  test('مسح كل البيانات بيرجّع التطبيق فارغ', () async {
     SharedPreferences.setMockInitialValues({});
     final store = StudioStore();
     final app = AppState(store);

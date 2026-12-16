@@ -80,7 +80,7 @@ void main() {
       expect(await checkForUpdate(t, currentBuild: 45), isNull);
     });
 
-    test('قائمة فاضية: ما في تنبيه', () async {
+    test('قائمة فارغة: ما في تنبيه', () async {
       final t = _Releases(const HttpResult(200, '[]'));
       expect(await checkForUpdate(t, currentBuild: 45), isNull);
     });

@@ -539,7 +539,7 @@ class GitHubClient {
     /// حتى لا يفشل بناء اليوم بسبب ملفات كتبها تشغيل الأمس.
     String pruneUnder = '',
   }) async {
-    // مستودع جديد فاضي ما عنده ولا كوميت: ننشئ أول كوميت وفرع باسم main.
+    // مستودع جديد فارغ ما عنده ولا كوميت: ننشئ أول كوميت وفرع باسم main.
     String? parent;
     String? baseTree;
     try {
@@ -551,7 +551,7 @@ class GitHubClient {
     }
 
     if (parent == null && files.isNotEmpty) {
-      // مستودع فاضي تمامًا: أول ملف بينكتب بContents API وبينشئ أول كوميت،
+      // مستودع فارغ تمامًا: أول ملف بينكتب بContents API وبينشئ أول كوميت،
       // وبعدها مسار git العادي بيشتغل على باقي الملفات.
       final first = files.entries.first;
       final put = await transport.put(
@@ -1365,7 +1365,7 @@ List<CodeFile> parseCodeFiles(String text) {
     final inInfo = _pathToken.firstMatch(info);
     if (inInfo != null) path = safeCodePath(inInfo.group(1)!);
     if (path == null) {
-      // السطر غير الفاضي الوحيد فوق البلوك — هو عنوان الملف إن كان مسارًا.
+      // السطر غير الفارغ الوحيد فوق البلوك — هو عنوان الملف إن كان مسارًا.
       final before = text.substring(0, m.start).split('\n');
       for (var i = before.length - 1; i >= 0; i--) {
         final line = before[i].trim();

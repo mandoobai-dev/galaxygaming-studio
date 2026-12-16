@@ -1,11 +1,11 @@
-// كاشف المكان الفاضي: لا يُسمّى بناءٌ ناجحًا وفي وسطه شاشة فارغة.
+// كاشف المكان الفارغ: لا يُسمّى بناءٌ ناجحًا وفي وسطه شاشة فارغة.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_studio/stubs.dart';
 
 Map<String, String> _f(String code) => {'lib/main.dart': code};
 
 void main() {
-  test('نص «Placeholder» في واجهة = مكان فاضي', () {
+  test('نص «Placeholder» في واجهة = مكان فارغ', () {
     final f = findStubs(_f('''
 class A extends StatelessWidget {
   Widget build(c) => const Center(child: Text('Globe Placeholder'));
@@ -15,7 +15,7 @@ class A extends StatelessWidget {
     expect(f.first.line, 2);
   });
 
-  test('تعليق يعترف بالنقص = مكان فاضي', () {
+  test('تعليق يعترف بالنقص = مكان فارغ', () {
     final f = findStubs(_f('''
 Widget build(c) {
   // Placeholder for the 3-D globe
@@ -26,7 +26,7 @@ Widget build(c) {
     expect(f.first.detail, contains('تعليق'));
   });
 
-  test('ويدجت Placeholder نفسها = مكان فاضي', () {
+  test('ويدجت Placeholder نفسها = مكان فارغ', () {
     expect(findStubs(_f('Widget b(c) => const Placeholder(fallbackHeight: 80);')),
         isNotEmpty);
   });
@@ -66,10 +66,10 @@ class _CounterState extends State<Counter> {
     expect(findStubs({'README.md': 'placeholder'}), isEmpty);
   });
 
-  test('الرسالة الصريحة تقول إن الشاشة مكان فاضي ولا تنشر', () {
+  test('الرسالة الصريحة تقول إن الشاشة مكان فارغ ولا تنشر', () {
     final f = findStubs(_f("Text('Placeholder')"));
     final msg = stubPlainMessage(f);
-    expect(msg, contains('مكان فاضي'));
+    expect(msg, contains('مكان فارغ'));
     expect(msg, contains('لن أنشر'));
   });
 
@@ -92,7 +92,7 @@ class _CounterState extends State<Counter> {
     expect(kinds.contains(CompletenessKind.neverFilled), isTrue,
         reason: 'قائمة لا تُملأ');
     expect(kinds.contains(CompletenessKind.deadCode), isTrue);
-    expect(stubPlainMessage(issues), contains('مكان فاضي'));
+    expect(stubPlainMessage(issues), contains('مكان فارغ'));
   });
 
   test('مشروع سليم: البوابة صامتة تمامًا', () {
