@@ -1,0 +1,53 @@
+name: build-flagship-demo
+# عرض قالب «قفزة النجم» فقط: مجلد flagship-demo منفصل عن منطق توليد
+# الاستوديو، ولا يغيّر سلوك التطبيق. الدمج ينتظر قرار إبراهيم بعد التجربة.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'flagship-demo/**'
+      - '.github/workflows/build-flagship-demo.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Generate Android shell (CI only, not committed)
+        run: |
+          set -euo pipefail
+          flutter create --platforms=android --project-name flagship_template --org com.mandoobai "$RUNNER_TEMP/flagship-shell"
+          cp -r "$RUNNER_TEMP/flagship-shell/android" flagship-demo/android
+          cp "$RUNNER_TEMP/flagship-shell/.metadata" flagship-demo/.metadata
+          # اسم ظاهر عربي للعبة العرض
+          sed -i 's/android:label="[^"]*"/android:label="قفزة النجم"/' flagship-demo/android/app/src/main/AndroidManifest.xml
+          grep -n 'android:label' flagship-demo/android/app/src/main/AndroidManifest.xml
+      - name: Analyze and test the template
+        working-directory: flagship-demo
+        run: |
+          flutter pub get
+          dart analyze --no-fatal-warnings lib test
+          flutter test
+      - name: Build demo APK (debug-signed, for phone trial only)
+        working-directory: flagship-demo
+        run: flutter build apk --release --build-number ${{ github.run_number }}
+      - name: Publish demo APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: flagship-demo-${{ github.run_number }}
+          name: flagship demo ${{ github.run_number }} (قفزة النجم — عرض للتجربة)
+          files: flagship-demo/build/app/outputs/flutter-apk/app-release.apk
