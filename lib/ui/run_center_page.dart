@@ -219,6 +219,16 @@ class _RunCenterPageState extends State<RunCenterPage> {
     var workRepo = gh.workRepoEffective;
     final plan = planRepoFiles(code.first.output, p.repoSlug,
         projectJson: p.encode(), project: p);
+    if (!plan.ok && flagshipForProject(p)) {
+      // محتوى مستحيل لا يُبنى: السبب كما هو، والإصلاح من صفحة المشروع
+      // حيث حلقة الإصلاح المحدودة.
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = tr('محتوى اللعبة مرفوض قبل البناء: ${plan.error} — افتح صفحة المشروع واضغط البناء ليُصلحه قسم البرمجة تلقائيًا.');
+        _buildLog = plan.error;
+      });
+      return;
+    }
     // لا بناء ناجح وفي وسطه شاشة فارغة.
     final designOut = p.stages
         .firstWhere((s) => s.deptId == 'design',

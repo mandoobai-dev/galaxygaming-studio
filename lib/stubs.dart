@@ -138,7 +138,9 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
   final prefix = RegExp(r'^games/[^/]+/');
   for (final e in files.entries) {
     final key = e.key.replaceFirst(prefix, '');
-    if (key.endsWith('.dart')) dart[key] = e.value;
+    // ملفات الاختبار ليست كود تطبيق: فحص القالب الآلي ينزل مع اللعبة
+    // ويعمل في CI، ولا يُحاسب ببوابة اكتمال الشاشات.
+    if (key.endsWith('.dart') && !key.startsWith('test/')) dart[key] = e.value;
     if (key.endsWith('pubspec.yaml')) pubspec = e.value;
   }
 

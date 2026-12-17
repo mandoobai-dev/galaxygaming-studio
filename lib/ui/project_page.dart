@@ -413,6 +413,42 @@ class _ProjectPageState extends State<ProjectPage>
         _p.stages.firstWhere((s) => s.deptId == 'code').output;
     final plan = planRepoFiles(codeOutput, _p.repoSlug,
         projectJson: _p.encode(), project: _p);
+    // محتوى قالب مرفوض من المدقق: لا بناء ولا كتابة على GitHub، بل إصلاح
+    // محدود وواضح — نقطة واحدة في كل محاولة، وبسقف محاولات البوابة نفسه.
+    if (!plan.ok && flagshipForProject(_p)) {
+      final firstIssue = plan.error.split('\n').first.trim();
+      if (firstIssue.isNotEmpty && _gateFixPasses < gateFixMaxPasses) {
+        _gateFixPasses++;
+        setState(() {
+          _buildBusy = true;
+          _buildPhase = 'analyzing';
+          _buildMsg = tr('محتوى اللعبة فيه نقطة مستحيلة، وأرسلتها إلى قسم البرمجة ليصلحها (المحاولة $_gateFixPasses من $gateFixMaxPasses): $firstIssue');
+        });
+        try {
+          final fixed = await StudioEngine(IoTransport()).reviseWithNote(
+              _p, app.settings, 'code', firstIssue,
+              onCall: (kind, error) => app.recordCall(kind, error: error));
+          await app.upsertProject(fixed);
+          if (!mounted) return;
+          setState(() => _p = fixed);
+          return _runBuild(retry: true);
+        } catch (e) {
+          if (!mounted) return;
+          setState(() {
+            _buildBusy = false;
+            _buildPhase = 'failed';
+            _buildMsg = tr('توقّف إصلاح محتوى اللعبة: $e');
+          });
+          return;
+        }
+      }
+      setState(() {
+        _buildBusy = false;
+        _buildPhase = 'failed';
+        _buildMsg = tr('محتوى اللعبة مرفوض قبل البناء ولم يُصلح بعد $gateFixMaxPasses محاولات: ${plan.error} — أعد تشغيل قسم البرمجة أو عدّل الفكرة.');
+      });
+      return;
+    }
     // لا بناء ناجح وفي وسطه شاشة فارغة: إما يُصلحها قسم البرمجة، أو نقولها صريحة.
     final designOut = _p.stages
         .firstWhere((s) => s.deptId == 'design', orElse: () => const StageRun(deptId: 'design'))

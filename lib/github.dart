@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'flagship.dart';
 import 'l10n.dart';
 import 'model.dart';
 import 'net.dart';
@@ -97,6 +98,13 @@ jobs:
         run: flutter pub get
       - name: Analyze before building
         run: dart analyze --no-fatal-warnings lib
+      - name: Template checks before building
+        run: |
+          if [ -f test/flagship_test.dart ]; then
+            flutter test test/flagship_test.dart
+          else
+            echo "no template checks in this project"
+          fi
 
   build:
     needs: analyze
@@ -1390,6 +1398,71 @@ List<CodeFile> parseCodeFiles(String text) {
 
 BuildPlan planRepoFiles(String codeOutput, String slug,
     {String projectJson = '', Project? project}) {
+  // لعبة منصات بلمسة واحدة: المحرك من قالب «قفزة النجم» المختبر، ومخرج
+  // قسم البرمجة محتوى GameContent فقط. المدقق يرفض المستحيل هنا، قبل
+  // أي كتابة على GitHub، فلا يصل بناء مكسور إلى مرحلة الرفع أصلاً.
+  final flagshipProject = project != null &&
+      flagshipIntent(
+        isGame: project.type == ProjectType.game,
+        idea: project.idea,
+        title: project.title,
+        blueprintText:
+            (project.blueprintApproved && project.blueprint != null)
+                ? '${project.blueprint!.summary} '
+                    '${project.blueprint!.screens.map((sc) => '${sc.name} ${sc.purpose}').join(' ')}'
+                : '',
+      );
+  if (flagshipProject || looksLikeFlagshipContent(codeOutput)) {
+    final arabicUi = project?.arabicUi ?? true;
+    final parsed = parseFlagshipContent(codeOutput, arabic: arabicUi);
+    if (!parsed.ok) {
+      return BuildPlan(
+        files: const {},
+        slug: slug,
+        error: parsed.issues.join('\n'),
+      );
+    }
+    final rendered = renderFlagshipFiles(
+      parsed.content!,
+      arabicUi: arabicUi,
+      useBlueprintTheme:
+          project != null && project.blueprintApproved && project.blueprint != null,
+    );
+    final base = 'games/$slug';
+    final workflowPath = '.github/workflows/build-game-$slug.yml';
+    return BuildPlan(
+      files: {
+        '$base/pubspec.yaml': _defaultPubspec,
+        for (final e in rendered.entries)
+          '$base/${e.key}': e.key.endsWith('.dart')
+              ? fixDeprecatedApis(e.value)
+              : e.value,
+        '$base/README.md':
+            // l10n:content
+            '# $slug\n\nبُنيت هذه اللعبة من قالب «قفزة النجم» المختبر في استوديو الألعاب: المحرك ثابت، والمحتوى من أقسام الاستوديو ضمن مدىات آمنة، وتُبنى تلقائيًّا على GitHub Actions.\n',
+        '$base/.gitignore':
+            'build/\n.dart_tool/\n*.iml\nkey.properties\n*.jks\n*.keystore\n',
+        '$base/tool/screenshot.mjs': screenshotScript,
+        '$base/tool/apply_signing.py': applySigningScript,
+        if (project != null &&
+            project.blueprintApproved &&
+            project.blueprint != null)
+          '$base/lib/theme/app_theme.dart': project.blueprint!.themeFile(),
+        if (project != null)
+          '$base/tool/identity.json': identityJsonFor(project, slug),
+        if (project != null) '$base/tool/identity.py': identityScript,
+        workflowPath: gameWorkflow(slug),
+        if (projectJson.isNotEmpty) 'projects/$slug.json': projectJson,
+        'privacy/$slug.html': privacyPolicyHtml(slug, const []),
+        'play/README.md': playPackReadme(
+            slug,
+            slug,
+            'https://github.com/OWNER/REPO/blob/main/privacy/$slug.html'),
+      },
+      slug: slug,
+      workflowPath: workflowPath,
+    );
+  }
   // عدة ملفات إذا كتب مساراتها، وإلا أكبر بلوك واحد كما كان.
   final parsed = parseCodeFiles(codeOutput);
   final Map<String, String> codeFiles;

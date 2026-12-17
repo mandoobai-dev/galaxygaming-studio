@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'flagship.dart';
 import 'kind.dart';
 import 'blueprint.dart';
 import 'l10n.dart';
@@ -630,6 +631,18 @@ const String fushaRule = '''
 /// الأقسام التي تكتب واجهة أو نصًّا يراه مستخدم التطبيق.
 const Set<String> uiWritingDepartments = {'code', 'art', 'quality'};
 
+/// هل هذا المشروع لعبة منصات بلمسة واحدة يبنيها قالب «قفزة النجم»؟
+/// الكشف من الفكرة والمخطط المعتمد معاً؛ غير المنصات لا يتغير سلوكها.
+bool flagshipForProject(Project p) => flagshipIntent(
+      isGame: p.type == ProjectType.game,
+      idea: p.idea,
+      title: p.title,
+      blueprintText: (p.blueprintApproved && p.blueprint != null)
+          ? '${p.blueprint!.summary} '
+              '${p.blueprint!.screens.map((sc) => '${sc.name} ${sc.purpose}').join(' ')}'
+          : '',
+    );
+
 String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   final b = StringBuffer();
   // l10n:content
@@ -718,7 +731,17 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     b.writeln();
     b.writeln(libraryPrompt(cats));
   }
-  if (d.id == 'code') {
+  final flagship = flagshipForProject(p);
+  if (flagship && d.id != 'code') {
+    // كل قسم يعبّئ خانته من محتوى القالب فقط.
+    b.writeln();
+    b.writeln(flagshipDeptNote(d.id));
+  }
+  if (d.id == 'code' && flagship) {
+    // محرك مختبر جاهز: القسم يعبّئ GameContent فقط، لا كود من الصفر.
+    b.writeln();
+    b.writeln(flagshipCodeInstruction(arabicUi: p.arabicUi));
+  } else if (d.id == 'code') {
     b.writeln();
     b.writeln(codeFilesInstruction);
     b.writeln();
@@ -741,6 +764,7 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
   // المخطط المعتمد: كل شاشة تلتزم به، ولا تخترع شكلًا آخر.
   if (p.blueprint != null && p.blueprintApproved) {
     b.writeln(p.blueprint!.summary);
+    if (!flagship) {
     // l10n:content — مطالبة مزوّد
     b.writeln('استورد الشكل من lib/theme/app_theme.dart، ولا تكتب ألوانًا ولا أنصاف أقطار من عندك.');
     // l10n:content — مطالبة مزوّد: الواجهة بالحرف، لا اختراع
@@ -749,6 +773,7 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     // l10n:content — مطالبة مزوّد
     b.writeln('استعمل AppTheme.theme() وحدها للسمة. لا تكتب AppTheme.light() ولا AppTheme.dark() '
         'ولا أي عضو آخر لم يُذكر أعلاه — لن يُبنى الكود إن اخترعت عضوًا.');
+    }
   }
   if (uiWritingDepartments.contains(d.id)) {
     b.writeln(uiLanguageLine(p));
@@ -832,6 +857,10 @@ String reviewNotesPrompt(Project p, {int shots = 0, bool seesShots = false}) {
     b.writeln('ورقة الأسلوب المشترك:');
     b.writeln(p.styleSheet.trim());
   }
+  if (flagshipForProject(p)) {
+    b.writeln();
+    b.writeln(flagshipDeptNote('quality'));
+  }
   b.writeln();
   b.writeln(reportLanguageLine(p));
   b.writeln(uiLanguageLine(p));
@@ -892,6 +921,24 @@ const int codeRepairPromptMaxChars = 9000;
 /// مطالبة إصلاح كود مركّزة: نقطة واحدة، بلا ورقة أسلوب ولا بيان مشترك،
 /// والقواعد التي تمسّ النقطة فقط، ومخرج حالي مقصوص ليناسب السقف.
 String codeRepairPrompt(Project p, String ownOutput, String notes) {
+  if (flagshipForProject(p)) {
+    // إصلاح المحتوى لا المحرك: نقطة واحدة، ومخرج JSON كامل وحده.
+    final head = StringBuffer();
+    // l10n:content — مطالبة مزوّد
+    head.writeln('المشروع: ${_clip(p.title, 120)}');
+    head.writeln(flagshipRepairNote([notes.trim()], arabic: p.arabicUi));
+    head.writeln();
+    head.writeln(flagshipCodeInstruction(arabicUi: p.arabicUi));
+    // l10n:content
+    const marker = '\nمحتواك الحالي:\n';
+    final budget =
+        codeRepairPromptMaxChars - head.length - marker.length - 32;
+    final clipped = _clip(ownOutput, budget < 800 ? 800 : budget);
+    final out = '$head$marker$clipped';
+    return out.length <= codeRepairPromptMaxChars
+        ? out
+        : out.substring(0, codeRepairPromptMaxChars);
+  }
   final head = StringBuffer();
   // l10n:content — مطالبة مزوّد
   head.writeln('المشروع: ${_clip(p.title, 120)}');
@@ -968,7 +1015,10 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   b.writeln(notes.trim());
   b.writeln();
   // l10n:content
-  if (d.id == 'code') {
+  if (d.id == 'code' && flagshipForProject(p)) {
+    b.writeln();
+    b.writeln(flagshipCodeInstruction(arabicUi: p.arabicUi));
+  } else if (d.id == 'code') {
     b.writeln();
     b.writeln(codeFilesInstruction);
     b.writeln();
@@ -1632,6 +1682,10 @@ class StudioEngine {
 /// مخرجات تجريبية بلا مفتاح — حتى يرى المستخدم الشكل ويمضي على الخمسة.
 /// النسخة التجريبية تحكي نوع المشروع أيضًا: أداة لا تُعطى وثيقة تصميم لعبة.
 String demoOutput(Department d, Project p) {
+  // بلا مفتاح، لعبة المنصات تأخذ محتوى قالب صالحاً جاهزاً لا مخرجاً عاماً.
+  if (d.id == 'code' && flagshipForProject(p)) {
+    return flagshipDemoContent(arabicUi: p.arabicUi);
+  }
   // النسخة التجريبية بلغة الطلب أيضًا: طلب إنجليزي لا يستلم مخرجًا عربيًّا.
   if (!requestIsArabic(p)) {
     return p.type == ProjectType.game ? _demoGameEn(d, p) : _demoProductEn(d, p);

@@ -809,6 +809,10 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'محتوى اللعبة فيه نقطة مستحيلة، وأرسلتها إلى قسم البرمجة ليصلحها (المحاولة «» من «»): «»': 'The game content has an impossible point — I sent it to the code department to fix (attempt «1» of «2»): «3»',
+  'توقّف إصلاح محتوى اللعبة: «»': 'Fixing the game content stopped: «1»',
+  'محتوى اللعبة مرفوض قبل البناء ولم يُصلح بعد «» محاولات: «» — أعد تشغيل قسم البرمجة أو عدّل الفكرة.': 'The game content was rejected before building and was not fixed after «1» attempts: «2» — Run the code department again or adjust the idea.',
+  'محتوى اللعبة مرفوض قبل البناء: «» — افتح صفحة المشروع واضغط البناء ليُصلحه قسم البرمجة تلقائيًا.': 'The game content was rejected before building: «1» — Open the project page and press Build so the code department fixes it automatically.',
   'ولم يُجرَّب: «».': 'Not tried: «1».',
   'لا يوجد مزوّد احتياطي جاهز: «». آخر خطأ من المزوّد المضبوط: «»': 'No ready fallback provider: «1». Last error from the configured provider: «2»',
   '«» غير مكتمل الإعداد': '«1» is not fully configured',
