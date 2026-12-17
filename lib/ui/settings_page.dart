@@ -53,6 +53,9 @@ class _SettingsPageState extends State<SettingsPage> {
   List<CustomProvider> _customs = [];
   Map<String, String> _customAssign = {};
   Map<String, String> _deptModel = {};
+  int _tab = 0;
+  String _snapshot = '';
+  bool _dirty = false;
 
   @override
   void didChangeDependencies() {
@@ -84,6 +87,11 @@ class _SettingsPageState extends State<SettingsPage> {
     _customs = List<CustomProvider>.from(s.customs);
     _customAssign = Map<String, String>.from(s.customAssignment);
     _deptModel = Map<String, String>.from(s.deptModel);
+    _snapshot = _fingerprint();
+    for (final c in [..._key.values, ..._model.values, ..._base.values,
+        ..._cap.values, _ghToken, _ghRepo, _ghWork, _cfToken, _cfAccount, _zaiKey]) {
+      c.addListener(_markDirty);
+    }
     _loadLock();
   }
 
@@ -217,6 +225,46 @@ class _SettingsPageState extends State<SettingsPage> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  String _fingerprint() => [
+        for (final k in ProviderKind.values)
+          '${_key[k]?.text}|${_model[k]?.text}|${_base[k]?.text}|${_cap[k]?.text}',
+        _ghToken.text, _ghRepo.text, _ghWork.text, '$_ghPrivate',
+        _cfToken.text, _cfAccount.text, _zaiKey.text,
+        '$_voice', '$_muted', _assign.toString(), _customAssign.toString(),
+        _deptModel.toString(),
+        [for (final c in _customs) '${c.id}${c.name}${c.baseUrl}${c.model}'].join(','),
+      ].join('~');
+
+  void _markDirty() {
+    final d = _fingerprint() != _snapshot;
+    if (d != _dirty && mounted) setState(() => _dirty = d);
+  }
+
+  void _discard() {
+    // إعادة تحميل من الإعدادات المحفوظة: أبسط تراجع آمن بلا فقدان.
+    final s = AppScope.of(context).settings;
+    setState(() {
+      for (final k in ProviderKind.values) {
+        final c = s.providers[k] ?? ProviderConfig(kind: k);
+        _key[k]?.text = c.apiKey; _model[k]?.text = c.model;
+        _base[k]?.text = c.baseUrl;
+        _cap[k]?.text = c.dailyCap > 0 ? c.dailyCap.toString() : '';
+      }
+      _assign = Map<String, ProviderKind>.from(s.assignment);
+      _ghToken.text = s.github.token;
+      _ghRepo.text = s.github.repo.isEmpty ? 'mandoobai-dev/galaxygaming-studio' : s.github.repo;
+      _ghWork.text = s.github.workRepo;
+      _cfToken.text = s.cfToken; _cfAccount.text = s.cfAccount; _zaiKey.text = s.zaiKey;
+      _ghPrivate = s.github.privateRepo;
+      _voice = s.voiceEnabled; _muted = s.muted;
+      _customs = List<CustomProvider>.from(s.customs);
+      _customAssign = Map<String, String>.from(s.customAssignment);
+      _deptModel = Map<String, String>.from(s.deptModel);
+      _dirty = false;
+    });
+    _snapshot = _fingerprint();
   }
 
   ProviderConfig _config(ProviderKind k) {
@@ -673,13 +721,17 @@ class _SettingsPageState extends State<SettingsPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(tr('تم الحفظ'))));
+    _snapshot = _fingerprint();
+    if (mounted) setState(() => _dirty = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+    final dirty = _snapshot.isNotEmpty && _fingerprint() != _snapshot;
+    return Stack(children: [
+    ListView(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 96),
       children: [
         Text(tr('المفاتيح'),
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
@@ -687,7 +739,18 @@ class _SettingsPageState extends State<SettingsPage> {
         Text(tr('يُدخل مفتاح كل مزوّد هنا، وتبقى المفاتيح على هاتفك داخل مساحة التطبيق، ولا تخرج إلى أي جهة إلا إلى مزوّد الخدمة وقت الطلب.'),
           style: TextStyle(fontSize: 12.5, color: kDim, height: 1.7),
         ),
+        const SizedBox(height: 14),
+        SegmentedButton<int>(
+          segments: [
+            ButtonSegment(value: 0, label: Text(tr('المزوّدون'))),
+            const ButtonSegment(value: 1, label: Text('GitHub')),
+            ButtonSegment(value: 2, label: Text(tr('التطبيق'))),
+          ],
+          selected: {_tab},
+          onSelectionChanged: (v) => setState(() => _tab = v.first),
+        ),
         const SizedBox(height: 18),
+        if (_tab == 0) ...[
         for (final k in ProviderKind.values) ...[
           _ProviderCard(
             kind: k,
@@ -711,7 +774,8 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           const SizedBox(height: 12),
         ],
-        const SizedBox(height: 10),
+        ],
+        if (_tab == 1) ...[
         _GitHubCard(
           tokenCtrl: _ghToken,
           repoCtrl: _ghRepo,
@@ -724,6 +788,8 @@ class _SettingsPageState extends State<SettingsPage> {
           onPrivate: (v) => setState(() => _ghPrivate = v),
           onCheck: _checkGithub,
         ),
+        ],
+        if (_tab == 0) ...[
         const SizedBox(height: 18),
         _SectionHead(tr('موديلاتك')),
         _Card(children: [
@@ -964,7 +1030,8 @@ class _SettingsPageState extends State<SettingsPage> {
                 style: TextStyle(fontSize: 11, color: kDim, height: 1.6)),
           ),
         ]),
-        const SizedBox(height: 18),
+        ],
+        if (_tab == 2) ...[
         _SectionHead(tr('اللغة')),
         _Card(children: [
           Padding(
@@ -1150,14 +1217,27 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
         ]),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _save,
-          icon: const Icon(Icons.save_rounded),
-          label: Text(tr('احفظ')),
-        ),
+        ],
       ],
-    );
+    ),
+    if (dirty)
+      PositionedDirectional(
+        start: 16, end: 16, bottom: 14,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(color: kCard, borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: kAccent.withValues(alpha: 0.5))),
+          child: Row(children: [
+            Expanded(child: Text(tr('تغييرات غير محفوظة'),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+            TextButton(onPressed: _discard, child: Text(tr('تراجع'))),
+            FilledButton.icon(onPressed: _save,
+                icon: const Icon(Icons.save_rounded, size: 18),
+                label: Text(tr('احفظ'))),
+          ]),
+        ),
+      ),
+    ]);
   }
 }
 

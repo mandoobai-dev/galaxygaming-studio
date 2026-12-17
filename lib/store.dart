@@ -180,6 +180,12 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> deleteProject(String id) async {
+    projects = [for (final p in projects) if (p.id != id) p];
+    await store.saveProjects(projects);
+    notifyListeners();
+  }
+
   Future<void> upsertProject(Project p) async {
     final idx = projects.indexWhere((x) => x.id == p.id);
     if (idx >= 0) {
