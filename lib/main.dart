@@ -96,6 +96,7 @@ class _ShellState extends State<Shell> {
   // الصفحة const لما أُعيد بناؤها عند تبديل اللغة وبقيت «عن الاستوديو»
   // عربية. مثيلات جديدة كل بناء تُبقي الحالة (نفس النوع بلا مفتاح)
   // وتعيد رسم النصوص باللغة الحالية.
+  // (انظر التعليق أعلاه: لا const هنا حتى تتبدل كل الصفحات مع اللغة.)
   List<Widget> get _pages => [HomePage(), SettingsPage(), AboutPage()];
 
   @override

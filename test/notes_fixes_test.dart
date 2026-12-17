@@ -76,12 +76,12 @@ void main() {
 
     expect(find.text('About the studio'), findsWidgets);
     expect(find.text('Limits'), findsWidgets);
+    expect(find.text('The agent does it'), findsWidgets);
     await tester.scrollUntilVisible(
         find.text('Asset library and licenses'), 300,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.text('Asset library and licenses'), findsWidgets);
-    expect(find.text('The agent does it'), findsWidgets);
     expect(find.text('عن الاستوديو'), findsNothing);
     expect(find.text('الحدود'), findsNothing);
   });
