@@ -50,15 +50,34 @@ class _SplashPageState extends State<SplashPage>
     return Scaffold(
       backgroundColor: const Color(0xFF0E141B),
       body: Center(
-        child: SizedBox(
-          width: 220,
-          height: 220,
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) => CustomPaint(
-              painter: _MarkPainter(_c.value),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                'Galaxy Gaming Studio',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xFFF2F5F7),
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
+                ),
+              ),
             ),
-          ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: 220,
+              height: 220,
+              child: AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) => CustomPaint(
+                  painter: _MarkPainter(_c.value),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

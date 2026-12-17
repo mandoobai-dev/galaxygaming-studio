@@ -26,6 +26,7 @@ import '../store.dart';
 import '../voice.dart';
 import 'onboarding_page.dart';
 import '../theme.dart';
+import 'code_viewer_page.dart';
 import 'run_center_page.dart';
 import '../l10n.dart';
 
@@ -1316,7 +1317,26 @@ class _ProjectPageState extends State<ProjectPage>
           ),
         ],
       ),
-      bottomNavigationBar: const PrivacyLine(),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ProjectActionBar(
+            running: _running,
+            stopRequested: _stopRequested,
+            buildBusy: _buildBusy,
+            codeReady: _codeReady,
+            canBuild: _codeReady && _blockReason(app.settings.github).isEmpty,
+            doneCount: _p.doneCount,
+            total: _p.stages.length,
+            onRun: () async {
+              if (await _confirmPlan()) _run(force: true);
+            },
+            onStop: _requestStop,
+            onBuild: _runBuild,
+          ),
+          const PrivacyLine(),
+        ],
+      ),
       body: ListView(
         controller: _scroll,
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
@@ -1340,6 +1360,8 @@ class _ProjectPageState extends State<ProjectPage>
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          _ProgressHeader(project: _p),
           const SizedBox(height: 12),
           _BlueprintCard(
             blueprint: _p.blueprint,
@@ -1429,19 +1451,6 @@ class _ProjectPageState extends State<ProjectPage>
                 app.settings.providerFor(d.id).kind:
                     app.remainingToday(app.settings.providerFor(d.id).kind),
             },
-          ),
-          const SizedBox(height: 6),
-          Text(
-            tr('الترتيب ثابت: «» — وكل قسم يأخذ مخرجات ما قبله.')
-                .replaceAll('«»', [
-                  for (final d in departments)
-                    tr(departmentFor(_p.type, d.id)?.name ?? d.id)
-                ].join(' ← '))
-                .replaceAll('«1»', [
-                  for (final d in departments)
-                    tr(departmentFor(_p.type, d.id)?.name ?? d.id)
-                ].join(' ← ')),
-            style: TextStyle(fontSize: 11, color: kDim.withValues(alpha: 0.9), height: 1.6),
           ),
           const SizedBox(height: 14),
           _BuildCard(
@@ -1645,7 +1654,7 @@ class _ProjectPageState extends State<ProjectPage>
   }
 }
 
-class _StageCard extends StatelessWidget {
+class _StageCard extends StatefulWidget {
   final StageRun stage;
   final Department? dept;
   final String providerName;
@@ -1680,6 +1689,43 @@ class _StageCard extends StatelessWidget {
     this.onReport,
     this.highlight = false,
   });
+
+  @override
+  State<_StageCard> createState() => _StageCardState();
+}
+
+class _StageCardState extends State<_StageCard> {
+  // القسم المنتهي مطويّ حتى لا تطول الشاشة بالمخرجات، والجاري أو
+  // المتوقّف أو المنتظر مفتوح لأنه موضع العمل الآن.
+  late bool _expanded = widget.highlight ||
+      widget.stage.status != StageStatus.done;
+  bool _showOutput = false;
+
+  StageRun get stage => widget.stage;
+  Department? get dept => widget.dept;
+  String get providerName => widget.providerName;
+  ChangeKind? get change => widget.change;
+  TextEditingController get directionCtrl => widget.directionCtrl;
+  bool get busy => widget.busy;
+  ValueChanged<String> get onDirection => widget.onDirection;
+  VoidCallback get onDirectionDone => widget.onDirectionDone;
+  VoidCallback get onRunAlone => widget.onRunAlone;
+  VoidCallback get onRebuild => widget.onRebuild;
+  List<DeptFile> get files => widget.files;
+  VoidCallback get onPlay => widget.onPlay;
+  VoidCallback get onAddFile => widget.onAddFile;
+  ValueChanged<String> get onRemoveFile => widget.onRemoveFile;
+  VoidCallback? get onReport => widget.onReport;
+  bool get highlight => widget.highlight;
+
+  @override
+  void didUpdateWidget(_StageCard old) {
+    super.didUpdateWidget(old);
+    if (stage.status == StageStatus.running ||
+        stage.status == StageStatus.failed) {
+      _expanded = true;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1779,8 +1825,32 @@ class _StageCard extends StatelessWidget {
                   icon: const Icon(Icons.flag_outlined, size: 16, color: kDim),
                 ),
               ],
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints:
+                    const BoxConstraints(minWidth: 34, minHeight: 34),
+                tooltip: _expanded ? tr('طيّ القسم') : tr('فتح القسم'),
+                onPressed: () => setState(() => _expanded = !_expanded),
+                icon: Icon(
+                    _expanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: 22,
+                    color: kDim),
+              ),
             ],
           ),
+          if (!_expanded && stage.output.trim().isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              stage.output.trim().split('\n').first,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: kDim, height: 1.6),
+            ),
+          ],
+          if (_expanded) ...[
           if (stage.status != StageStatus.pending) ...[
             const SizedBox(height: 8),
             Wrap(
@@ -1875,6 +1945,38 @@ class _StageCard extends StatelessWidget {
           ),
           if (stage.output.isNotEmpty) ...[
             const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (stage.deptId == 'code')
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CodeViewerPage(
+                          title: tr(d?.name ?? stage.deptId),
+                          output: stage.output,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(Icons.code_rounded, size: 18),
+                    label: Text(tr('عرض الكود')),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      setState(() => _showOutput = !_showOutput),
+                  icon: Icon(
+                      _showOutput
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 18),
+                  label: Text(
+                      _showOutput ? tr('إخفاء المخرجات') : tr('عرض المخرجات')),
+                ),
+              ],
+            ),
+            if (_showOutput) ...[
+            const SizedBox(height: 10),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
@@ -1914,6 +2016,8 @@ class _StageCard extends StatelessWidget {
                 ],
               ),
             ),
+            ],
+          ],
           ],
         ],
       ),
@@ -2915,6 +3019,191 @@ class _BlueprintCard extends StatelessWidget {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+
+/// رأس تقدّم قصير: خط مراحل الأقسام الخمسة وحالة كل قسم، بدل سطر
+/// الترتيب الطويل. عرض فقط.
+class _ProgressHeader extends StatelessWidget {
+  final Project project;
+  const _ProgressHeader({required this.project});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(tr('تقدّم المشروع'),
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700)),
+              ),
+              Text(
+                tr('${numText(project.doneCount)}/${numText(project.stages.length)}'),
+                style: const TextStyle(fontSize: 12, color: kDim),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (var i = 0; i < project.stages.length; i++) ...[
+                if (i > 0)
+                  Expanded(
+                    child: Container(
+                      height: 2,
+                      color: project.stages[i - 1].status == StageStatus.done
+                          ? kGreen.withValues(alpha: 0.6)
+                          : kLine,
+                    ),
+                  ),
+                _StageDot(stage: project.stages[i]),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final stage in project.stages)
+                Expanded(
+                  child: Text(
+                    tr(departmentFor(project.type, stage.deptId)?.name ??
+                        stage.deptId),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.3,
+                      color: stage.status == StageStatus.done
+                          ? kGreen
+                          : stage.status == StageStatus.failed
+                              ? kRed
+                              : stage.status == StageStatus.running
+                                  ? kAccent
+                                  : kDim,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StageDot extends StatelessWidget {
+  final StageRun stage;
+  const _StageDot({required this.stage});
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, icon) = switch (stage.status) {
+      StageStatus.done => (kGreen, Icons.check_rounded),
+      StageStatus.running => (kAccent, Icons.play_arrow_rounded),
+      StageStatus.failed => (kRed, Icons.error_outline_rounded),
+      StageStatus.pending => (kDim, Icons.circle_outlined),
+    };
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.15),
+        shape: BoxShape.circle,
+        border: Border.all(color: color.withValues(alpha: 0.7)),
+      ),
+      child: stage.status == StageStatus.running
+          ? Padding(
+              padding: const EdgeInsets.all(7),
+              child: CircularProgressIndicator(strokeWidth: 2, color: color),
+            )
+          : Icon(icon, size: 16, color: color),
+    );
+  }
+}
+
+/// شريط فعل ثابت أسفل شاشة المشروع: الفعل الرئيسي حسب السياق دائمًا
+/// في متناول اليد. نفس الدوال الحالية، بلا منطق جديد.
+class _ProjectActionBar extends StatelessWidget {
+  final bool running;
+  final bool stopRequested;
+  final bool buildBusy;
+  final bool codeReady;
+  final bool canBuild;
+  final int doneCount;
+  final int total;
+  final VoidCallback onRun;
+  final VoidCallback onStop;
+  final VoidCallback onBuild;
+  const _ProjectActionBar({
+    required this.running,
+    required this.stopRequested,
+    required this.buildBusy,
+    required this.codeReady,
+    required this.canBuild,
+    required this.doneCount,
+    required this.total,
+    required this.onRun,
+    required this.onStop,
+    required this.onBuild,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 16, 10),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0E141B),
+        border: Border(top: BorderSide(color: kLine)),
+      ),
+      child: Row(
+        children: [
+          Text(
+            tr('${numText(doneCount)}/${numText(total)}'),
+            style: const TextStyle(fontSize: 13, color: kDim),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: running
+                ? OutlinedButton.icon(
+                    onPressed: stopRequested ? null : onStop,
+                    icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                    label: Text(stopRequested
+                        ? tr('سيتوقّف بعد القسم الحالي…')
+                        : tr('وقف')),
+                  )
+                : codeReady
+                    ? FilledButton.icon(
+                        onPressed: canBuild && !buildBusy ? onBuild : null,
+                        icon: buildBusy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.rocket_launch_rounded),
+                        label: Text(tr('ابنِ الآن')),
+                      )
+                    : FilledButton.icon(
+                        onPressed: onRun,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(tr('شغّل الأقسام')),
+                      ),
+          ),
         ],
       ),
     );

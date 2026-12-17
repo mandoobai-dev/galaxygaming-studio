@@ -30,38 +30,6 @@ const String kBuildDate = '١٥ كانون الأول ٢٠٢٦';
 /// سطر البناء الظاهر: الرقم من kCompiledBuild، فما بيقدر يسبق البناء.
 String buildLine() => tr('بناء ${numText(kCompiledBuild)} · ${tr(kBuildDate)}');
 
-/// لغة الواجهة — عربي افتراضي، وإنجليزي إذا اختاره.
-const Map<String, Map<String, String>> kStrings = {
-  'ar': {
-    // l10n:content
-    'settings': 'الإعدادات',
-    // l10n:content
-    'home': 'الرئيسية',
-    // l10n:content
-    'language': 'اللغة',
-    // l10n:content
-    'sound': 'الصوت',
-    // l10n:content
-    'projects': 'المشاريع',
-    // l10n:content
-    'about': 'عن التطبيق',
-    // l10n:content
-    'save': 'احفظ',
-  },
-  'en': {
-    'settings': 'Settings',
-    'home': 'Home',
-    'language': 'Language',
-    'sound': 'Sound',
-    'projects': 'Projects',
-    'about': 'About',
-    'save': 'Save',
-  },
-};
-
-String t(String lang, String key) =>
-    kStrings[lang]?[key] ?? kStrings['ar']![key] ?? key;
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final state = AppState(StudioStore());

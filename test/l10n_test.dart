@@ -54,7 +54,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Game Studio'), findsOneWidget);
     expect(find.text('New project'), findsOneWidget);
-    expect(find.text('Asset library and licences'), findsOneWidget);
+    expect(find.text('Asset library and licenses'), findsOneWidget);
   });
 
 
