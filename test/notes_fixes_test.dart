@@ -192,6 +192,66 @@ void main() {
     }
   });
 
+  test('بذرة نهاية اللعبة: انتهت اللعبة وGameOverDialog يمرّان، والمتجر يُمسك',
+      () {
+    Map<String, String> game(String endUi) => {
+          'pubspec.yaml': _pubspec,
+          'lib/main.dart': [
+            "import 'package:flutter/material.dart';",
+            'class App extends StatelessWidget {',
+            '  const App({super.key});',
+            '  @override',
+            "  Widget build(BuildContext c) => const MaterialApp(home: Scaffold(body: Text('قائمة اللعبة')));",
+            '}',
+            endUi,
+          ].join('\n'),
+        };
+    const blueprint = ['القائمة الرئيسية', 'شاشة اللعب', 'نهاية اللعبة', 'المتجر'];
+    for (final endUi in [
+      "class EndScreen extends StatelessWidget { const EndScreen({super.key}); @override Widget build(BuildContext c) => const Scaffold(body: Text('انتهت اللعبة')); }",
+      "class GameOverDialog extends StatelessWidget { const GameOverDialog({super.key}); @override Widget build(BuildContext c) => const AlertDialog(title: Text('النتيجة')); }",
+      "void showEnd(BuildContext c) => showDialog(context: c, builder: (_) => const AlertDialog(title: Text('انتهت اللعبة')));",
+    ]) {
+      final missing = checkCompleteness(game(endUi), blueprintScreens: blueprint)
+          .where((i) => i.kind == CompletenessKind.missingScreen)
+          .map((i) => i.detail)
+          .toList();
+      expect(missing.where((d) => d.contains('نهاية اللعبة')), isEmpty,
+          reason: 'نهاية مبنية بمرادف/حوار لا تُرفض: $missing');
+      expect(missing.where((d) => d.contains('المتجر')), isNotEmpty,
+          reason: 'متجر بلا أي دليل ما زال يُمسك: $missing');
+    }
+  });
+
+  test('عائلات شاشات شائعة بمرادفاتها لا تُرفض', () {
+    const cases = {
+      'شاشة الفوز': 'فزت',
+      'شاشة الخسارة': 'خسرت',
+      'شاشة النتيجة': 'النقاط',
+      'الإيقاف المؤقت': 'استراحة',
+      'الإعدادات': 'التفضيلات',
+      'المستويات': 'اختر مرحلة',
+      'التعليمات': 'كيف تلعب',
+    };
+    cases.forEach((title, ui) {
+      final issues = checkCompleteness(
+        {
+          'pubspec.yaml': _pubspec,
+          'lib/main.dart':
+              "import 'package:flutter/material.dart';\nclass HomePage extends StatelessWidget { const HomePage({super.key}); @override Widget build(BuildContext c) => const Scaffold(body: Text('$ui')); }",
+        },
+        blueprintScreens: [title, 'المتجر', 'الملف الشخصي', 'المفضلة'],
+      );
+      expect(
+        issues.where((i) =>
+            i.kind == CompletenessKind.missingScreen &&
+            i.detail.contains(title)),
+        isEmpty,
+        reason: '$title ← $ui',
+      );
+    });
+  });
+
   test('ملاحظة إصلاح البوابة: نقطة واحدة وبسقف حجم آمن', () {
     final note = stubRepairNote([
       for (var i = 0; i < 20; i++)

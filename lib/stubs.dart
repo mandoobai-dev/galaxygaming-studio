@@ -531,7 +531,14 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     final screenClasses =
         RegExp(r'class\s+\w+(Screen|Page)\b').allMatches(allCode).length;
     final scaffolds = RegExp(r'Scaffold\s*\(').allMatches(allCode).length;
-    final built = screenClasses > scaffolds ? screenClasses : scaffolds;
+    // حوار نهاية/نتيجة سطح مبني فعليًا وإن لم يكن شاشة مستقلة:
+    // AlertDialog أو صنف *Dialog يضيف سطحًا واحدًا على الأقل.
+    final dialogClasses =
+        RegExp(r'class\s+\w+Dialog\b').allMatches(allCode).length;
+    final alertDialogs = RegExp(r'AlertDialog\s*\(').allMatches(allCode).length;
+    final dialogs = dialogClasses > alertDialogs ? dialogClasses : alertDialogs;
+    final baseBuilt = screenClasses > scaffolds ? screenClasses : scaffolds;
+    final built = baseBuilt + dialogs;
     // دليل البناء: نص الكود + مسارات الملفات + أسماء الأصناف مفككة.
     final evidence = StringBuffer(_normalizeScreenText(allCode));
     for (final e in dart.entries) {
@@ -586,16 +593,20 @@ String _screenToken(String w) {
 /// مرادفات شاشات شائعة: كلمة واحدة تكفي لاعتبار الشاشة نفسها مبنية.
 const Map<String, Set<String>> _screenSynonyms = {
   'home': {'رئيسيه', 'قائمه', 'بدايه', 'افتتاحيه', 'home', 'main', 'menu', 'start', 'landing'},
-  'settings': {'اعدادات', 'ضبط', 'خيارات', 'settings', 'options', 'preferences'},
-  'game': {'لعب', 'مباراه', 'game', 'play', 'gameplay'},
-  'levels': {'مراحل', 'مستويات', 'خرائط', 'levels', 'stages', 'worlds'},
+  'settings': {'اعدادات', 'اعداد', 'ضبط', 'خيارات', 'تفضيلات', 'settings', 'options', 'preferences', 'config', 'configuration'},
+  'game': {'لعب', 'لعبه', 'مباراه', 'game', 'play', 'gameplay'},
+  'levels': {'مراحل', 'مرحله', 'مستويات', 'مستوي', 'خرائط', 'خريطه', 'levels', 'level', 'stages', 'stage', 'worlds', 'map'},
   'shop': {'متجر', 'دكان', 'شراء', 'shop', 'store', 'market'},
   'profile': {'ملف', 'حساب', 'شخصي', 'profile', 'account'},
-  'stats': {'احصائيات', 'نتائج', 'تقدم', 'انجازات', 'stats', 'results', 'progress', 'achievements'},
-  'help': {'مساعده', 'تعليمات', 'شرح', 'help', 'tutorial', 'instructions'},
-  'pause': {'ايقاف', 'توقف', 'pause', 'paused'},
-  'win': {'فوز', 'انتصار', 'win', 'victory', 'complete', 'finish'},
-  'lose': {'خساره', 'هزيمه', 'lose', 'gameover', 'defeat'},
+  'stats': {'احصائيات', 'نتيجه', 'نتائج', 'نقاط', 'تقدم', 'انجازات', 'stats', 'result', 'results', 'score', 'points', 'progress', 'achievements'},
+  'help': {'مساعده', 'تعليمات', 'شرح', 'دليل', 'كيف', 'help', 'tutorial', 'instructions', 'guide', 'how'},
+  'pause': {'ايقاف', 'توقف', 'موقت', 'استراحه', 'pause', 'paused', 'resume'},
+  'win': {'فوز', 'فزت', 'ربحت', 'انتصار', 'win', 'won', 'winner', 'victory', 'champion'},
+  'lose': {'خساره', 'خسرت', 'هزيمه', 'lose', 'lost', 'loser', 'defeat', 'failed'},
+  // نهاية اللعبة عائلة واحدة: المخطط «نهاية اللعبة» قد تُبنى واجهةً
+  // «انتهت اللعبة» أو «النتيجة» أو حوار GameOverDialog بلا شاشة مستقلة
+  // (لقطة إبراهيم 2026-12-17 22:53، studio-73).
+  'endgame': {'نهايه', 'انتهت', 'انتهاء', 'ختام', 'اخيره', 'نتيجه', 'فوز', 'فزت', 'خساره', 'خسرت', 'end', 'final', 'result', 'gameover'},
   'list': {'عناصر', 'list', 'items'},
   'add': {'اضافه', 'add', 'new', 'create'},
   'detail': {'تفاصيل', 'detail', 'details', 'view'},
@@ -620,6 +631,22 @@ Set<String> _screenConceptsOf(String normalizedText) {
       .toSet();
   for (final e in _screenSynonyms.entries) {
     if (e.value.map(_screenToken).any(tokens.contains)) concepts.add(e.key);
+  }
+  // «GameOver» مفككة من اسم صنف تصير game + over، وحوار النتيجة
+  // AlertDialog مع كلمة نهاية/فوز/خسارة دليل بناء فعلي لا شاشة وهمية.
+  if (tokens.contains('game') && tokens.contains('over')) {
+    concepts.add('endgame');
+    concepts.add('lose');
+  }
+  final hasDialog = tokens.contains('dialog') ||
+      tokens.contains('alertdialog') ||
+      normalizedText.contains('alertdialog');
+  if (hasDialog &&
+      (concepts.contains('endgame') ||
+          concepts.contains('win') ||
+          concepts.contains('lose') ||
+          concepts.contains('stats'))) {
+    concepts.add('endgame');
   }
   return concepts;
 }
