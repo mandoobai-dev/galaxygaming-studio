@@ -211,6 +211,17 @@ const String importsRule = '''
 - لا تكتب استيرادًا لملف غير موجود في مخرجك.
 ''';
 
+/// اتجاه الواجهة العربية: النص العربي وحده لا يجعل التخطيط RTL.
+// l10n:content — مطالبة مزوّد
+const String rtlRule = '''
+اتجاه الواجهة — قاعدة صارمة:
+- واجهة هذا المشروع عربية، فاجعل اتجاه التطبيق كله من اليمين إلى اليسار في lib/main.dart.
+- في MaterialApp ضع builder بهذا الشكل بالضبط:
+  builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child ?? const SizedBox.shrink()),
+- لا تكتفِ بنصوص عربية ولا بـtextAlign: TextAlign.right؛ غياب Directionality مع TextDirection.rtl يُرفض في فحص الاكتمال.
+- استعمل EdgeInsetsDirectional وAlignmentDirectional وPositionedDirectional بدل left/right حيث تقصد بداية النص ونهايته، حتى تنعكس الحواف والمحاذاة مع الاتجاه. أبقِ الأرقام والرموز اللاتينية كما هي داخل النص.
+''';
+
 /// يستخرج أول كائن JSON من نص الموديل (قد يكون محاطًا بكلام أو سياج كود).
 Map<String, dynamic>? extractJsonObject(String text) {
   final start = text.indexOf('{');
@@ -533,6 +544,10 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     b.writeln(identifiersRule);
     b.writeln();
     b.writeln(importsRule);
+    if (p.arabicUi) {
+      b.writeln();
+      b.writeln(rtlRule);
+    }
   }
   b.writeln();
   b.writeln(reportLanguageLine(p));
@@ -700,6 +715,10 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   if (d.id == 'code') {
     b.writeln();
     b.writeln(codeFilesInstruction);
+    if (p.arabicUi) {
+      b.writeln();
+      b.writeln(rtlRule);
+    }
   }
   // l10n:content
   b.writeln('أعد كتابة مخرجك كاملًا بعد معالجة كل نقطة. لا تعلّق على الملاحظات، ولا تكتب مقدمة — المخرج النهائي فقط.');

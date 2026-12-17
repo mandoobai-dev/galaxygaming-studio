@@ -60,4 +60,61 @@ void main() {
     expect(prompt, contains('package:path'));
     expect(prompt, contains('pubspec.yaml'));
   });
+
+  test('مطالبة قسم البرمجة لمشروع عربي تحمل قاعدة اتجاه RTL', () {
+    final p = Project(
+      id: 'p',
+      title: 'آلة',
+      idea: 'حاسبة',
+      createdAt: DateTime.utc(2026, 12, 16),
+      stages: const [],
+      uiLang: 'ar',
+    );
+    final prompt = buildUserPrompt(departmentById('code')!, p, const []);
+    expect(prompt, contains('Directionality'));
+    expect(prompt, contains('TextDirection.rtl'));
+  });
+
+  test('واجهة عربية بلا غلاف RTL تُمسك في فحص الاكتمال', () {
+    final issues = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/main.dart':
+          "import 'package:flutter/material.dart';\nvoid main() { runApp(const MaterialApp(home: Scaffold())); }",
+    }, arabicUi: true);
+    final missing =
+        issues.where((i) => i.kind == CompletenessKind.missingRtl).toList();
+    expect(missing, hasLength(1));
+    expect(missing.first.file, 'lib/main.dart');
+  });
+
+  test('واجهة عربية مع Directionality RTL تمرّ بلا ملاحظة اتجاه', () {
+    final issues = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/main.dart':
+          "import 'package:flutter/material.dart';\nvoid main() { runApp(MaterialApp(builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child ?? const SizedBox.shrink()), home: const Scaffold())); }",
+    }, arabicUi: true);
+    expect(
+        issues.where((i) => i.kind == CompletenessKind.missingRtl), isEmpty);
+  });
+
+  test('واجهة إنجليزية لا تُجبر على RTL', () {
+    final issues = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/main.dart':
+          "import 'package:flutter/material.dart';\nvoid main() { runApp(const MaterialApp(home: Scaffold())); }",
+    }, arabicUi: false);
+    expect(
+        issues.where((i) => i.kind == CompletenessKind.missingRtl), isEmpty);
+  });
+
+  test('ملاحظة إصلاح missingRtl تحمل مقطع builder المطلوب', () {
+    final note = stubRepairNote(const [
+      CompletenessIssue(CompletenessKind.missingRtl, 'lib/main.dart', 1,
+          'الواجهة عربية ولا يوجد Directionality مع TextDirection.rtl في lib/main.dart'),
+    ]);
+    expect(
+        note,
+        contains(
+            'builder: (context, child) => Directionality(textDirection: TextDirection.rtl,'));
+  });
 }

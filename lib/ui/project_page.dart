@@ -394,7 +394,9 @@ class _ProjectPageState extends State<ProjectPage>
         .firstWhere((s) => s.deptId == 'design', orElse: () => const StageRun(deptId: 'design'))
         .output;
     final stubs = checkCompleteness(plan.files,
-        design: designOut, requireTheme: _p.blueprintApproved);
+        design: designOut,
+        requireTheme: _p.blueprintApproved,
+        arabicUi: _p.arabicUi);
     if (stubs.isNotEmpty) {
       final note = stubRepairNote(stubs);
       if (shouldAutoFixAgain(_autoFixPasses, note)) {

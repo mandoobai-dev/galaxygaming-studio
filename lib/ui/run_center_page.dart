@@ -219,7 +219,9 @@ class _RunCenterPageState extends State<RunCenterPage> {
             orElse: () => const StageRun(deptId: 'design'))
         .output;
     final stubs = checkCompleteness(plan.files,
-        design: designOut, requireTheme: p.blueprintApproved);
+        design: designOut,
+        requireTheme: p.blueprintApproved,
+        arabicUi: p.arabicUi);
     if (stubs.isNotEmpty) {
       setState(() {
         _buildPhase = 'failed';

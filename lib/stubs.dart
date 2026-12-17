@@ -22,6 +22,7 @@ enum CompletenessKind {
   nonAsciiIdentifier,
   themeIgnored,
   duplicateTheme,
+  missingRtl,
 }
 
 /// نص السطر بلا تعليقات ولا نصوص محرفية — لفحص الأسماء وحدها.
@@ -119,7 +120,7 @@ bool _isComment(String line) {
 /// يعيد كل نقاط النقص في ملفات المشروع (مسار ← محتوى).
 /// [design] هو مخرج قسم التصميم، لمقارنة الشاشات الموعودة بالمبنيّة.
 List<CompletenessIssue> checkCompleteness(Map<String, String> files,
-    {String design = '', bool requireTheme = false}) {
+    {String design = '', bool requireTheme = false, bool arabicUi = false}) {
   final issues = <CompletenessIssue>[];
   final dart = <String, String>{};
   String pubspec = '';
@@ -398,6 +399,23 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
         'ملف سمة ثانٍ باسم AppTheme — الشاشات تستورد theme/app_theme.dart المولَّد وحده'));
   }
 
+  // ١٣) واجهة عربية بلا اتجاه RTL على مستوى التطبيق كله.
+  if (arabicUi) {
+    final main = (dart['lib/main.dart'] ?? '')
+        .split('\n')
+        .where((line) => !line.trimLeft().startsWith('//'))
+        .join('\n');
+    final hasDirectionality = RegExp(r'\bDirectionality\s*\(').hasMatch(main);
+    if (!hasDirectionality || !main.contains('TextDirection.rtl')) {
+      issues.add(const CompletenessIssue(
+          CompletenessKind.missingRtl,
+          'lib/main.dart',
+          1,
+          // l10n:content
+          'الواجهة عربية ولا يوجد Directionality مع TextDirection.rtl في lib/main.dart'));
+    }
+  }
+
   return issues;
 }
 
@@ -449,6 +467,12 @@ String stubRepairNote(List<CompletenessIssue> issues) {
   b.writeln('كودك يحتوي نواقص، والمشروع لا يُقبل بها:');
   for (final i in issues.take(12)) {
     b.writeln('- ${i.where} ${i.detail}');
+  }
+  if (issues.any((i) => i.kind == CompletenessKind.missingRtl)) {
+    // l10n:content — مطالبة مزوّد
+    b.writeln('أضف اتجاه RTL إلى MaterialApp في lib/main.dart بهذا الشكل بالضبط: '
+        'builder: (context, child) => Directionality(textDirection: TextDirection.rtl, '
+        'child: child ?? const SizedBox.shrink()),');
   }
   // l10n:content
   b.writeln('استبدل كل مكان فارغ بتنفيذ حقيقي يعمل بلا خدمة خارجية: '
