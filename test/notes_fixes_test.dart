@@ -88,6 +88,9 @@ void main() {
 
     expect(find.text('About the studio'), findsWidgets);
     expect(find.text('Limits'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('The agent does it'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(find.text('The agent does it'), findsWidgets);
     await tester.scrollUntilVisible(
         find.text('Asset library and licenses'), 300,
