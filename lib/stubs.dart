@@ -68,7 +68,6 @@ const List<String> stubMarks = [
   'غير منفذ', // l10n:content
   'مكان فارغ', // l10n:content
   'مكان فاضي', // l10n:content — صيغة لهجية تظهر في كود مولَّد قديم
-  'مؤقتًا', // l10n:content
   'لا إعدادات متاحة', // l10n:content
   'غير متاح حاليًا', // l10n:content
   'سيتم إضافة', // l10n:content
@@ -144,8 +143,18 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
   }
 
   // ١) علامات مكان فارغ
+  // «مؤقتاً/مؤقت» وحدها ليست مكانًا فارغًا: «توقف مؤقتاً» و«اللعبة متوقفة
+  // مؤقتاً» نصّا إيقاف مشروعان. تُمسك فقط بسياق اعتراف بالنقص
+  // («حل مؤقت»، «مؤقتاً حتى…») أو كنص وحيد في شاشة بلا أي تفاعل.
+  final temporaryWord = RegExp(r'مؤقت(اً|ا|ة|ين)?'); // l10n:content
+  final temporaryStubContext =
+      RegExp(r'(حل|بديل|نسخة|شاشة|صفحة) مؤقت|مؤقت(اً|ا)? حتى'); // l10n:content
+  final interactionMark = RegExp(
+      r'\b(ElevatedButton|TextButton|OutlinedButton|IconButton|FloatingActionButton|InkWell|GestureDetector|ListTile|Checkbox|Switch|Slider|TextField|TextFormField)\b|\bon(Pressed|Tap|Changed)\s*:');
   for (final e in dart.entries) {
     final lines = e.value.split('\n');
+    final hasInteraction = interactionMark.hasMatch(e.value);
+    final textCount = RegExp(r'\bText\s*\(').allMatches(e.value).length;
     for (var i = 0; i < lines.length; i++) {
       final low = lines[i].toLowerCase();
       var hit = false;
@@ -165,6 +174,17 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
         break;
       }
       if (hit) continue;
+      if (temporaryWord.hasMatch(lines[i]) &&
+          (temporaryStubContext.hasMatch(lines[i]) ||
+              (!hasInteraction && textCount <= 2))) {
+        issues.add(CompletenessIssue(
+            CompletenessKind.placeholder,
+            e.key,
+            i + 1,
+            // l10n:content — وصف داخلي في تقرير الفحص
+            'نص مكان فارغ: ${lines[i].trim()}'));
+        continue;
+      }
       if (RegExp(r'\bPlaceholder\(').hasMatch(lines[i])) {
         issues.add(CompletenessIssue(CompletenessKind.placeholder, e.key, i + 1,
             // l10n:content

@@ -324,4 +324,40 @@ void main() {
     expect(prompt, contains('AppTheme.theme()'));
     expect(prompt, contains('الاستيراد بلا استعمال مرفوض'));
   });
+
+  test('بذرة الإيقاف المؤقت: نصا إيقاف مشروعان يمران، وstub حقيقي يُمسك', () {
+    final pause = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/screens/main_menu.dart': [
+        "import 'package:flutter/material.dart';",
+        'class MainMenu extends StatelessWidget { const MainMenu({super.key});',
+        '  @override Widget build(BuildContext c) => Scaffold(body: Column(children: [',
+        "    const Text('توقف مؤقتاً'),",
+        "    ElevatedButton(onPressed: () {}, child: const Text('ابدأ اللعبة')),",
+        '  ])); }',
+      ].join('\n'),
+      'lib/screens/pause_screen.dart': [
+        "import 'package:flutter/material.dart';",
+        'class PauseScreen extends StatelessWidget { const PauseScreen({super.key});',
+        '  @override Widget build(BuildContext c) => Scaffold(body: Column(children: [',
+        "    const Text('اللعبة متوقفة مؤقتاً'),",
+        "    ElevatedButton(onPressed: () {}, child: const Text('متابعة')),",
+        '  ])); }',
+      ].join('\n'),
+    });
+    expect(
+        pause.where((i) => i.kind == CompletenessKind.placeholder), isEmpty);
+
+    final stub = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/screens/settings_screen.dart': [
+        "import 'package:flutter/material.dart';",
+        'class SettingsScreen extends StatelessWidget { const SettingsScreen({super.key});',
+        '  @override Widget build(BuildContext c) => Scaffold(body: Center(',
+        "    child: Text('الإعدادات غير منفذة حالياً'))); }",
+      ].join('\n'),
+    });
+    expect(
+        stub.where((i) => i.kind == CompletenessKind.placeholder), isNotEmpty);
+  });
 }
