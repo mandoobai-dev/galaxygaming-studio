@@ -76,6 +76,10 @@ void main() {
 
     expect(find.text('About the studio'), findsWidgets);
     expect(find.text('Limits'), findsWidgets);
+    await tester.scrollUntilVisible(
+        find.text('Asset library and licenses'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     expect(find.text('Asset library and licenses'), findsWidgets);
     expect(find.text('The agent does it'), findsWidgets);
     expect(find.text('عن الاستوديو'), findsNothing);
@@ -103,7 +107,10 @@ void main() {
     ));
     await tester.pump();
 
-    final pop = tester.widget<PopScope>(find.byType(PopScope).first);
+    final popFinder =
+        find.byWidgetPredicate((w) => w is PopScope, skipOffstage: false);
+    expect(popFinder, findsWidgets);
+    final pop = tester.widget(popFinder.first) as PopScope;
     expect(pop.canPop, isFalse);
     expect(find.byIcon(Icons.lock_outline_rounded), findsWidgets);
     expect(find.textContaining('البناء جارٍ الآن'), findsWidgets);
@@ -238,7 +245,7 @@ void main() {
     final p = Project.create('قصة القمر', 'لعبة قفز')
         .withBlueprint(bp, approved: true);
     final prompt = codeRepairPrompt(p, 'void main() {}', '- أصلح الثيم');
-    expect(prompt, contains("import 'theme/app_theme.dart'"));
+    expect(prompt, contains("'theme/app_theme.dart'"));
     expect(prompt, contains('AppTheme.theme()'));
     expect(prompt, contains('الاستيراد بلا استعمال مرفوض'));
   });

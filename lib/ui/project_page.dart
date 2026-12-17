@@ -1463,7 +1463,10 @@ class _ProjectPageState extends State<ProjectPage>
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: kAccent.withValues(alpha: 0.45)),
               ),
-              child: Row(children: [
+              child: Semantics(
+                liveRegion: true,
+                label: tr('البناء جارٍ الآن'),
+                child: Row(children: [
                 const SizedBox(
                     width: 16,
                     height: 16,
@@ -1478,7 +1481,8 @@ class _ProjectPageState extends State<ProjectPage>
                   ),
                 ),
                 const Icon(Icons.lock_outline_rounded, size: 16, color: kAccent),
-              ]),
+                ]),
+              ),
             ),
           ],
           const SizedBox(height: 14),
