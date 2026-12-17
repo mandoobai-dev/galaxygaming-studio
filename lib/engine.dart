@@ -260,10 +260,10 @@ class AppStore {
     final temp = Directory.systemTemp;
     Directory base;
     if (Platform.isAndroid) {
-      base = Directory('${temp.parent.path}/files/studio_store');
+      base = Directory('\${temp.parent.path}/files/studio_store');
     } else if (Platform.isIOS) {
       base = Directory(
-          '${temp.parent.path}/Library/Application Support/studio_store');
+          '\${temp.parent.path}/Library/Application Support/studio_store');
     } else if (Platform.isWindows) {
       final root = Platform.environment['APPDATA'] ?? temp.parent.path;
       base = Directory('$root/studio_store');
@@ -274,12 +274,12 @@ class AppStore {
     try {
       return await base.create(recursive: true);
     } catch (_) {
-      return Directory('${temp.path}/studio_store').create(recursive: true);
+      return Directory('\${temp.path}/studio_store').create(recursive: true);
     }
   }
 
   static Future<File> _file() async =>
-      File('${(await _dir()).path}/app_data.json');
+      File('\${(await _dir()).path}/app_data.json');
 
   static Future<Map<String, dynamic>> load() async {
     try {
@@ -295,7 +295,7 @@ class AppStore {
         final f = await _file();
         if (await f.exists()) {
           await f.rename(
-              '${f.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
+              '\${f.path}.corrupt-\${DateTime.now().millisecondsSinceEpoch}');
         }
       } catch (_) {}
       return {};
@@ -305,7 +305,7 @@ class AppStore {
   static Future<void> save(Map<String, dynamic> data) {
     final run = _queue.then((_) async {
       final f = await _file();
-      final tmp = File('${f.path}.tmp');
+      final tmp = File('\${f.path}.tmp');
       await tmp.writeAsString(
           jsonEncode({'version': 1, 'data': data}),
           flush: true);
@@ -417,7 +417,8 @@ Future<Blueprint> draftBlueprint(
   "screens": [{"name": "اسم الشاشة", "purpose": "سطر واحد"}]
 }
 المشروع: «${p.title}» — الفكرة: ${p.idea}
-اكتب من ٣ إلى ٥ شاشات مرتّبة، ولكل واحدة غرض من سطر واحد. لا كلام خارج JSON.''';
+نوع المشروع: ${p.type.labelAr} — لغة الواجهة: ${p.arabicUi ? 'عربية فصحى' : 'American English'}.
+اكتب من ٣ إلى ٥ شاشات مرتّبة، ولكل واحدة غرض من سطر واحد. كل شاشة تخدم الفكرة مباشرة؛ لا شاشة إعدادات أو حول أو نتيجة إلا إذا طلبتها الفكرة أو احتاجتها مهمتها. الشاشة التي لا غرض وظيفيًا لها تُحذف لا تُملأ. لا كلام خارج JSON.''';
   // محاولتان: إن رجع بلا JSON صالح نعيد النداء مرة واحدة، ثم نعلن البديل.
   for (var attempt = 1; attempt <= 2; attempt++) {
     try {
@@ -439,15 +440,28 @@ Future<Blueprint> draftBlueprint(
             direction: blueprintDirections.contains(b.direction)
                 ? b.direction
                 : blueprintDirections[0],
-            screens: [
-              for (final sc in b.screens)
-                BlueprintScreen(
-                  name: sc.name,
+            palette: [
+              for (final c in b.palette)
+                if (RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(c.trim())) c.trim(),
+            ].take(3).toList(),
+            radius: b.radius.clamp(0, 32),
+            spacing: b.spacing.clamp(4, 24),
+            screens: () {
+              final seen = <String>{};
+              final clean = <BlueprintScreen>[];
+              for (final sc in b.screens) {
+                final name = sc.name.trim();
+                if (name.isEmpty || !seen.add(name)) continue;
+                clean.add(BlueprintScreen(
+                  name: name,
                   purpose: sc.purpose.length > Blueprint.maxPurposeLength
                       ? Blueprint.oneLine(sc.purpose)
-                      : sc.purpose,
-                ),
-            ],
+                      : sc.purpose.trim(),
+                ));
+                if (clean.length == 5) break;
+              }
+              return clean;
+            }(),
           );
         }
       }

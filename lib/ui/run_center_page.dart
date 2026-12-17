@@ -222,7 +222,8 @@ class _RunCenterPageState extends State<RunCenterPage> {
         design: designOut,
         requireTheme: p.blueprintApproved,
         arabicUi: p.arabicUi,
-        persistenceRequired: projectNeedsPersistence(p));
+        persistenceRequired: projectNeedsPersistence(p),
+        blueprintScreens: p.blueprintApproved ? [for (final s in p.blueprint?.screens ?? const []) s.name] : const []);
     if (stubs.isNotEmpty) {
       setState(() {
         _buildPhase = 'failed';

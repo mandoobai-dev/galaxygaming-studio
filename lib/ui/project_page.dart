@@ -403,7 +403,8 @@ class _ProjectPageState extends State<ProjectPage>
         design: designOut,
         requireTheme: _p.blueprintApproved,
         arabicUi: _p.arabicUi,
-        persistenceRequired: projectNeedsPersistence(_p));
+        persistenceRequired: projectNeedsPersistence(_p),
+        blueprintScreens: _p.blueprintApproved ? [for (final s in _p.blueprint?.screens ?? const []) s.name] : const []);
     if (stubs.isNotEmpty) {
       final note = stubRepairNote(stubs);
       if (note.trim().isNotEmpty && _gateFixPasses < gateFixMaxPasses) {

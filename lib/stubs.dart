@@ -24,6 +24,7 @@ enum CompletenessKind {
   duplicateTheme,
   missingRtl,
   missingPersistence,
+  placeholderContent,
 }
 
 /// نص السطر بلا تعليقات ولا نصوص محرفية — لفحص الأسماء وحدها.
@@ -68,6 +69,10 @@ const List<String> stubMarks = [
   'مكان فارغ', // l10n:content
   'مكان فاضي', // l10n:content — صيغة لهجية تظهر في كود مولَّد قديم
   'مؤقتًا', // l10n:content
+  'لا إعدادات متاحة', // l10n:content
+  'غير متاح حاليًا', // l10n:content
+  'سيتم إضافة', // l10n:content
+  'قيد التطوير', // l10n:content
 ];
 
 const List<String> _networkPatterns = [
@@ -125,7 +130,7 @@ bool _isComment(String line) {
 /// يعيد كل نقاط النقص في ملفات المشروع (مسار ← محتوى).
 /// [design] هو مخرج قسم التصميم، لمقارنة الشاشات الموعودة بالمبنيّة.
 List<CompletenessIssue> checkCompleteness(Map<String, String> files,
-    {String design = '', bool requireTheme = false, bool arabicUi = false, bool persistenceRequired = false}) {
+    {String design = '', bool requireTheme = false, bool arabicUi = false, bool persistenceRequired = false, List<String> blueprintScreens = const []}) {
   final issues = <CompletenessIssue>[];
   final dart = <String, String>{};
   String pubspec = '';
@@ -501,6 +506,40 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     }
   }
 
+  // ١٥) محتوى قالب مكرر: أسئلة مرقّمة وخيارات أ/ب/ج/د ليست محتوى حقيقيًا.
+  final allCode = dart.values.join('\n');
+  final indexed = RegExp(r'(السؤال|عنصر|خيار|Question|Item|Option)\s*\$\{')
+      .allMatches(allCode).length;
+  final letterLists =
+      RegExp(r"\[\s*'أ'\s*,\s*'ب'\s*,\s*'ج'\s*,\s*'د'\s*\]")
+          .allMatches(allCode).length;
+  if (indexed >= 1 && letterLists >= 1 || letterLists >= 3) {
+    issues.add(const CompletenessIssue(
+        CompletenessKind.placeholderContent, 'lib/main.dart', 1,
+        // l10n:content
+        'محتوى قالب مكرر (أسئلة مرقّمة/خيارات أ ب ج د) — اكتب محتوى حقيقيًا كاملًا داخل الكود'));
+  }
+
+  // ١٦) تغطية شاشات المخطط المعتمد: شرطان معًا حتى لا نعاقب التبويبات.
+  if (blueprintScreens.isNotEmpty) {
+    final screenClasses =
+        RegExp(r'class\s+\w+(Screen|Page)\b').allMatches(allCode).length;
+    final scaffolds = RegExp(r'Scaffold\s*\(').allMatches(allCode).length;
+    final built = screenClasses > scaffolds ? screenClasses : scaffolds;
+    for (final name in blueprintScreens) {
+      final words = name.split(RegExp(r'\s+')).where((w) => w.length >= 3);
+      final longest = words.isEmpty
+          ? name
+          : words.reduce((a, b) => a.length >= b.length ? a : b);
+      if (!allCode.contains(longest) && built < blueprintScreens.length - 1) {
+        issues.add(CompletenessIssue(
+            CompletenessKind.missingScreen, 'lib/main.dart', 1,
+            // l10n:content
+            'شاشة المخطط المعتمد «$name» غير مبنية ولا يظهر اسمها في الواجهة'));
+      }
+    }
+  }
+
   return issues;
 }
 
@@ -560,6 +599,7 @@ String stubRepairNote(List<CompletenessIssue> issues) {
         CompletenessKind.duplicateTheme =>
           1,
         CompletenessKind.placeholder ||
+        CompletenessKind.placeholderContent ||
         CompletenessKind.emptyBody ||
         CompletenessKind.missingScreen =>
           2,
