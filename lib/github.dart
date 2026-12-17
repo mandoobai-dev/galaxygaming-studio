@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'l10n.dart';
 import 'model.dart';
 import 'net.dart';
+import 'stubs.dart' show fixDeprecatedApis;
 
 /// سير عمل اللعبة: بيتحط لمستودع المشروع، وبيبني المجلد اللي فيه اللعبة.
 /// النسخة العامة من المستودع بتخلي دقائق Actions مجانية بلا حد.
@@ -1431,7 +1432,9 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
   return BuildPlan(
     files: {
       '$base/pubspec.yaml': pubspec,
-      for (final e in codeFiles.entries) '$base/${e.key}': e.value,
+      // إصلاح حتمي لواجهات مهجورة (primary: في styleFrom) قبل أي بناء.
+      for (final e in codeFiles.entries)
+        '$base/${e.key}': fixDeprecatedApis(e.value),
       '$base/README.md':
           // l10n:content
           '# $slug\n\nبُنيت هذه اللعبة من مخرجات قسم البرمجة، وتُبنى تلقائيًّا على GitHub Actions.\n',

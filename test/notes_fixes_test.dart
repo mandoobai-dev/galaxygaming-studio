@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:game_studio/blueprint.dart';
 import 'package:game_studio/engine.dart';
+import 'package:game_studio/github.dart';
 import 'package:game_studio/l10n.dart';
 import 'package:game_studio/main.dart';
 import 'package:game_studio/model.dart';
@@ -359,5 +360,78 @@ void main() {
     });
     expect(
         stub.where((i) => i.kind == CompletenessKind.placeholder), isNotEmpty);
+  });
+
+  test('بذرة primary المهجور: كود إبراهيم يُصلح حتميًا ولا يُمسّ AppTheme.primary', () {
+    // من لعبة إبراهيم المولدة 2026-12-17 حرفيًا (main_menu/level_screen/pause_screen).
+    const menu = '''
+ElevatedButton(
+  style: ElevatedButton.styleFrom(
+    primary: AppTheme.color2,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTheme.radius),
+    ),
+    padding: const EdgeInsetsDirectional.all(16),
+  ),
+  onPressed: () {},
+  child: const Text('ابدأ اللعب'),
+)
+''';
+    final fixed = fixDeprecatedApis(menu);
+    expect(fixed, contains('backgroundColor: AppTheme.color2'));
+    expect(fixed, isNot(contains('primary:')));
+    expect(fixed, contains('AppTheme.radius'));
+
+    // AppTheme.primary وprimaryColor خارج styleFrom لا يُمسان.
+    const themeUse = "AppBar(backgroundColor: AppTheme.primary, "
+        "title: Text('القائمة الرئيسية'))";
+    expect(fixDeprecatedApis(themeUse), themeUse);
+    const themeData = 'ThemeData(primaryColor: primary)';
+    expect(fixDeprecatedApis(themeData), themeData);
+
+    // onPrimary وwithOpacity، وهدف موجود أصلًا لا يتكرر.
+    expect(
+        fixDeprecatedApis(
+            'TextButton.styleFrom(onPrimary: Colors.white)'),
+        contains('foregroundColor: Colors.white'));
+    expect(fixDeprecatedApis('Colors.black.withOpacity(0.5)'),
+        'Colors.black.withValues(alpha: 0.5)');
+    final both = fixDeprecatedApis(
+        'ElevatedButton.styleFrom(primary: Colors.red, backgroundColor: Colors.blue)');
+    expect(both, contains('backgroundColor: Colors.blue'));
+    expect(both, isNot(contains('primary:')));
+    expect('backgroundColor'.allMatches(both).length, 1);
+
+    // التجميع نفسه يطبّق الإصلاح: planRepoFiles لا يسلّم primary: للبناء.
+    final plan = planRepoFiles(
+        '### lib/main.dart\n```dart\n$menu\n```', 'seed-game');
+    final main = plan.files['games/seed-game/lib/main.dart'] ?? '';
+    expect(main, contains('backgroundColor: AppTheme.color2'));
+    expect(main, isNot(contains('primary:')));
+  });
+
+  test('قاعدة الواجهات الحديثة في التوليد والإصلاح، ورسالة الفشل تعرض الخطأ نفسه', () {
+    expect(modernApiRule, contains('backgroundColor'));
+    expect(modernApiRule, contains('ممنوع primary وonPrimary'));
+
+    const log = '2026-12-17T20:54:31.0000000Z   error - screens/main_menu.dart:22:13 - '
+        "The named parameter 'primary' isn't defined. - undefined_named_parameter\n"
+        '2026-12-17T20:54:31.5243136Z Post job cleanup.\n'
+        '2026-12-17T20:54:31.6105227Z [command]/usr/bin/git version\n';
+    final note = analyzeNoteFromLog(log);
+    expect(note, contains('lib/screens/main_menu.dart:22:13'));
+    expect(note, contains('backgroundColor:'));
+
+    // رسالة الاستنفاد: أخطاء المحلّل، لا ترويسة الملاحظة.
+    final msg = autoFixExhaustedMessage(note);
+    expect(msg, contains('main_menu.dart:22:13'));
+    expect(msg, contains('undefined_named_parameter'));
+    expect(msg, isNot(contains('هذه الأخطاء كما رجعت')));
+
+    // السجل المعروض: الخطأ، لا ذيل التنظيف.
+    final shown = buildLogForDisplay(log);
+    expect(shown, contains('main_menu.dart:22:13'));
+    expect(shown, isNot(contains('Post job cleanup')));
+    expect(shown, isNot(contains('git version')));
   });
 }

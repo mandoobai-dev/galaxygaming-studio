@@ -409,7 +409,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
       _buildPhase = 'failed';
       _buildMsg = tr(
           'التشغيل رقم ${cur.runNumber} فشل (${cur.conclusion.isEmpty ? tr('بدون نتيجة') : cur.conclusion}).');
-      _buildLog = log.length > 2000 ? log.substring(log.length - 2000) : log;
+      _buildLog = buildLogForDisplay(log);
     });
   }
 

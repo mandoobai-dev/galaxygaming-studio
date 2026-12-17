@@ -21,7 +21,8 @@ final List<(RegExp, String, int)> _patternCache = [
   for (final e in enPatterns.entries)
     if (e.key.contains('«»'))
       (
-        RegExp('^${e.key.split('«»').map(RegExp.escape).join('(.+?)')}\$'),
+        RegExp('^${e.key.split('«»').map(RegExp.escape).join('(.+?)')}\$',
+            dotAll: true),
         e.value,
         // طول النص الثابت في النمط: الأنماط الأكثر تخصيصًا تُقدَّم على العامة.
         e.key.replaceAll('«»', '').length,
@@ -323,8 +324,9 @@ const Map<String, String> enStrings = {
   'جولات المراجعة': 'Review rounds',
   'النسخ المحفوظة': 'Saved versions',
   'التشخيص': 'Diagnosis',
-  'حلّل الفشل بالعربية': 'Analyze the failure in Arabic', // l10n:unused?
-  'أضفه إلى توجيه قسم البرمجة': 'Add it to the code department’s direction', // l10n:unused
+  'حلّل الفشل بالعربية': 'Analyze the failure in Arabic',
+  'جارٍ تحليل الفشل…': 'Analyzing the failure…',
+  'أضفه إلى توجيه قسم البرمجة': 'Add it to the code department’s direction',
   'التفاصيل من المزوّد': 'Details from the provider',
   'نسخة تجريبية': 'Demo output',
   'بدون مفتاح · نسخة تجريبية': 'No key · demo version',
@@ -922,7 +924,7 @@ const Map<String, String> enPatterns = {
   'GitHub ردّ بـ403 على مستودع العمل «». التوكن لا يملك وصولًا إليه — أعطه صلاحية Administration: Read and write وContents ثم أعد المحاولة.': 'GitHub answered 403 for the work repository «1». The token has no access to it — give it Administration: Read and write and Contents, then try again.',
   'تعذّر التحقّق من مستودع العمل «» (HTTP «»). تحقّق من الشبكة ومن التوكن ثم أعد المحاولة.': 'Could not verify the work repository «1» (HTTP «2»). Check the network and the token, then try again.',
   'dart analyze رفض الكود (المحاولة «» من «») — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.': 'dart analyze rejected the code (attempt «1» of «2») — I sent the errors to the code department to fix, then I rebuild.',
-  'dart analyze ما زال يرفض الكود بعد «» محاولات إصلاح تلقائي. افتح قسم البرمجة وعدّل الكود يدويًّا، أو اضغط «حلّل الفشل». آخر خطأ: «»': 'dart analyze still rejects the code after «1» automatic repair attempts. Open the code department and fix it by hand, or press "Analyze the failure". Last error: «2»',
+  'dart analyze ما زال يرفض الكود بعد «» محاولات إصلاح تلقائي. افتح قسم البرمجة وعدّل الكود يدويًّا، أو اضغط «حلّل الفشل» أسفل هذه الرسالة. أخطاء المحلّل:\n«»': 'dart analyze still rejects the code after «1» automatic repair attempts. Open the code department and fix it by hand, or press "Analyze the failure" below this message. Analyzer errors:\n«2»',
   'لم يظهر تشغيل للكوميت — أشغّل سير العمل «» يدويًّا…': 'No run appeared for the commit — starting the workflow «1» manually…',
   'كل المزوّدين رفضوا الطلب: «». آخر خطأ: «»': 'Every provider refused the request: «1». Last error: «2»',
   'لم يظهر أي تشغيل ولم أقدر أشغّل «» يدويًّا. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف «» على الفرع main.': 'No run appeared and I could not start «1» manually. Check that Actions is enabled on the repository, and that the file «2» exists on the main branch.',

@@ -214,6 +214,19 @@ const String importsRule = '''
 - لا تكتب استيرادًا لملف غير موجود في مخرجك.
 ''';
 
+/// واجهات Flutter الحديثة: الموديل يكرّر API قديمًا من تدريبه فيرفضه
+/// المحلّل («primary» في styleFrom أُزيل) ويحرق محاولات الإصلاح كلها.
+// l10n:content — مطالبة مزوّد
+const String modernApiRule = '''
+واجهات Flutter الحديثة — قاعدة صارمة:
+- في ElevatedButton.styleFrom وTextButton.styleFrom وOutlinedButton.styleFrom ممنوع primary وonPrimary؛ أُزيلا من Flutter الحديث ويرفضهما المحلّل. استعمل backgroundColor للخلفية وforegroundColor للنص والأيقونة.
+- ممنوع RaisedButton وFlatButton وOutlineButton؛ استعمل ElevatedButton وTextButton وOutlinedButton.
+- ممنوع withOpacity؛ استعمل withValues(alpha: …).
+- ممنوع WillPopScope؛ استعمل PopScope.
+- في ThemeData ممنوع backgroundColor وaccentColor؛ استعمل colorScheme: ColorScheme.fromSeed(seedColor: …).
+- ممنوع textScaleFactor؛ استعمل textScaler: TextScaler.linear(…).
+''';
+
 /// اتجاه الواجهة العربية: النص العربي وحده لا يجعل التخطيط RTL.
 // l10n:content — مطالبة مزوّد
 const String rtlRule = '''
@@ -712,6 +725,8 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
     b.writeln(identifiersRule);
     b.writeln();
     b.writeln(importsRule);
+    b.writeln();
+    b.writeln(modernApiRule);
     if (p.arabicUi) {
       b.writeln();
       b.writeln(rtlRule);
@@ -887,6 +902,8 @@ String codeRepairPrompt(Project p, String ownOutput, String notes) {
   head.writeln(codeFilesInstruction);
   head.writeln();
   head.writeln(importsRule);
+  head.writeln();
+  head.writeln(modernApiRule);
   if (p.arabicUi) {
     head.writeln();
     head.writeln(rtlRule);
@@ -956,6 +973,8 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
     b.writeln(codeFilesInstruction);
     b.writeln();
     b.writeln(importsRule);
+    b.writeln();
+    b.writeln(modernApiRule);
     if (p.arabicUi) {
       b.writeln();
       b.writeln(rtlRule);
@@ -1114,14 +1133,43 @@ const int gateFixMaxPasses = 4; // كل محاولة نقطة واحدة صغي�
 bool shouldAutoFixAgain(int passes, String note) =>
     note.trim().isNotEmpty && passes < autoFixMaxPasses;
 
-/// رسالة التوقف بعد استنفاد المحاولات: تقول كم حاولنا وأول خطأ متبقٍّ.
+/// رسالة التوقف بعد استنفاد المحاولات: تقول كم حاولنا وتعرض أخطاء
+/// المحلّل نفسها (سطور «- ملف:سطر — رسالة») لا ترويسة الملاحظة.
 String autoFixExhaustedMessage(String note) {
-  final first = note
+  final errors = note
       .split('\n')
       .map((e) => e.trim())
-      .firstWhere((e) => e.isNotEmpty, orElse: () => '');
-  final short = first.length > 180 ? '${first.substring(0, 180)}…' : first;
-  return tr('dart analyze ما زال يرفض الكود بعد $autoFixMaxPasses محاولات إصلاح تلقائي. ' 'افتح قسم البرمجة وعدّل الكود يدويًّا، أو اضغط «حلّل الفشل». آخر خطأ: $short');
+      .where((e) => e.startsWith('- '))
+      .map((e) => e.substring(2))
+      .take(3)
+      .toList();
+  final shown = errors.isEmpty
+      ? note.split('\n').map((e) => e.trim()).firstWhere((e) => e.isNotEmpty,
+          orElse: () => '')
+      : errors.join('\n');
+  final short = shown.length > 600 ? '${shown.substring(0, 600)}…' : shown;
+  return tr('dart analyze ما زال يرفض الكود بعد $autoFixMaxPasses محاولات إصلاح تلقائي. ' 'افتح قسم البرمجة وعدّل الكود يدويًّا، أو اضغط «حلّل الفشل» أسفل هذه الرسالة. أخطاء المحلّل:\n$short');
+}
+
+/// سجل البناء كما يُعرض للمستخدم عند الفشل: أخطاء المحلّل نفسها أولًا،
+/// لا ذيل السجل (تنظيف ما بعد المهمة) الذي لا يقول شيئًا عن السبب.
+String buildLogForDisplay(String log) {
+  final note = analyzeNoteFromLog(log);
+  if (note.isNotEmpty) return note.trim();
+  final hits = <String>[];
+  for (final raw in log.split('\n')) {
+    final line = raw
+        .replaceFirst(RegExp(r'^\d{4}-\d\d-\d\dT[\d:.]+Z\s?'), '')
+        .trim();
+    if (line.isEmpty) continue;
+    if (RegExp(r'error|Error|ERROR|FAILED|failed|Exception|##\[error\]')
+        .hasMatch(line)) {
+      hits.add(line);
+      if (hits.length >= 12) break;
+    }
+  }
+  if (hits.isNotEmpty) return hits.join('\n');
+  return log.length > 2500 ? log.substring(log.length - 2500) : log;
 }
 
 /// توقيع الخطأ: نصّ الأخطاء بلا أرقام الأسطر ولا التواريخ — لمعرفة هل تغيّر
@@ -1234,6 +1282,14 @@ String analyzeNoteFromLog(String log) {
   // l10n:content
   b.writeln('أصلح كل خطأ في الملف المذكور بالضبط (لا تعيد كتابة ما ليس فيه خطأ)، '
       'وأعد إخراج الملفات كاملة بنفس صيغة المسارات: مسار كل ملف فوق بلوكه.');
+  if (errors.join(' ').contains('undefined_named_parameter') &&
+      (errors.join(' ').contains("'primary'") ||
+          errors.join(' ').contains("'onPrimary'"))) {
+    // l10n:content — مطالبة مزوّد
+    b.writeln();
+    b.writeln('تنبيه محسوم: primary وonPrimary أُزيلا من styleFrom في Flutter الحديث. '
+        'استبدل primary: بـbackgroundColor: وonPrimary: بـforegroundColor: في كل موضع، ولا تلمس AppTheme.primary ولا primaryColor.');
+  }
   if (noteHasUndefinedNames(errors.join(' '))) {
     // l10n:content — مطالبة مزوّد
     b.writeln();

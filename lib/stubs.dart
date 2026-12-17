@@ -863,3 +863,129 @@ String repairBlockedMessage(Object e, List<CompletenessIssue> issues) {
   }
   return [tr('تعذّر إصلاح المكان الفارغ: $e'), detail].join(' ');
 }
+
+/// إصلاح حتمي لواجهات مهجورة يكرّرها الموديل من تدريبه، عند التجميع
+/// قبل البناء — لا ننتظر رفض المحلّل ولا نحرق محاولات إصلاح:
+/// - styleFrom(primary:) ← backgroundColor: وonPrimary: ← foregroundColor:
+///   (أُزيلا من Flutter الحديث). النمط محصور داخل أقواس styleFrom وحدها،
+///   فلا يمسّ primaryColor ولا AppTheme.primary ولا أي primary آخر.
+/// - withOpacity(x) ← withValues(alpha: x) حين يكون الوسيط بلا أقواس.
+/// إن وُجد الهدف أصلًا في نفس styleFrom حُذف الوسيط المهجور بدل تكراره.
+String fixDeprecatedApis(String code) {
+  var out = code.replaceAllMapped(
+    RegExp(r'\.withOpacity\(\s*([^()]+?)\s*\)'),
+    (m) => '.withValues(alpha: ${m.group(1)})',
+  );
+  final styleFrom = RegExp(r'\.styleFrom\s*\(');
+  var result = StringBuffer();
+  var cursor = 0;
+  for (final m in styleFrom.allMatches(out)) {
+    if (m.start < cursor) continue;
+    final open = m.end - 1; // موضع '('
+    final close = _matchingParen(out, open);
+    if (close < 0) break;
+    result.write(out.substring(cursor, open + 1));
+    result.write(_fixStyleFromArgs(out.substring(open + 1, close)));
+    result.write(')');
+    cursor = close + 1;
+  }
+  result.write(out.substring(cursor));
+  return result.toString();
+}
+
+/// موضع القوس المقابل لـ[open] مع احترام النصوص والتعليقات، أو -1.
+int _matchingParen(String s, int open) {
+  var depth = 0;
+  var i = open;
+  while (i < s.length) {
+    final c = s[i];
+    if (c == '/' && i + 1 < s.length && s[i + 1] == '/') {
+      final j = s.indexOf('\n', i);
+      i = j < 0 ? s.length : j;
+      continue;
+    }
+    if (c == '/' && i + 1 < s.length && s[i + 1] == '*') {
+      final j = s.indexOf('*/', i + 2);
+      i = j < 0 ? s.length : j + 2;
+      continue;
+    }
+    if (c == "'" || c == '"') {
+      i = _skipString(s, i);
+      continue;
+    }
+    if (c == '(' || c == '[' || c == '{') depth++;
+    if (c == ')' || c == ']' || c == '}') {
+      depth--;
+      if (depth == 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+/// يتجاوز نصًّا محرفيًّا يبدأ عند [start] ويرجع ما بعد علامة إغلاقه.
+int _skipString(String s, int start) {
+  final q = s[start];
+  final triple = s.startsWith(q * 3, start);
+  var i = start + (triple ? 3 : 1);
+  while (i < s.length) {
+    if (!triple && s[i] == r'\') {
+      i += 2;
+      continue;
+    }
+    if (triple ? s.startsWith(q * 3, i) : s[i] == q) {
+      return i + (triple ? 3 : 1);
+    }
+    i++;
+  }
+  return s.length;
+}
+
+/// وسائط styleFrom: يبدّل أسماء المهجور منها على المستوى الأعلى فقط.
+String _fixStyleFromArgs(String args) {
+  final parts = <String>[];
+  var depth = 0;
+  var start = 0;
+  var i = 0;
+  while (i < args.length) {
+    final c = args[i];
+    if (c == "'" || c == '"') {
+      i = _skipString(args, i);
+      continue;
+    }
+    if (c == '(' || c == '[' || c == '{') depth++;
+    if (c == ')' || c == ']' || c == '}') depth--;
+    if (c == ',' && depth == 0) {
+      parts.add(args.substring(start, i));
+      start = i + 1;
+    }
+    i++;
+  }
+  parts.add(args.substring(start));
+  bool has(String label) =>
+      parts.any((p) => RegExp('^\\s*$label\\s*:').hasMatch(p));
+  final hasBackground = has('backgroundColor');
+  final hasForeground = has('foregroundColor');
+  final kept = <String>[];
+  for (final part in parts) {
+    final primary = RegExp(r'^(\s*)primary(\s*:)').firstMatch(part);
+    final onPrimary = RegExp(r'^(\s*)onPrimary(\s*:)').firstMatch(part);
+    if (primary != null) {
+      if (!hasBackground) {
+        kept.add(part.replaceFirstMapped(RegExp(r'^(\s*)primary(\s*:)'),
+            (m) => '${m.group(1)}backgroundColor${m.group(2)}'));
+      }
+      continue;
+    }
+    if (onPrimary != null) {
+      if (!hasForeground) {
+        kept.add(part.replaceFirstMapped(RegExp(r'^(\s*)onPrimary(\s*:)'),
+            (m) => '${m.group(1)}foregroundColor${m.group(2)}'));
+      }
+      continue;
+    }
+    kept.add(part);
+  }
+  return kept.join(',');
+}
+

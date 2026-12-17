@@ -688,7 +688,7 @@ class _ProjectPageState extends State<ProjectPage>
           _buildBusy = false;
           _buildPhase = 'failed';
           _buildMsg = repeatedFailureMessage(note);
-          _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
+          _buildLog = buildLogForDisplay(log);
         });
         return;
       }
@@ -700,7 +700,7 @@ class _ProjectPageState extends State<ProjectPage>
           _buildPhase = 'analyzing';
           _buildMsg = tr(
               'dart analyze رفض الكود (المحاولة $_autoFixPasses من $autoFixMaxPasses) — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.');
-          _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
+          _buildLog = buildLogForDisplay(log);
         });
         try {
           final fixed = await StudioEngine(IoTransport()).reviseWithNote(
@@ -716,7 +716,7 @@ class _ProjectPageState extends State<ProjectPage>
             _buildBusy = false;
             _buildPhase = 'failed';
             _buildMsg = tr('تعذّر الإصلاح التلقائي: $e');
-            _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
+            _buildLog = buildLogForDisplay(log);
           });
           return;
         }
@@ -728,7 +728,7 @@ class _ProjectPageState extends State<ProjectPage>
         _buildMsg = note.isNotEmpty
             ? autoFixExhaustedMessage(note)
             : tr('التشغيل رقم ${cur!.runNumber} فشل (${cur.conclusion.isEmpty ? tr('بدون نتيجة') : cur.conclusion}).');
-        _buildLog = log.length > 2500 ? log.substring(log.length - 2500) : log;
+        _buildLog = buildLogForDisplay(log);
       });
       return;
     }
@@ -2326,6 +2326,43 @@ class _BuildCard extends StatelessWidget {
                         ? kRed
                         : kText,
                     height: 1.6)),
+          ],
+          if ((phase == 'failed' || phase == 'norun' || phase == 'broken') &&
+              log.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.icon(
+                onPressed: analysing ? null : onAnalyse,
+                icon: analysing
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.search_rounded, size: 18),
+                label: Text(analysing
+                    ? tr('جارٍ تحليل الفشل…')
+                    : tr('حلّل الفشل بالعربية')),
+              ),
+            ),
+            if (diagnosis.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(tr('التشخيص'),
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              SelectableText(diagnosis,
+                  style: const TextStyle(fontSize: 12, height: 1.6)),
+              const SizedBox(height: 4),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: onUseDiagnosis,
+                  icon: const Icon(Icons.add_task_rounded, size: 16),
+                  label: Text(tr('أضفه إلى توجيه قسم البرمجة')),
+                ),
+              ),
+            ],
           ],
           if (notice.isNotEmpty) ...[
             const SizedBox(height: 6),
