@@ -2,7 +2,10 @@
 // ١) «عن الاستوديو» تتبدل مع لغة التطبيق، ٢) قفل تنقل أثناء البناء،
 // ٣) مرادفات شاشات المخطط («قصة القمر»)، ٤) طلب إصلاح نقطة واحدة بسقف،
 // ٥) الثيم المعتمد مستعمل فعلًا لا مستورد فقط.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -53,7 +56,16 @@ Widget _shellApp(AppState state) => AppScope(
       ),
     );
 
+Future<void> _loadFont() async {
+  final f = File('assets/fonts/Cairo.ttf');
+  if (!f.existsSync()) return;
+  final loader = FontLoader('Cairo')
+    ..addFont(Future.value(ByteData.view((await f.readAsBytes()).buffer)));
+  await loader.load();
+}
+
 void main() {
+  setUp(_loadFont);
   tearDown(() => appLanguage = 'ar');
 
   testWidgets('عن الاستوديو تتحول للإنجليزية عند تبديل لغة التطبيق',
