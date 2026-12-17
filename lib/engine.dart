@@ -266,10 +266,10 @@ class AppStore {
           '\${temp.parent.path}/Library/Application Support/studio_store');
     } else if (Platform.isWindows) {
       final root = Platform.environment['APPDATA'] ?? temp.parent.path;
-      base = Directory('$root/studio_store');
+      base = Directory('\$root/studio_store');
     } else {
       final root = Platform.environment['HOME'] ?? temp.parent.path;
-      base = Directory('$root/.local/share/studio_store');
+      base = Directory('\$root/.local/share/studio_store');
     }
     try {
       return await base.create(recursive: true);
