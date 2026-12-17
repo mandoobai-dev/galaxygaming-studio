@@ -253,6 +253,7 @@ class _ProjectPageState extends State<ProjectPage>
 
   /// أصلحنا الكود مرة واحدة تلقائيًا بسبب dart analyze في هذا البناء؟
   int _autoFixPasses = 0;
+  int _gateFixPasses = 0;
   /// توقيع آخر فشل — تكراره يعني أن الحلقة تدور لا أن الإصلاح يتقدّم.
   String _lastFailSignature = '';
   /// آخر كوميت كتبناه: محاولة بلا كوميت جديد ليست محاولة.
@@ -374,6 +375,7 @@ class _ProjectPageState extends State<ProjectPage>
     // كل بناء يبدأ من زر صاحبه: إصلاح تلقائي واحد فقط لكل بناء.
     if (!retry) {
       _autoFixPasses = 0;
+      _gateFixPasses = 0;
       _lastFailSignature = '';
       _lastCommitSha = '';
     }
@@ -400,15 +402,16 @@ class _ProjectPageState extends State<ProjectPage>
     final stubs = checkCompleteness(plan.files,
         design: designOut,
         requireTheme: _p.blueprintApproved,
-        arabicUi: _p.arabicUi);
+        arabicUi: _p.arabicUi,
+        persistenceRequired: projectNeedsPersistence(_p));
     if (stubs.isNotEmpty) {
       final note = stubRepairNote(stubs);
-      if (shouldAutoFixAgain(_autoFixPasses, note)) {
-        _autoFixPasses++;
+      if (note.trim().isNotEmpty && _gateFixPasses < gateFixMaxPasses) {
+        _gateFixPasses++;
         setState(() {
           _buildBusy = true;
           _buildPhase = 'analyzing';
-          _buildMsg = tr('وجدت مكانًا فارغًا في الشاشات، وأرسلته إلى قسم البرمجة ليصلحه (المحاولة $_autoFixPasses من $autoFixMaxPasses).');
+          _buildMsg = tr('وجدت مكانًا فارغًا في الشاشات، وأرسلته إلى قسم البرمجة ليصلحه (المحاولة $_gateFixPasses من $gateFixMaxPasses).');
         });
         try {
           final fixed = await StudioEngine(IoTransport()).reviseWithNote(

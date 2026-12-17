@@ -226,9 +226,13 @@ jobs:
           git add screenshots
           git commit -m "screenshots: run \${{ github.run_number }}" || echo "no screenshot changes"
           git push || echo "screenshots not pushed"
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/key.properties
+
       - name: Package the source
         run: |
-          zip -r "\$RUNNER_TEMP/$slug-source.zip" . -x 'build/*' '.dart_tool/*' '.git/*'
+          zip -r "\$RUNNER_TEMP/$slug-source.zip" . -x 'build/*' '.dart_tool/*' '.git/*' 'android/key.properties' 'key.properties' '*.jks' '*.keystore'
       - name: Publish APK, AAB, source and Play pack as a release
         uses: softprops/action-gh-release@v2
         with:
@@ -1431,7 +1435,7 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
       '$base/README.md':
           // l10n:content
           '# $slug\n\nبُنيت هذه اللعبة من مخرجات قسم البرمجة، وتُبنى تلقائيًّا على GitHub Actions.\n',
-      '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\n',
+      '$base/.gitignore': 'build/\n.dart_tool/\n*.iml\nkey.properties\n*.jks\n*.keystore\n',
       '$base/tool/screenshot.mjs': screenshotScript,
       '$base/tool/apply_signing.py': applySigningScript,
       if (project != null && project.blueprintApproved && project.blueprint != null)

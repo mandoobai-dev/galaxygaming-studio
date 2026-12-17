@@ -205,6 +205,9 @@ const String importsRule = '''
 الاستيرادات — قاعدة صارمة:
 - المسموح فقط: dart:core وdart:math وdart:convert وdart:async وdart:collection وdart:typed_data،
   وpackage:flutter/… (material وwidgets وservices وfoundation).
+- استثناء واحد فقط: dart:io مسموح داخل lib/storage/app_store_io.dart وحده،
+  عندما تصلك قاعدة الحفظ المحلي. ممنوع في main.dart وأي شاشة أو نموذج،
+  وممنوع استيراد app_store_io.dart مباشرة من كود التطبيق.
 - ممنوع أي package آخر: لا package:path ولا package:provider ولا package:hive ولا package:intl ولا غيرها،
   لأنها غير مذكورة في pubspec.yaml ولن تُبنى. التواريخ والأرقام تُنسَّق يدويًا بكود Dart عادي.
 - إن احتجت وظيفة من حزمة غير مسموحة، نفّذها بنفسك بكود Dart عادي (مسار، تخزين، حالة) بلا حزمة.
@@ -221,6 +224,157 @@ const String rtlRule = '''
 - لا تكتفِ بنصوص عربية ولا بـtextAlign: TextAlign.right؛ غياب Directionality مع TextDirection.rtl يُرفض في فحص الاكتمال.
 - استعمل EdgeInsetsDirectional وAlignmentDirectional وPositionedDirectional بدل left/right حيث تقصد بداية النص ونهايته، حتى تنعكس الحواف والمحاذاة مع الاتجاه. أبقِ الأرقام والرموز اللاتينية كما هي داخل النص.
 ''';
+
+/// الحفظ المحلي: بلا حزم خارجية، وبملف واحد فقط يلمس dart:io.
+// l10n:content — مطالبة مزوّد
+const String persistenceRule = '''
+الحفظ المحلي — قاعدة صارمة:
+- هذا المشروع فيه حالة لازم تعيش بعد إغلاق التطبيق (قائمة/سجل/نتيجة/تقدم/إعدادات). الحفظ في الذاكرة فقط مرفوض، وDirectory.systemTemp وحده مرفوض لأنه مؤقت وقد يمسحه النظام.
+- أنشئ ثلاثة ملفات بالضبط، ولا تغيّر أسماءها ولا واجهتها:
+  lib/storage/app_store.dart
+  lib/storage/app_store_io.dart
+  lib/storage/app_store_stub.dart
+- lib/storage/app_store.dart محتواه سطر واحد فقط:
+  export 'app_store_stub.dart' if (dart.library.io) 'app_store_io.dart';
+- lib/storage/app_store_stub.dart (نسخة الويب واللقطات، ذاكرة فقط):
+```dart
+class AppStore {
+  static Map<String, dynamic> _memory = {};
+  static Future<Map<String, dynamic>> load() async =>
+      Map<String, dynamic>.from(_memory);
+  static Future<void> save(Map<String, dynamic> data) async {
+    _memory = Map<String, dynamic>.from(data);
+  }
+}
+```
+- lib/storage/app_store_io.dart (النسخة الأصلية، وهو الملف الوحيد المسموح له باستيراد dart:io):
+```dart
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+class AppStore {
+  static Future<void> _queue = Future.value();
+
+  static Future<Directory> _dir() async {
+    final temp = Directory.systemTemp;
+    Directory base;
+    if (Platform.isAndroid) {
+      base = Directory('${temp.parent.path}/files/studio_store');
+    } else if (Platform.isIOS) {
+      base = Directory(
+          '${temp.parent.path}/Library/Application Support/studio_store');
+    } else if (Platform.isWindows) {
+      final root = Platform.environment['APPDATA'] ?? temp.parent.path;
+      base = Directory('$root/studio_store');
+    } else {
+      final root = Platform.environment['HOME'] ?? temp.parent.path;
+      base = Directory('$root/.local/share/studio_store');
+    }
+    try {
+      return await base.create(recursive: true);
+    } catch (_) {
+      return Directory('${temp.path}/studio_store').create(recursive: true);
+    }
+  }
+
+  static Future<File> _file() async =>
+      File('${(await _dir()).path}/app_data.json');
+
+  static Future<Map<String, dynamic>> load() async {
+    try {
+      final f = await _file();
+      if (!await f.exists()) return {};
+      final decoded = jsonDecode(await f.readAsString());
+      if (decoded is Map && decoded['data'] is Map) {
+        return Map<String, dynamic>.from(decoded['data'] as Map);
+      }
+      return {};
+    } catch (_) {
+      try {
+        final f = await _file();
+        if (await f.exists()) {
+          await f.rename(
+              '${f.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
+        }
+      } catch (_) {}
+      return {};
+    }
+  }
+
+  static Future<void> save(Map<String, dynamic> data) {
+    final run = _queue.then((_) async {
+      final f = await _file();
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(
+          jsonEncode({'version': 1, 'data': data}),
+          flush: true);
+      try {
+        await tmp.rename(f.path);
+      } catch (_) {
+        if (await f.exists()) await f.delete();
+        await tmp.rename(f.path);
+      }
+    });
+    _queue = run.catchError((_) {});
+    return run;
+  }
+}
+```
+- في باقي الملفات استورد فقط: import 'storage/app_store.dart'; (عدّل المسار النسبي حسب مكان الملف). ممنوع import 'dart:io' في main.dart أو أي شاشة أو نموذج؛ مكانه الوحيد app_store_io.dart حتى لا ينكسر بناء الويب ولقطات الشاشة.
+- حمّل مرة واحدة عند بدء التطبيق: في main بعد WidgetsFlutterBinding.ensureInitialized() اكتب final saved = await AppStore.load(); ومرّر saved إلى حالة التطبيق، أو حمّل في initState مع حالة تحميل واضحة. لا تعرض بيانات فارغة كأنها الحقيقة قبل انتهاء التحميل.
+- احفظ فورًا بعد كل تغيير: إضافة، تعديل، حذف، تعليم، نتيجة جديدة أو أفضل نتيجة، تقدم مرحلة، أو تغيير إعداد. اكتب await AppStore.save({...}) داخل المعالج غير المتزامن حيث يمكن؛ لا تنتظر زر «حفظ» إلا إذا طلبته الفكرة صراحة.
+- شكل البيانات: كائن JSON واحد بمفاتيح إنجليزية ثابتة (مثل items وbestScore وsettings)، وقيمه فقط String وnum وbool وList وMap. لا معرّفات عربية في الكود، ولا كلمات سر ولا مفاتيح ولا رموز دخول داخل هذا الملف؛ هو JSON عادي داخل مساحة التطبيق الخاصة.
+- إن لم توجد حالة تعيش بعد الإغلاق في فكرة لاحقة، لا تخترع شاشة سجل أو إعدادات فقط لتبرير الحفظ.
+''';
+
+/// هل في المشروع حالة لازم تعيش بعد إغلاق التطبيق؟
+/// تطبيق بسجلات، أو لعبة بنتيجة/تقدم، أو أداة بسجل/مفضلة صريحة فقط.
+/// أداة تحويل بلا حالة لا تُجبر على مخزن لا تحتاجه.
+bool projectNeedsPersistence(Project p) {
+  final screens = p.blueprint?.screens
+          .map((s) => '${s.name} ${s.purpose}')
+          .join(' ') ??
+      '';
+  final design = p.stages
+      .where((s) => s.deptId == 'design')
+      .map((s) => s.output)
+      .join(' ');
+  final text = '${p.title} ${p.idea} $screens'.toLowerCase();
+  final ideaText = '${p.title} ${p.idea}'.toLowerCase();
+  final designText = design.toLowerCase();
+
+  bool has(List<String> words, [String? inText]) =>
+      words.any((w) => (inText ?? text).contains(w));
+
+  // l10n:content — كلمات كشف في فكرة المستخدم ومخرجات الأقسام
+  const explicit = [
+    'history', 'favourite', 'favorite', 'saved settings', 'saved results',
+    'سجل', 'مفضلة', 'إعدادات محفوظة', 'نتائج محفوظة',
+  ];
+  // l10n:content — كلمات كشف في فكرة المستخدم ومخرجات الأقسام
+  const appState = [
+    'list', 'task', 'habit', 'streak', 'expense', 'note', 'record',
+    'history', 'favourite', 'favorite', 'settings', 'saved',
+    'قائمة', 'مهمة', 'عادة', 'سلسلة', 'مصروف', 'مذكرة', 'ملاحظة',
+    'سجل', 'مفضلة', 'إعدادات', 'حفظ', 'محفوظ',
+  ];
+  // l10n:content — كلمات كشف في فكرة المستخدم ومخرجات الأقسام
+  const gameState = [
+    'score', 'best', 'points', 'level', 'progress', 'unlock', 'attempt',
+    'settings',
+    'نتيجة', 'أفضل', 'نقاط', 'مستوى', 'تقدم', 'فتح', 'محاولات', 'إعدادات',
+  ];
+
+  return switch (p.type) {
+    ProjectType.app => has(appState) || has(explicit, designText),
+    ProjectType.game => has(gameState),
+    // الأدوات: كلمات صريحة في العنوان/الفكرة فقط — شاشة «سجل» مخترعة من
+    // المخطط أو نص التصميم لا تفرض مخزنًا (قياس جولة الحفظ 2026-12-17).
+    ProjectType.tool => has(explicit, ideaText),
+  };
+}
+
 
 /// يستخرج أول كائن JSON من نص الموديل (قد يكون محاطًا بكلام أو سياج كود).
 Map<String, dynamic>? extractJsonObject(String text) {
@@ -548,6 +702,10 @@ String buildUserPrompt(Department d, Project p, List<StageRun> prior) {
       b.writeln();
       b.writeln(rtlRule);
     }
+    if (projectNeedsPersistence(p)) {
+      b.writeln();
+      b.writeln(persistenceRule);
+    }
   }
   b.writeln();
   b.writeln(reportLanguageLine(p));
@@ -721,6 +879,10 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
       b.writeln();
       b.writeln(rtlRule);
     }
+    if (projectNeedsPersistence(p)) {
+      b.writeln();
+      b.writeln(persistenceRule);
+    }
   }
   // l10n:content
   b.writeln('أعد كتابة مخرجك كاملًا بعد معالجة كل نقطة. لا تعلّق على الملاحظات، ولا تكتب مقدمة — المخرج النهائي فقط.');
@@ -859,6 +1021,9 @@ String failurePrompt(String log) {
 /// فنتقبل الشكلين، ولا نعتمد على شكل واحد.
 /// أقصى عدد محاولات إصلاح تلقائي لكود يرفضه المحلّل قبل التوقف وطلب تدخّل.
 const int autoFixMaxPasses = 4;
+
+/// ميزانية إصلاح البوابة وحدها، حتى لا تجوّع إصلاحات analyze.
+const int gateFixMaxPasses = 2;
 
 /// هل نجرّب إصلاحًا آخر؟ [passes] عدد المحاولات التي جرت، و[note] ملاحظة المحلّل.
 bool shouldAutoFixAgain(int passes, String note) =>

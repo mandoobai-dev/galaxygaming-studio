@@ -178,4 +178,50 @@ void main() {
         revisionPrompt(departmentById('design')!, p, 'مخرج', 'ملاحظة');
     expect(designPrompt, isNot(contains('package:intl')));
   });
+
+  test('حفظ محلي: شرط الأدوات لا يفرض مخزنًا من شاشة مخترعة', () {
+    final tool = Project(
+      id: 'p', title: 'محوّل', idea: 'محوّل وحدات سريع',
+      createdAt: DateTime.utc(2026, 12, 17), stages: const [],
+      type: ProjectType.tool,
+    ).withBlueprint(
+      const Blueprint(
+        appName: 'محوّل', template: 'أداة', direction: 'رصين مهني',
+        primary: '#004E92', palette: ['#004E92'], radius: 16, spacing: 8,
+        screens: [BlueprintScreen(name: 'سجل', purpose: 'سجل')],
+      ),
+      approved: true,
+    );
+    expect(projectNeedsPersistence(tool), isFalse);
+    final app = Project(
+      id: 'p', title: 'تسوق', idea: 'قائمة تسوق',
+      createdAt: DateTime.utc(2026, 12, 17), stages: const [],
+    );
+    expect(projectNeedsPersistence(app), isTrue);
+    expect(buildUserPrompt(departmentById('code')!, app, const []),
+        contains('lib/storage/app_store_io.dart'));
+  });
+
+  test('بوابة الحفظ تمسك غياب المخزن وdart:io المباشر', () {
+    final missing = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/main.dart': "import 'dart:io';\nvoid main() {}",
+    }, persistenceRequired: true);
+    expect(
+        missing.where((i) => i.kind == CompletenessKind.missingPersistence),
+        isNotEmpty);
+    final ok = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/main.dart':
+          "import 'storage/app_store.dart';\nvoid main() async { final s = await AppStore.load(); await AppStore.save(s); }",
+      'lib/storage/app_store.dart':
+          "export 'app_store_stub.dart' if (dart.library.io) 'app_store_io.dart';",
+      'lib/storage/app_store_io.dart':
+          "import 'dart:io';\nimport 'dart:convert';\nclass AppStore { static Future<Map<String, dynamic>> load() async => {}; static Future<void> save(Map<String, dynamic> d) async { jsonEncode(d); jsonDecode('{}'); } } // studio_store",
+      'lib/storage/app_store_stub.dart':
+          "class AppStore { static Future<Map<String, dynamic>> load() async => {}; static Future<void> save(Map<String, dynamic> d) async {} }",
+    }, persistenceRequired: true);
+    expect(ok.where((i) => i.kind == CompletenessKind.missingPersistence),
+        isEmpty);
+  });
 }

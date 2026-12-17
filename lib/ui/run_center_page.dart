@@ -221,7 +221,8 @@ class _RunCenterPageState extends State<RunCenterPage> {
     final stubs = checkCompleteness(plan.files,
         design: designOut,
         requireTheme: p.blueprintApproved,
-        arabicUi: p.arabicUi);
+        arabicUi: p.arabicUi,
+        persistenceRequired: projectNeedsPersistence(p));
     if (stubs.isNotEmpty) {
       setState(() {
         _buildPhase = 'failed';

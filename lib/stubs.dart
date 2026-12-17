@@ -23,6 +23,7 @@ enum CompletenessKind {
   themeIgnored,
   duplicateTheme,
   missingRtl,
+  missingPersistence,
 }
 
 /// نص السطر بلا تعليقات ولا نصوص محرفية — لفحص الأسماء وحدها.
@@ -110,6 +111,10 @@ const Set<String> _frameworkNames = {
   'hashCode',
   'toString',
   'call',
+  // أعضاء نموذج معتادة قد لا تُستدعى بعد — ليست كودًا ميتًا يستحق إصلاحًا.
+  'toJson',
+  'fromJson',
+  'copyWith',
 };
 
 bool _isComment(String line) {
@@ -120,7 +125,7 @@ bool _isComment(String line) {
 /// يعيد كل نقاط النقص في ملفات المشروع (مسار ← محتوى).
 /// [design] هو مخرج قسم التصميم، لمقارنة الشاشات الموعودة بالمبنيّة.
 List<CompletenessIssue> checkCompleteness(Map<String, String> files,
-    {String design = '', bool requireTheme = false, bool arabicUi = false}) {
+    {String design = '', bool requireTheme = false, bool arabicUi = false, bool persistenceRequired = false}) {
   final issues = <CompletenessIssue>[];
   final dart = <String, String>{};
   String pubspec = '';
@@ -312,6 +317,8 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
   // ٨) كود لا يناديه أحد
   final defs = <(String, int, String)>[];
   for (final e in dart.entries) {
+    // ملف السمة يكتبه الاستوديو من المخطط؛ إصلاحه ليس بيد الموديل.
+    if (e.key.endsWith('lib/theme/app_theme.dart')) continue;
     final lines = e.value.split('\n');
     for (var i = 0; i < lines.length; i++) {
       final t = lines[i].trim();
@@ -420,6 +427,80 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     }
   }
 
+  // ١٤) الحفظ المحلي: مخزن مشروط واحد، وdart:io في ملفه وحده.
+  const storeEntry = 'lib/storage/app_store.dart';
+  const storeIo = 'lib/storage/app_store_io.dart';
+  const storeStub = 'lib/storage/app_store_stub.dart';
+  for (final e in dart.entries) {
+    final lines = e.value.split('\n');
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (e.key != storeIo &&
+          RegExp(r"""^\s*import\s+['"]dart:io['"]""").hasMatch(line)) {
+        issues.add(CompletenessIssue(
+            CompletenessKind.missingPersistence, e.key, i + 1,
+            // l10n:content
+            'استيراد dart:io خارج lib/storage/app_store_io.dart يكسر بناء الويب'));
+      }
+      if (line.contains('Directory.systemTemp.path')) {
+        issues.add(CompletenessIssue(
+            CompletenessKind.missingPersistence, e.key, i + 1,
+            // l10n:content
+            'حفظ نهائي في Directory.systemTemp مرفوض: مؤقت وقد يمسحه النظام'));
+      }
+      if (e.key != storeEntry && line.contains('app_store_io.dart')) {
+        issues.add(CompletenessIssue(
+            CompletenessKind.missingPersistence, e.key, i + 1,
+            // l10n:content
+            'لا تستورد app_store_io.dart مباشرة؛ استورد app_store.dart المشروط'));
+      }
+    }
+  }
+  if (persistenceRequired) {
+    void missing(String detail) {
+      issues.add(CompletenessIssue(
+          CompletenessKind.missingPersistence, 'lib/main.dart', 1, detail));
+    }
+    final entry = dart[storeEntry] ?? '';
+    if (!entry.contains('dart.library.io') ||
+        !entry.contains('app_store_io.dart') ||
+        !entry.contains('app_store_stub.dart')) {
+      // l10n:content
+      missing('ينقص تصدير مشروط في lib/storage/app_store.dart على dart.library.io');
+    }
+    final io = dart[storeIo] ?? '';
+    if (!io.contains("import 'dart:io'") ||
+        !io.contains('class AppStore') ||
+        !io.contains('Future<Map<String, dynamic>> load') ||
+        !io.contains('Future<void> save') ||
+        !io.contains('jsonEncode') ||
+        !io.contains('jsonDecode') ||
+        !io.contains('studio_store')) {
+      // l10n:content
+      missing('ينقص مخزن JSON أصلي كامل في lib/storage/app_store_io.dart بواجهة AppStore.load/save');
+    }
+    final stub = dart[storeStub] ?? '';
+    if (!stub.contains('class AppStore') ||
+        !stub.contains('Future<Map<String, dynamic>> load') ||
+        !stub.contains('Future<void> save') ||
+        stub.contains("import 'dart:io'")) {
+      // l10n:content
+      missing('ينقص بديل ويب في lib/storage/app_store_stub.dart بنفس واجهة AppStore وبلا dart:io');
+    }
+    final appCode = dart.entries
+        .where((e) => !e.key.startsWith('lib/storage/'))
+        .map((e) => e.value)
+        .join('\n');
+    if (!appCode.contains('app_store.dart') || !appCode.contains('AppStore.load(')) {
+      // l10n:content
+      missing('لا يوجد تحميل AppStore.load عند بدء التطبيق من كود التطبيق');
+    }
+    if (!appCode.contains('AppStore.save(')) {
+      // l10n:content
+      missing('لا يوجد حفظ AppStore.save بعد تغييرات المستخدم');
+    }
+  }
+
   return issues;
 }
 
@@ -469,7 +550,24 @@ String stubRepairNote(List<CompletenessIssue> issues) {
   final b = StringBuffer();
   // l10n:content — مطالبة مزوّد
   b.writeln('كودك يحتوي نواقص، والمشروع لا يُقبل بها:');
-  for (final i in issues.take(12)) {
+  int priority(CompletenessKind k) => switch (k) {
+        CompletenessKind.unknownImport ||
+        CompletenessKind.nonAsciiIdentifier =>
+          0,
+        CompletenessKind.missingRtl ||
+        CompletenessKind.missingPersistence ||
+        CompletenessKind.themeIgnored ||
+        CompletenessKind.duplicateTheme =>
+          1,
+        CompletenessKind.placeholder ||
+        CompletenessKind.emptyBody ||
+        CompletenessKind.missingScreen =>
+          2,
+        _ => 3,
+      };
+  final ordered = [...issues]
+    ..sort((a, b) => priority(a.kind).compareTo(priority(b.kind)));
+  for (final i in ordered.take(12)) {
     b.writeln('- ${i.where} ${i.detail}');
   }
   if (issues.any((i) => i.kind == CompletenessKind.missingRtl)) {
@@ -477,6 +575,17 @@ String stubRepairNote(List<CompletenessIssue> issues) {
     b.writeln('أضف اتجاه RTL إلى MaterialApp في lib/main.dart بهذا الشكل بالضبط: '
         'builder: (context, child) => Directionality(textDirection: TextDirection.rtl, '
         'child: child ?? const SizedBox.shrink()),');
+  }
+  if (issues.any((i) => i.kind == CompletenessKind.missingPersistence)) {
+    // l10n:content — مطالبة مزوّد
+    b.writeln('أصلح الحفظ المحلي بالمخزن المشروط بالضبط: أنشئ '
+        'lib/storage/app_store.dart بسطر export مشروط على dart.library.io، '
+        'وlib/storage/app_store_io.dart بواجهة AppStore.load/save وحفظ JSON '
+        'في studio_store الدائم، وlib/storage/app_store_stub.dart بنفس الواجهة '
+        'وبلا dart:io. لا تستورد dart:io ولا app_store_io.dart من أي شاشة، '
+        'ولا تحفظ نهائيًّا في Directory.systemTemp. حمّل بـAppStore.load عند '
+        'البدء، واحفظ بـAppStore.save فورًا بعد كل إضافة أو تعديل أو حذف أو '
+        'نتيجة أو إعداد.');
   }
   // l10n:content
   b.writeln('استبدل كل مكان فارغ بتنفيذ حقيقي يعمل بلا خدمة خارجية: '

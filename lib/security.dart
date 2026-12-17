@@ -41,6 +41,8 @@ String redactSecrets(String text, {Iterable<String> secrets = const []}) {
   out = out.replaceAll(RegExp(r'\b(?:sk|rk|pk)-[A-Za-z0-9_\-]{12,}'), '•••');
   out = out.replaceAll(RegExp(r'\bAIza[0-9A-Za-z_\-]{20,}'), '•••');
   out = out.replaceAll(RegExp(r'\bgh[pousr]_[A-Za-z0-9]{20,}'), '•••');
+  out = out.replaceAll(RegExp(r'\bgithub_pat_[A-Za-z0-9_]{20,}'), '•••');
+  out = out.replaceAll(RegExp(r'\bgsk_[A-Za-z0-9]{20,}'), '•••');
   out = out.replaceAll(RegExp(r'\bxox[baprs]-[A-Za-z0-9\-]{10,}'), '•••');
   out = out.replaceAll(
       RegExp(r'\b[Bb]earer\s+[A-Za-z0-9._\-]{12,}'), 'Bearer •••');

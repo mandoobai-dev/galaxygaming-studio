@@ -24,6 +24,11 @@ String apkFileName(String url) {
   return name.toLowerCase().endsWith('.apk') ? name : 'game-studio.apk';
 }
 
+/// لا يُرسل توكن GitHub إلا إلى مضيفي GitHub أنفسهما.
+bool shouldSendToken(Uri uri) =>
+    uri.scheme == 'https' &&
+    (uri.host == 'api.github.com' || uri.host == 'github.com');
+
 Future<Uint8List?> defaultApkFetcher(String url, String token) async {
   final uri = Uri.tryParse(url);
   if (uri == null || uri.scheme != 'https') {
@@ -32,7 +37,7 @@ Future<Uint8List?> defaultApkFetcher(String url, String token) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 25);
   try {
     final req = await client.getUrl(uri);
-    if (token.trim().isNotEmpty) {
+    if (token.trim().isNotEmpty && shouldSendToken(uri)) {
       req.headers.set('Authorization', 'Bearer ${token.trim()}');
     }
     req.headers.set('Accept', 'application/octet-stream');
