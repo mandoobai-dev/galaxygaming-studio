@@ -117,4 +117,65 @@ void main() {
         contains(
             'builder: (context, child) => Directionality(textDirection: TextDirection.rtl,'));
   });
+
+  test('مفاتيح ببادئة games وعربية مع غلاف RTL تمرّ بلا missingRtl', () {
+    final issues = checkCompleteness({
+      'games/game-1/pubspec.yaml': _pubspec,
+      'games/game-1/lib/main.dart':
+          "import 'package:flutter/material.dart';\nvoid main() { runApp(MaterialApp(builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child ?? const SizedBox.shrink()), home: const Scaffold())); }",
+    }, arabicUi: true);
+    expect(
+        issues.where((i) => i.kind == CompletenessKind.missingRtl), isEmpty);
+  });
+
+  test('مفاتيح ببادئة games وعربية بلا غلاف RTL تُمسك بمسار مُطبَّع', () {
+    final issues = checkCompleteness({
+      'games/game-1/pubspec.yaml': _pubspec,
+      'games/game-1/lib/main.dart':
+          "import 'package:flutter/material.dart';\nvoid main() { runApp(const MaterialApp(home: Scaffold())); }",
+    }, arabicUi: true);
+    final missing =
+        issues.where((i) => i.kind == CompletenessKind.missingRtl).toList();
+    expect(missing, hasLength(1));
+    expect(missing.first.where, 'lib/main.dart:1');
+  });
+
+  test('استيراد intl ببادئة games يُبلَّغ بمسار مُطبَّع', () {
+    final issues = checkCompleteness({
+      'games/game-1/pubspec.yaml': _pubspec,
+      'games/game-1/lib/screens/history_screen.dart':
+          "import 'package:flutter/material.dart';\nimport 'package:intl/intl.dart';\nclass HistoryScreen {}",
+    });
+    final unknown =
+        issues.where((i) => i.kind == CompletenessKind.unknownImport).toList();
+    expect(unknown, hasLength(1));
+    expect(unknown.first.where, startsWith('lib/screens/history_screen.dart:'));
+  });
+
+  test('مفاتيح بلا بادئة تبقى كما هي بعد التطبيع', () {
+    final issues = checkCompleteness({
+      'pubspec.yaml': _pubspec,
+      'lib/main.dart':
+          "import 'package:flutter/material.dart';\nvoid main() { runApp(MaterialApp(builder: (context, child) => Directionality(textDirection: TextDirection.rtl, child: child ?? const SizedBox.shrink()), home: const Scaffold())); }",
+    }, arabicUi: true);
+    expect(
+        issues.where((i) => i.kind == CompletenessKind.missingRtl), isEmpty);
+  });
+
+  test('مطالبة إصلاح البرمجة تحمل منع intl وغير البرمجة لا', () {
+    final p = Project(
+      id: 'p',
+      title: 'تسوق',
+      idea: 'قائمة تسوق',
+      createdAt: DateTime.utc(2026, 12, 17),
+      stages: const [],
+      uiLang: 'ar',
+    );
+    final codePrompt =
+        revisionPrompt(departmentById('code')!, p, 'مخرج', 'ملاحظة');
+    expect(codePrompt, contains('package:intl'));
+    final designPrompt =
+        revisionPrompt(departmentById('design')!, p, 'مخرج', 'ملاحظة');
+    expect(designPrompt, isNot(contains('package:intl')));
+  });
 }

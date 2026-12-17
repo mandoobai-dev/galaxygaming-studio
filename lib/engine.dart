@@ -205,8 +205,8 @@ const String importsRule = '''
 الاستيرادات — قاعدة صارمة:
 - المسموح فقط: dart:core وdart:math وdart:convert وdart:async وdart:collection وdart:typed_data،
   وpackage:flutter/… (material وwidgets وservices وfoundation).
-- ممنوع أي package آخر: لا package:path ولا package:provider ولا package:hive ولا غيرها،
-  لأنها غير مذكورة في pubspec.yaml ولن تُبنى.
+- ممنوع أي package آخر: لا package:path ولا package:provider ولا package:hive ولا package:intl ولا غيرها،
+  لأنها غير مذكورة في pubspec.yaml ولن تُبنى. التواريخ والأرقام تُنسَّق يدويًا بكود Dart عادي.
 - إن احتجت وظيفة من حزمة غير مسموحة، نفّذها بنفسك بكود Dart عادي (مسار، تخزين، حالة) بلا حزمة.
 - لا تكتب استيرادًا لملف غير موجود في مخرجك.
 ''';
@@ -715,6 +715,8 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   if (d.id == 'code') {
     b.writeln();
     b.writeln(codeFilesInstruction);
+    b.writeln();
+    b.writeln(importsRule);
     if (p.arabicUi) {
       b.writeln();
       b.writeln(rtlRule);

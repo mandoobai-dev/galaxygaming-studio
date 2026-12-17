@@ -124,9 +124,13 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
   final issues = <CompletenessIssue>[];
   final dart = <String, String>{};
   String pubspec = '';
+  // مفاتيح خطة البناء تحمل بادئة games/<slug>/ — الفحص والملاحظات يتعاملان
+  // مع مسارات lib/ كما كتبها قسم البرمجة، فنزيل البادئة مرة واحدة هنا.
+  final prefix = RegExp(r'^games/[^/]+/');
   for (final e in files.entries) {
-    if (e.key.endsWith('.dart')) dart[e.key] = e.value;
-    if (e.key.endsWith('pubspec.yaml')) pubspec = e.value;
+    final key = e.key.replaceFirst(prefix, '');
+    if (key.endsWith('.dart')) dart[key] = e.value;
+    if (key.endsWith('pubspec.yaml')) pubspec = e.value;
   }
 
   // ١) علامات مكان فارغ
