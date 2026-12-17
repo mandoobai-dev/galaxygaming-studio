@@ -264,6 +264,23 @@ class _ProjectPageState extends State<ProjectPage>
   String _releaseUrl = '';
   String _debugPlayPackUrl = '';
   bool _buildBusy = false;
+
+  /// قفل التنقل أثناء البناء: مغادرة الشاشة كانت تُفقد حالة البناء الجارية
+  /// (الحلقات تتوقف عند unmount). القفل أأمن من حفظ حالة كامل: لا انتقال
+  /// لأي شاشة حتى ينتهي البناء، مع رسالة واضحة عند المحاولة. لا آلية
+  /// إلغاء بناء على GitHub في التطبيق، فلا زر إلغاء وهمي.
+  bool get _buildLocked =>
+      _buildBusy ||
+      _buildPhase == 'analyzing' ||
+      _buildPhase == 'commit' ||
+      _buildPhase == 'queued' ||
+      _buildPhase == 'building';
+
+  void _showBuildLocked() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('البناء جارٍ — انتظر حتى ينتهي حتى لا تضيع حالة البناء.'))));
+  }
   String _lastGateMsg = '';
   bool _packBusy = false;
   String _packMsg = '';
@@ -390,6 +407,7 @@ class _ProjectPageState extends State<ProjectPage>
       });
       return;
     }
+    setState(() => _buildBusy = true);
     var workRepo = gh.workRepoEffective;
     final codeOutput =
         _p.stages.firstWhere((s) => s.deptId == 'code').output;
@@ -459,6 +477,7 @@ class _ProjectPageState extends State<ProjectPage>
     }
     if (!plan.ok) {
       setState(() {
+        _buildBusy = false;
         _buildPhase = 'failed';
         _buildMsg = plan.error;
         _buildLog = '';
@@ -1274,8 +1293,21 @@ class _ProjectPageState extends State<ProjectPage>
         ? null
         : departmentFor(_p.type, runningStage.first.deptId)?.name;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_buildLocked,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _showBuildLocked();
+      },
+      child: Scaffold(
       appBar: AppBar(
+        // زر الرجوع معطّل بصريًا أثناء البناء، والرسالة عند محاولة الخروج.
+        leading: _buildLocked
+            ? IconButton(
+                icon: const Icon(Icons.lock_outline_rounded),
+                tooltip: tr('البناء جارٍ الآن'),
+                onPressed: _showBuildLocked,
+              )
+            : null,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1289,7 +1321,7 @@ class _ProjectPageState extends State<ProjectPage>
                 label: tr('تغيير نوع المشروع'),
                 child: InkWell(
                 borderRadius: BorderRadius.circular(20),
-                onTap: _pickType,
+                onTap: _buildLocked ? null : _pickType,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 36),
                   alignment: Alignment.center,
@@ -1313,7 +1345,7 @@ class _ProjectPageState extends State<ProjectPage>
                 label: tr('الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته'),
                 child: InkWell(
                 borderRadius: BorderRadius.circular(20),
-                onTap: _toggleFallback,
+                onTap: _buildLocked ? null : _toggleFallback,
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 36),
                   alignment: Alignment.center,
@@ -1337,7 +1369,7 @@ class _ProjectPageState extends State<ProjectPage>
         actions: [
           IconButton(
             tooltip: tr('مركز التشغيل'),
-            onPressed: _running
+            onPressed: _running || _buildLocked
                 ? null
                 : () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => RunCenterPage(project: _p))),
@@ -1345,12 +1377,12 @@ class _ProjectPageState extends State<ProjectPage>
           ),
           IconButton(
             tooltip: tr('احفظ المشروع على GitHub'),
-            onPressed: _running ? null : _saveToGitHub,
+            onPressed: _running || _buildLocked ? null : _saveToGitHub,
             icon: const Icon(Icons.cloud_upload_outlined),
           ),
           IconButton(
             tooltip: tr('أعِد من البداية'),
-            onPressed: _running ? null : _reset,
+            onPressed: _running || _buildLocked ? null : _reset,
             icon: const Icon(Icons.restart_alt_rounded),
           ),
         ],
@@ -1412,10 +1444,43 @@ class _ProjectPageState extends State<ProjectPage>
           const SizedBox(height: 12),
           _ProjectTabs(
             tab: _tab,
-            codeAvailable: _codeOutput.isNotEmpty,
-            onTab: (i) => setState(() => _tab = i),
+            codeAvailable: _codeOutput.isNotEmpty && !_buildLocked,
+            onTab: (i) {
+              if (_buildLocked) {
+                _showBuildLocked();
+                return;
+              }
+              setState(() => _tab = i);
+            },
             onCode: _openCodeViewer,
           ),
+          if (_buildLocked) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: kAccent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: kAccent.withValues(alpha: 0.45)),
+              ),
+              child: Row(children: [
+                const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _buildMsg.isEmpty
+                        ? tr('البناء جارٍ الآن')
+                        : '${tr('البناء جارٍ الآن')} — $_buildMsg',
+                    style: const TextStyle(fontSize: 12.5, height: 1.5),
+                  ),
+                ),
+                const Icon(Icons.lock_outline_rounded, size: 16, color: kAccent),
+              ]),
+            ),
+          ],
           const SizedBox(height: 14),
           if (_tab == 0) ...[
           _BlueprintCard(
@@ -1557,7 +1622,7 @@ class _ProjectPageState extends State<ProjectPage>
             repoName: app.settings.github.workRepoEffective,
             notice: _repoNotice,
             onBuild: _runBuild,
-            onOpenRunCenter: _running
+            onOpenRunCenter: _running || _buildLocked
                 ? null
                 : () => Navigator.of(context).push(MaterialPageRoute(
                     builder: (_) => RunCenterPage(project: _p))),
@@ -1724,6 +1789,7 @@ class _ProjectPageState extends State<ProjectPage>
           ],
           ],
         ],
+      ),
       ),
     );
   }

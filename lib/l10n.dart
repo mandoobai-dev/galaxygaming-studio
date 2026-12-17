@@ -77,6 +77,8 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'البناء جارٍ — انتظر حتى ينتهي حتى لا تضيع حالة البناء.': 'Build in progress — please wait until it finishes so the build state is not lost.',
+  'البناء جارٍ الآن': 'Build in progress',
   'ابحث في مشاريعك': 'Search your projects',
   'لا مشروع يطابق البحث': 'No project matches the search',
   'إعادة تسمية': 'Rename',

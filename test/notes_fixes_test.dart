@@ -1,0 +1,245 @@
+// إصلاحات ملاحظات إبراهيم 2026-12-17 (studio-69):
+// ١) «عن الاستوديو» تتبدل مع لغة التطبيق، ٢) قفل تنقل أثناء البناء،
+// ٣) مرادفات شاشات المخطط («قصة القمر»)، ٤) طلب إصلاح نقطة واحدة بسقف،
+// ٥) الثيم المعتمد مستعمل فعلًا لا مستورد فقط.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:game_studio/blueprint.dart';
+import 'package:game_studio/engine.dart';
+import 'package:game_studio/l10n.dart';
+import 'package:game_studio/main.dart';
+import 'package:game_studio/model.dart';
+import 'package:game_studio/store.dart';
+import 'package:game_studio/stubs.dart';
+import 'package:game_studio/theme.dart';
+import 'package:game_studio/ui/project_page.dart';
+
+const _pubspec = '''
+name: studio_game
+dependencies:
+  flutter:
+    sdk: flutter
+''';
+
+Future<AppState> _state() async {
+  SharedPreferences.setMockInitialValues({});
+  final s = AppState(StudioStore());
+  await s.load();
+  s.onboarded = true;
+  s.projects = [Project.create('قصة القمر', 'لعبة قفز')];
+  return s;
+}
+
+Widget _shellApp(AppState state) => AppScope(
+      state: state,
+      child: AnimatedBuilder(
+        animation: state,
+        builder: (context, _) {
+          appLanguage = state.settings.language;
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            locale: Locale(appLanguage),
+            theme: studioTheme(),
+            builder: (context, child) => Directionality(
+              textDirection:
+                  appLanguage == 'en' ? TextDirection.ltr : TextDirection.rtl,
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: const Shell(),
+          );
+        },
+      ),
+    );
+
+void main() {
+  tearDown(() => appLanguage = 'ar');
+
+  testWidgets('عن الاستوديو تتحول للإنجليزية عند تبديل لغة التطبيق',
+      (tester) async {
+    tester.view.physicalSize = const Size(420, 1100);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final state = await _state();
+    await tester.pumpWidget(_shellApp(state));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('عن الاستوديو').last);
+    await tester.pumpAndSettle();
+    expect(find.text('عن الاستوديو'), findsWidgets);
+    expect(find.text('الحدود'), findsWidgets);
+
+    // تبديل اللغة كما يفعل زر المفاتيح: حفظ فوري وإشعار.
+    await state.saveSettings(state.settings.copyWith(language: 'en'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('About the studio'), findsWidgets);
+    expect(find.text('Limits'), findsWidgets);
+    expect(find.text('Asset library and licenses'), findsWidgets);
+    expect(find.text('The agent does it'), findsWidgets);
+    expect(find.text('عن الاستوديو'), findsNothing);
+    expect(find.text('الحدود'), findsNothing);
+  });
+
+  testWidgets('أثناء البناء التنقل مقفل مع رسالة واضحة', (tester) async {
+    tester.view.physicalSize = const Size(420, 1100);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final state = await _state();
+    await tester.pumpWidget(AppScope(
+      state: state,
+      child: MaterialApp(
+        theme: studioTheme(),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: ProjectPage(
+            project: state.projects.first,
+            debugPhase: 'building',
+            debugMsg: 'التشغيل رقم 70 يبني الآن…',
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+
+    final pop = tester.widget<PopScope>(find.byType(PopScope).first);
+    expect(pop.canPop, isFalse);
+    expect(find.byIcon(Icons.lock_outline_rounded), findsWidgets);
+    expect(find.textContaining('البناء جارٍ الآن'), findsWidgets);
+  });
+
+  test('بذرة قصة القمر: القائمة الرئيسية مبنية كقائمة اللعبة في main_menu',
+      () {
+    final issues = checkCompleteness(
+      {
+        'pubspec.yaml': _pubspec,
+        'lib/main.dart': [
+          "import 'package:flutter/material.dart';",
+          "import 'screens/main_menu.dart';",
+          'class App extends StatelessWidget {',
+          '  const App({super.key});',
+          '  @override',
+          '  Widget build(BuildContext c) => const MaterialApp(home: MainMenuScreen());',
+          '}',
+        ].join('\n'),
+        'lib/screens/main_menu.dart': [
+          "import 'package:flutter/material.dart';",
+          'class MainMenuScreen extends StatelessWidget {',
+          '  const MainMenuScreen({super.key});',
+          '  @override',
+          "  Widget build(BuildContext c) => const Scaffold(body: Text('قائمة اللعبة'));",
+          '}',
+        ].join('\n'),
+      },
+      blueprintScreens: const [
+        'القائمة الرئيسية',
+        'شاشة اللعب',
+        'الإعدادات',
+        'المتجر',
+      ],
+    );
+    final missing = issues
+        .where((i) => i.kind == CompletenessKind.missingScreen)
+        .map((i) => i.detail)
+        .toList();
+    expect(missing.where((d) => d.contains('القائمة الرئيسية')), isEmpty,
+        reason: 'مرادف مبني لا يُرفض ظلمًا: $missing');
+    // الشاشات الوهمية فعلًا ما زالت تُمسك.
+    expect(missing.where((d) => d.contains('المتجر')), isNotEmpty,
+        reason: 'متجر بلا أي دليل بناء يُمسك: $missing');
+  });
+
+  test('مرادفات: الشاشة الرئيسية وmain وhome نفس الشاشة', () {
+    for (final title in ['الشاشة الرئيسية', 'القائمة الرئيسية', 'البداية']) {
+      final issues = checkCompleteness(
+        {
+          'pubspec.yaml': _pubspec,
+          'lib/main.dart':
+              "import 'package:flutter/material.dart';\nclass HomePage extends StatelessWidget { const HomePage({super.key}); @override Widget build(BuildContext c) => const Scaffold(body: Text('ابدأ')); }",
+        },
+        blueprintScreens: [title, 'المتجر', 'الإعدادات', 'المساعدة'],
+      );
+      expect(
+        issues.where((i) =>
+            i.kind == CompletenessKind.missingScreen &&
+            i.detail.contains(title)),
+        isEmpty,
+        reason: title,
+      );
+    }
+  });
+
+  test('ملاحظة إصلاح البوابة: نقطة واحدة وبسقف حجم آمن', () {
+    final note = stubRepairNote([
+      for (var i = 0; i < 20; i++)
+        CompletenessIssue(CompletenessKind.placeholder, 'lib/a$i.dart', 1,
+            'نص مكان فارغ ${'طويل ' * 100}'),
+      const CompletenessIssue(CompletenessKind.themeIgnored,
+          'lib/theme/app_theme.dart', 0, 'لا شاشة تستورد ملف السمة'),
+    ]);
+    // الأعلى أولوية وحدها (الثيم)، لا عشرون نقطة.
+    expect(note, contains('AppTheme.theme()'));
+    expect(note, isNot(contains('lib/a0.dart')));
+    expect(note.length, lessThanOrEqualTo(stubRepairNoteMaxChars));
+  });
+
+  test('طلب إصلاح الكود مركّز وبسقف، وبلا بيان وورقة أسلوب', () {
+    final p = Project.create('قصة القمر', 'لعبة قفز')
+        .withStyleSheet('ورقة أسلوب طويلة ' * 500);
+    final prompt = codeRepairPrompt(
+        p, 'كود حالي ' * 5000, '- lib/main.dart نقطة واحدة ${'شرح ' * 500}');
+    expect(prompt.length, lessThanOrEqualTo(codeRepairPromptMaxChars));
+    expect(prompt, contains('نقطة واحدة'));
+    expect(prompt, isNot(contains('ورقة أسلوب طويلة ورقة')));
+  });
+
+  test('الثيم: استيراد بلا استعمال يُمسك، واستعمال AppTheme يمرّ', () {
+    Map<String, String> files(String main) => {
+          'pubspec.yaml': _pubspec,
+          'lib/theme/app_theme.dart':
+              'class AppTheme { static Object theme() => Object(); }',
+          'lib/main.dart': main,
+        };
+    final unused = checkCompleteness(
+      files([
+        "import 'package:flutter/material.dart';",
+        "import 'theme/app_theme.dart';",
+        'class App extends StatelessWidget { const App({super.key}); @override Widget build(BuildContext c) => MaterialApp(theme: ThemeData.light()); }',
+      ].join('\n')),
+      requireTheme: true,
+    );
+    expect(unused.where((i) => i.kind == CompletenessKind.themeIgnored),
+        isNotEmpty);
+
+    final used = checkCompleteness(
+      files([
+        "import 'package:flutter/material.dart';",
+        "import 'theme/app_theme.dart';",
+        'class App extends StatelessWidget { const App({super.key}); @override Widget build(BuildContext c) => MaterialApp(theme: AppTheme.theme()); }',
+      ].join('\n')),
+      requireTheme: true,
+    );
+    expect(used.where((i) => i.kind == CompletenessKind.themeIgnored),
+        isEmpty);
+  });
+
+  test('مطالبة الإصلاح تحمل قاعدة الثيم المعتمد عند اعتماد المخطط', () {
+    const bp = Blueprint(
+      appName: 'قصة القمر',
+      template: 'لعبة',
+      direction: 'داكن هادئ',
+      primary: '#1E90FF',
+      palette: ['#0A1F44'],
+      radius: 16,
+      spacing: 8,
+      screens: [BlueprintScreen(name: 'القائمة الرئيسية', purpose: 'يبدأ')],
+    );
+    final p = Project.create('قصة القمر', 'لعبة قفز')
+        .withBlueprint(bp, approved: true);
+    final prompt = codeRepairPrompt(p, 'void main() {}', '- أصلح الثيم');
+    expect(prompt, contains("import 'theme/app_theme.dart'"));
+    expect(prompt, contains('AppTheme.theme()'));
+    expect(prompt, contains('الاستيراد بلا استعمال مرفوض'));
+  });
+}

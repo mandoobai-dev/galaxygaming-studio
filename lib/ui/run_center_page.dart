@@ -124,6 +124,12 @@ class _RunCenterPageState extends State<RunCenterPage> {
 
   bool get _busy => _running || _building;
 
+  void _showBuildLocked() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('البناء جارٍ — انتظر حتى ينتهي حتى لا تضيع حالة البناء.'))));
+  }
+
   StageRun _stageOf(String deptId) => _p.stages.firstWhere(
         (s) => s.deptId == deptId,
         orElse: () => StageRun(deptId: deptId),
@@ -484,8 +490,20 @@ class _RunCenterPageState extends State<RunCenterPage> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    return Scaffold(
+    return PopScope(
+      canPop: !_building,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _showBuildLocked();
+      },
+      child: Scaffold(
       appBar: AppBar(
+        leading: _building
+            ? IconButton(
+                icon: const Icon(Icons.lock_outline_rounded),
+                tooltip: tr('البناء جارٍ الآن'),
+                onPressed: _showBuildLocked,
+              )
+            : null,
         title: Text(tr('مركز التشغيل')),
         actions: [
           Padding(
@@ -512,7 +530,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
               stage: _stageOf(d.id),
               config: app.settings.providerFor(d.id),
               demoReason: app.settings.demoReasonFor(d.id),
-              onTap: () => _openDepartment(d.id),
+              onTap: _building ? _showBuildLocked : () => _openDepartment(d.id),
             ),
             const SizedBox(height: 8),
           ],
@@ -562,7 +580,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
           _ResultCard(
             doneCount: _doneCount,
             totalCount: departments.length,
-            onOpenKeys: _needsSetup ? _openKeys : null,
+            onOpenKeys: _needsSetup && !_building ? _openKeys : null,
             phase: _buildPhase,
             message: _buildMsg,
             log: _buildLog,
@@ -592,6 +610,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
             ],
           ),
         ],
+      ),
       ),
     );
   }

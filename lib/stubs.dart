@@ -391,6 +391,9 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
       if (!RegExp(r'''import\s+['"][^'"]*theme/app_theme\.dart['"]''').hasMatch(e.value)) {
         continue;
       }
+      // الاستيراد وحده لا يكفي («قصة القمر»: ملف معتمد لا تستعمله شاشة):
+      // لازم استعمال فعلي لعضو من AppTheme في الملف المستورد نفسه.
+      if (!RegExp(r'\bAppTheme\s*\.').hasMatch(e.value)) continue;
       importers++;
     }
     if (users.isNotEmpty && importers == 0) {
@@ -520,18 +523,31 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
         'محتوى قالب مكرر (أسئلة مرقّمة/خيارات أ ب ج د) — اكتب محتوى حقيقيًا كاملًا داخل الكود'));
   }
 
-  // ١٦) تغطية شاشات المخطط المعتمد: شرطان معًا حتى لا نعاقب التبويبات.
+  // ١٦) تغطية شاشات المخطط المعتمد: شرطان معًا حتى لا نعاقب التبويبات،
+  // وبمرادفات عربية/إنجليزية حتى لا تُرفض شاشة مبنية باسم مرادف
+  // («قصة القمر»: المخطط «القائمة الرئيسية» والواجهة «قائمة اللعبة»
+  // في lib/screens/main_menu.dart — نفس الشاشة).
   if (blueprintScreens.isNotEmpty) {
     final screenClasses =
         RegExp(r'class\s+\w+(Screen|Page)\b').allMatches(allCode).length;
     final scaffolds = RegExp(r'Scaffold\s*\(').allMatches(allCode).length;
     final built = screenClasses > scaffolds ? screenClasses : scaffolds;
+    // دليل البناء: نص الكود + مسارات الملفات + أسماء الأصناف مفككة.
+    final evidence = StringBuffer(_normalizeScreenText(allCode));
+    for (final e in dart.entries) {
+      evidence.write(' ${_normalizeScreenText(e.key.replaceAll(RegExp(r'[/_\-.]'), ' '))}');
+      for (final m in RegExp(r'class\s+([A-Za-z0-9_]+)').allMatches(e.value)) {
+        evidence.write(
+            ' ${_normalizeScreenText(m.group(1)!.replaceAllMapped(RegExp(r'(?<=[a-z0-9])(?=[A-Z])'), (_) => ' '))}');
+      }
+    }
+    final evidenceText = evidence.toString();
+    final evidenceConcepts = _screenConceptsOf(evidenceText);
     for (final name in blueprintScreens) {
-      final words = name.split(RegExp(r'\s+')).where((w) => w.length >= 3);
-      final longest = words.isEmpty
-          ? name
-          : words.reduce((a, b) => a.length >= b.length ? a : b);
-      if (!allCode.contains(longest) && built < blueprintScreens.length - 1) {
+      if (_blueprintScreenCovered(name, evidenceText, evidenceConcepts)) {
+        continue;
+      }
+      if (built < blueprintScreens.length - 1) {
         issues.add(CompletenessIssue(
             CompletenessKind.missingScreen, 'lib/main.dart', 1,
             // l10n:content
@@ -545,6 +561,92 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
 
 
 
+
+/// تطبيع نص شاشة للمقارنة: تشكيل وهمزات وتاء مربوطة وألف مقصورة و«ال» التعريف.
+String _normalizeScreenText(String s) {
+  var out = s.toLowerCase();
+  out = out.replaceAll(RegExp(r'[\u064B-\u0652\u0640]'), '');
+  out = out
+      .replaceAll('إ', 'ا')
+      .replaceAll('أ', 'ا')
+      .replaceAll('آ', 'ا')
+      .replaceAll('ة', 'ه')
+      .replaceAll('ى', 'ي')
+      .replaceAll('ؤ', 'و')
+      .replaceAll('ئ', 'ي');
+  return out;
+}
+
+String _screenToken(String w) {
+  var t = _normalizeScreenText(w).trim();
+  if (t.startsWith('ال') && t.length > 4) t = t.substring(2);
+  return t;
+}
+
+/// مرادفات شاشات شائعة: كلمة واحدة تكفي لاعتبار الشاشة نفسها مبنية.
+const Map<String, Set<String>> _screenSynonyms = {
+  'home': {'رئيسيه', 'قائمه', 'بدايه', 'افتتاحيه', 'home', 'main', 'menu', 'start', 'landing'},
+  'settings': {'اعدادات', 'ضبط', 'خيارات', 'settings', 'options', 'preferences'},
+  'game': {'لعب', 'مباراه', 'game', 'play', 'gameplay'},
+  'levels': {'مراحل', 'مستويات', 'خرائط', 'levels', 'stages', 'worlds'},
+  'shop': {'متجر', 'دكان', 'شراء', 'shop', 'store', 'market'},
+  'profile': {'ملف', 'حساب', 'شخصي', 'profile', 'account'},
+  'stats': {'احصائيات', 'نتائج', 'تقدم', 'انجازات', 'stats', 'results', 'progress', 'achievements'},
+  'help': {'مساعده', 'تعليمات', 'شرح', 'help', 'tutorial', 'instructions'},
+  'pause': {'ايقاف', 'توقف', 'pause', 'paused'},
+  'win': {'فوز', 'انتصار', 'win', 'victory', 'complete', 'finish'},
+  'lose': {'خساره', 'هزيمه', 'lose', 'gameover', 'defeat'},
+  'list': {'عناصر', 'list', 'items'},
+  'add': {'اضافه', 'add', 'new', 'create'},
+  'detail': {'تفاصيل', 'detail', 'details', 'view'},
+  'search': {'بحث', 'search', 'find'},
+  'summary': {'ملخص', 'اجمالي', 'summary', 'total'},
+  'history': {'سجل', 'history', 'log'},
+  'cart': {'سله', 'عربه', 'cart', 'basket'},
+  'favorites': {'مفضله', 'favorites', 'favourites'},
+  'about': {'حول', 'about', 'info'},
+};
+
+const Set<String> _screenStopWords = {
+  'شاشه', 'صفحه', 'screen', 'page', 'ال', 'في', 'من', 'الي',
+};
+
+Set<String> _screenConceptsOf(String normalizedText) {
+  final concepts = <String>{};
+  final tokens = normalizedText
+      .split(RegExp(r'[^\u0600-\u06FFa-z0-9]+'))
+      .map(_screenToken)
+      .where((w) => w.isNotEmpty)
+      .toSet();
+  for (final e in _screenSynonyms.entries) {
+    if (e.value.map(_screenToken).any(tokens.contains)) concepts.add(e.key);
+  }
+  return concepts;
+}
+
+bool _blueprintScreenCovered(
+    String name, String evidenceText, Set<String> evidenceConcepts) {
+  final normalizedName = _normalizeScreenText(name);
+  if (normalizedName.isNotEmpty && evidenceText.contains(normalizedName)) {
+    return true;
+  }
+  final tokens = name
+      .split(RegExp(r'[^\u0600-\u06FFA-Za-z0-9]+'))
+      .map(_screenToken)
+      .where((w) => w.length >= 3 && !_screenStopWords.contains(w))
+      .toList();
+  if (tokens.isEmpty) return true;
+  // مرادف واحد معروف يكفي: «القائمة الرئيسية» و«قائمة اللعبة» وmain_menu
+  // كلها مفهوم home. أما شاشة بمفهوم غائب فعلًا (متجر بلا أي دليل) فتُمسك.
+  final nameConcepts = _screenConceptsOf(normalizedName);
+  if (nameConcepts.any(evidenceConcepts.contains)) return true;
+  // أو كل كلمات الاسم الدالة ظاهرة في الكود/المسارات/الأصناف.
+  final evidenceTokens = evidenceText
+      .split(RegExp(r'[^\u0600-\u06FFa-z0-9]+'))
+      .map(_screenToken)
+      .toSet();
+  return tokens.every(evidenceTokens.contains);
+}
 
 List<String> _plannedScreens(String design) {
   final out = <String>[];
@@ -584,11 +686,16 @@ Set<String> _pubspecDeps(String pubspec) {
   return deps;
 }
 
-/// ملاحظة إصلاح تُرسل إلى قسم البرمجة كما هي.
+/// سقف ملاحظة إصلاح البوابة: نقطة واحدة مركّزة، لا قائمة طويلة ترفضها
+/// حدود المزوّد («الطلب أكبر من المسموح» في «قصة القمر»).
+const int stubRepairNoteMaxChars = 1200;
+
+/// ملاحظة إصلاح تُرسل إلى قسم البرمجة كما هي: **نقطة واحدة فقط** في كل
+/// مرة (الأعلى أولوية)، وتوجيهها الخاص وحده، وبسقف حجم آمن. البوابة
+/// تعيد الفحص بعد الإصلاح فتأتي النقطة التالية في طلب صغير آخر، بدل
+/// طلب واحد كبير يُرفض كله.
 String stubRepairNote(List<CompletenessIssue> issues) {
-  final b = StringBuffer();
-  // l10n:content — مطالبة مزوّد
-  b.writeln('كودك يحتوي نواقص، والمشروع لا يُقبل بها:');
+  if (issues.isEmpty) return '';
   int priority(CompletenessKind k) => switch (k) {
         CompletenessKind.unknownImport ||
         CompletenessKind.nonAsciiIdentifier =>
@@ -607,33 +714,62 @@ String stubRepairNote(List<CompletenessIssue> issues) {
       };
   final ordered = [...issues]
     ..sort((a, b) => priority(a.kind).compareTo(priority(b.kind)));
-  for (final i in ordered.take(12)) {
-    b.writeln('- ${i.where} ${i.detail}');
+  final issue = ordered.first;
+  final b = StringBuffer();
+  // l10n:content — مطالبة مزوّد
+  b.writeln('أصلح هذه النقطة الواحدة فقط، ولا تغيّر شيئًا آخر:');
+  final detail = issue.detail.length > 300
+      ? '${issue.detail.substring(0, 300)}…'
+      : issue.detail;
+  b.writeln('- ${issue.where} $detail');
+  switch (issue.kind) {
+    case CompletenessKind.missingRtl:
+      // l10n:content — مطالبة مزوّد
+      b.writeln('أضف اتجاه RTL إلى MaterialApp في lib/main.dart بهذا الشكل بالضبط: '
+          'builder: (context, child) => Directionality(textDirection: TextDirection.rtl, '
+          'child: child ?? const SizedBox.shrink()),');
+    case CompletenessKind.missingPersistence:
+      // l10n:content — مطالبة مزوّد
+      b.writeln('أصلح الحفظ المحلي بالمخزن المشروط بالضبط: أنشئ '
+          'lib/storage/app_store.dart بسطر export مشروط على dart.library.io، '
+          'وlib/storage/app_store_io.dart بواجهة AppStore.load/save وحفظ JSON '
+          'في studio_store الدائم، وlib/storage/app_store_stub.dart بنفس الواجهة '
+          'وبلا dart:io. لا تستورد dart:io ولا app_store_io.dart من أي شاشة، '
+          'ولا تحفظ نهائيًّا في Directory.systemTemp. حمّل بـAppStore.load عند '
+          'البدء، واحفظ بـAppStore.save فورًا بعد كل إضافة أو تعديل أو حذف أو '
+          'نتيجة أو إعداد.');
+    case CompletenessKind.themeIgnored:
+      // l10n:content — مطالبة مزوّد
+      b.writeln('استعمل السمة المعتمدة فعلًا: في lib/main.dart استورد '
+          "'theme/app_theme.dart' (ومن الشاشات '../theme/app_theme.dart') "
+          'وضع theme: AppTheme.theme() في MaterialApp، واستعمل أعضاء '
+          'AppTheme المعلنة (primary/color0..3/radius/gap) بدل ألوان من عندك. '
+          'لا تنشئ ملف سمة ثانيًا ولا تعدّل lib/theme/app_theme.dart نفسه.');
+    case CompletenessKind.duplicateTheme:
+      // l10n:content — مطالبة مزوّد
+      b.writeln('احذف ملف السمة الثاني الذي عرّفت فيه AppTheme، واستورد '
+          'theme/app_theme.dart المولَّد من المخطط واستعمل AppTheme.theme() '
+          'في MaterialApp. لا تعدّل lib/theme/app_theme.dart نفسه.');
+    case CompletenessKind.missingScreen:
+      // l10n:content — مطالبة مزوّد
+      b.writeln('ابنِ هذه الشاشة وحدها تنفيذًا حقيقيًا يعمل بلا خدمة خارجية، '
+          'واربطها بالتنقل من الشاشة الرئيسية، واجعل عنوانها الظاهر مطابقًا '
+          'لاسمها في المخطط المعتمد.');
+    case CompletenessKind.placeholder ||
+          CompletenessKind.placeholderContent ||
+          CompletenessKind.emptyBody:
+      // l10n:content — مطالبة مزوّد
+      b.writeln('استبدل هذا المكان الفارغ وحده بتنفيذ حقيقي يعمل بلا خدمة '
+          'خارجية: بيانات محلية حقيقية، أو رسم فعلي، أو شاشة تقول للمستخدم '
+          'بصراحة ما تحتاجه الفكرة. لا تكتب placeholder ولا TODO ولا «قريبًا».');
+    default:
+      // l10n:content — مطالبة مزوّد
+      b.writeln('نفّذ الإصلاح في الملف المذكور بالضبط، وأعد إخراج الملفات كاملة.');
   }
-  if (issues.any((i) => i.kind == CompletenessKind.missingRtl)) {
-    // l10n:content — مطالبة مزوّد
-    b.writeln('أضف اتجاه RTL إلى MaterialApp في lib/main.dart بهذا الشكل بالضبط: '
-        'builder: (context, child) => Directionality(textDirection: TextDirection.rtl, '
-        'child: child ?? const SizedBox.shrink()),');
-  }
-  if (issues.any((i) => i.kind == CompletenessKind.missingPersistence)) {
-    // l10n:content — مطالبة مزوّد
-    b.writeln('أصلح الحفظ المحلي بالمخزن المشروط بالضبط: أنشئ '
-        'lib/storage/app_store.dart بسطر export مشروط على dart.library.io، '
-        'وlib/storage/app_store_io.dart بواجهة AppStore.load/save وحفظ JSON '
-        'في studio_store الدائم، وlib/storage/app_store_stub.dart بنفس الواجهة '
-        'وبلا dart:io. لا تستورد dart:io ولا app_store_io.dart من أي شاشة، '
-        'ولا تحفظ نهائيًّا في Directory.systemTemp. حمّل بـAppStore.load عند '
-        'البدء، واحفظ بـAppStore.save فورًا بعد كل إضافة أو تعديل أو حذف أو '
-        'نتيجة أو إعداد.');
-  }
-  // l10n:content
-  b.writeln('استبدل كل مكان فارغ بتنفيذ حقيقي يعمل بلا خدمة خارجية: '
-      'بيانات محلية حقيقية داخل التطبيق، أو رسم فعلي، أو شاشة تقول للمستخدم '
-      'بصراحة ما تحتاجه الفكرة وما لا يستطيع التطبيق فعله الآن. '
-      'ولا تكتب كلمة placeholder ولا TODO ولا «قريبًا» ولا تترك حاوية بلا محتوى، '
-      'ولا تُعلن بيانات حية بلا شبكة، ولا تحفظ إعدادات لا يقرأها أحد.');
-  return b.toString();
+  final note = b.toString();
+  return note.length <= stubRepairNoteMaxChars
+      ? note
+      : note.substring(0, stubRepairNoteMaxChars);
 }
 
 /// الرسالة الصريحة للمستخدم: تقول ما الناقص بالضبط، لا «نجح».

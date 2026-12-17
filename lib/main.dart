@@ -92,7 +92,11 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _tab = 0;
 
-  static const _pages = [HomePage(), SettingsPage(), AboutPage()];
+  // الصفحات ليست const عمدًا: اللغة تُقرأ من متغيّر عام (tr)، ولو كانت
+  // الصفحة const لما أُعيد بناؤها عند تبديل اللغة وبقيت «عن الاستوديو»
+  // عربية. مثيلات جديدة كل بناء تُبقي الحالة (نفس النوع بلا مفتاح)
+  // وتعيد رسم النصوص باللغة الحالية.
+  List<Widget> get _pages => [HomePage(), SettingsPage(), AboutPage()];
 
   @override
   Widget build(BuildContext context) {

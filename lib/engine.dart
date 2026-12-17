@@ -848,6 +848,73 @@ String reviewNotesPrompt(Project p, {int shots = 0, bool seesShots = false}) {
   return b.toString();
 }
 
+/// قاعدة السمة المعتمدة: استيراد واستعمال فعلي، لا ملف ثانٍ ولا ألوان مخترعة.
+/// تُعطى في التوليد وفي الإصلاح معًا — غيابها عن الإصلاح كان يترك الثيم
+/// المعتمد غير مستعمل («قصة القمر»).
+String themeRule(Project p) {
+  final b = StringBuffer();
+  // l10n:content — مطالبة مزوّد
+  b.writeln('السمة المعتمدة — قاعدة صارمة:');
+  // l10n:content
+  b.writeln("- ملف السمة موجود أصلًا في lib/theme/app_theme.dart ويكتبه الاستوديو من المخطط؛ لا تنشئه ولا تعدّله ولا تكتب ملف سمة ثانيًا باسم AppTheme.");
+  // l10n:content
+  b.writeln("- في lib/main.dart استورد 'theme/app_theme.dart' وضع theme: AppTheme.theme() في MaterialApp؛ الاستيراد بلا استعمال مرفوض في فحص الاكتمال.");
+  // l10n:content
+  b.writeln("- من الشاشات استورد '../theme/app_theme.dart' واستعمل AppTheme.primary وAppTheme.color0..color3 وAppTheme.radius وAppTheme.gap بدل ألوان وأنصاف أقطار من عندك.");
+  if (p.blueprint != null) {
+    // l10n:content
+    b.writeln('هذه واجهة الملف بالحرف، وما عداها غير موجود:');
+    b.writeln(p.blueprint!.themeInterface());
+  }
+  return b.toString().trimRight();
+}
+
+/// سقف طلب إصلاح الكود كاملًا (المطالبة كلها): طلب صغير مركّز لا يرفضه
+/// حدّ المزوّد. كان طلب الإصلاح يحمل ورقة أسلوب وبيانًا وتوجيهًا وقواعد
+/// كاملة فجاء «الطلب أكبر من المسموح» ولم يُصلح شيء.
+const int codeRepairPromptMaxChars = 9000;
+
+/// مطالبة إصلاح كود مركّزة: نقطة واحدة، بلا ورقة أسلوب ولا بيان مشترك،
+/// والقواعد التي تمسّ النقطة فقط، ومخرج حالي مقصوص ليناسب السقف.
+String codeRepairPrompt(Project p, String ownOutput, String notes) {
+  final head = StringBuffer();
+  // l10n:content — مطالبة مزوّد
+  head.writeln('المشروع: ${_clip(p.title, 120)}');
+  // l10n:content
+  head.writeln('أصلح النقطة التالية فقط في كودك، وأعد إخراج الملفات كاملة بنفس صيغة المسارات. لا تعلّق ولا تكتب مقدمة.');
+  head.writeln(_clip(notes.trim(), 1500));
+  head.writeln();
+  head.writeln(codeFilesInstruction);
+  head.writeln();
+  head.writeln(importsRule);
+  if (p.arabicUi) {
+    head.writeln();
+    head.writeln(rtlRule);
+  }
+  if (p.blueprint != null && p.blueprintApproved) {
+    head.writeln();
+    head.writeln(themeRule(p));
+  }
+  // قاعدة الحفظ طويلة: لا تُحمل إلا إذا كانت النقطة عنها أو الكود يستعملها.
+  if (notes.contains('AppStore') ||
+      notes.contains('app_store') ||
+      ownOutput.contains('AppStore')) {
+    if (projectNeedsPersistence(p)) {
+      head.writeln();
+      head.writeln(persistenceRule);
+    }
+  }
+  // l10n:content
+  const marker = '\nشغلك الحالي:\n';
+  final budget =
+      codeRepairPromptMaxChars - head.length - marker.length - 32;
+  final clipped = _clip(ownOutput, budget < 800 ? 800 : budget);
+  final out = '$head$marker$clipped';
+  return out.length <= codeRepairPromptMaxChars
+      ? out
+      : out.substring(0, codeRepairPromptMaxChars);
+}
+
 /// مطالبة القسم: يراجع شغله هو، على ملاحظاته هو بس.
 String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
   final b = StringBuffer();
@@ -896,6 +963,10 @@ String revisionPrompt(Department d, Project p, String ownOutput, String notes) {
     if (projectNeedsPersistence(p)) {
       b.writeln();
       b.writeln(persistenceRule);
+    }
+    if (p.blueprint != null && p.blueprintApproved) {
+      b.writeln();
+      b.writeln(themeRule(p));
     }
   }
   // l10n:content
@@ -1037,7 +1108,7 @@ String failurePrompt(String log) {
 const int autoFixMaxPasses = 4;
 
 /// ميزانية إصلاح البوابة وحدها، حتى لا تجوّع إصلاحات analyze.
-const int gateFixMaxPasses = 2;
+const int gateFixMaxPasses = 4; // كل محاولة نقطة واحدة صغيرة، فالميزانية أوسع
 
 /// هل نجرّب إصلاحًا آخر؟ [passes] عدد المحاولات التي جرت، و[note] ملاحظة المحلّل.
 bool shouldAutoFixAgain(int passes, String note) =>
@@ -1150,7 +1221,7 @@ String analyzeNoteFromLog(String log) {
     }
     if (where == null) continue;
     errors.add('- ${[where, ...rest].join(' — ')}');
-    if (errors.length >= 12) break;
+    if (errors.length >= 3) break; // طلب إصلاح مركّز: أول ثلاث نقاط فقط
   }
   if (errors.isEmpty) return '';
   final b = StringBuffer();
@@ -1353,7 +1424,9 @@ class StudioEngine {
     try {
       final res = await completeWithChain(
           transport, cfg, dept.systemPrompt,
-          revisionPrompt(dept, p, existing.output, notes),
+          deptId == 'code'
+              ? codeRepairPrompt(p, existing.output, notes)
+              : revisionPrompt(dept, p, existing.output, notes),
           wait: wait, chain: settings.fallbackChain);
       if (!res.complete) {
         throw ApiException(tr('انقطع رد المزوّد ولم يكتمل — بقي الكود السابق كما هو.'));
