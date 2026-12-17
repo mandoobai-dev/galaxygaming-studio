@@ -35,6 +35,9 @@ jobs:
           cp "$RUNNER_TEMP/flagship-shell/.metadata" flagship-demo/.metadata
           # اسم ظاهر عربي للعبة العرض
           sed -i 's/android:label="[^"]*"/android:label="قفزة النجم"/' flagship-demo/android/app/src/main/AndroidManifest.xml
+          # أمان سريع: لا نسخ احتياطي لبيانات العرض
+          sed -i 's/<application/<application android:allowBackup="false"/' flagship-demo/android/app/src/main/AndroidManifest.xml
+          grep -n 'allowBackup' flagship-demo/android/app/src/main/AndroidManifest.xml
           grep -n 'android:label' flagship-demo/android/app/src/main/AndroidManifest.xml
       - name: Analyze and test the template
         working-directory: flagship-demo

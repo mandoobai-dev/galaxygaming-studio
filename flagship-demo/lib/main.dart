@@ -83,7 +83,8 @@ class Plat {
 }
 
 class Saw {
-  const Saw(this.x, this.y, {this.moveRange = 0, this.moveSpeed = 0, this.vertical = false});
+  const Saw(this.x, this.y,
+      {this.moveRange = 0, this.moveSpeed = 0, this.vertical = false});
   final double x;
   final double y;
   final double moveRange;
@@ -179,11 +180,16 @@ final List<LevelDef> kLevels = <LevelDef>[
       Plat(1470, 240, 230, 24),
     ],
     coins: <Offset>[
-      Offset(540, 346), Offset(600, 346),
-      Offset(780, 282), Offset(840, 282),
-      Offset(1020, 346), Offset(1080, 346),
-      Offset(1280, 410), Offset(1340, 410),
-      Offset(1520, 190), Offset(1580, 190),
+      Offset(540, 346),
+      Offset(600, 346),
+      Offset(780, 282),
+      Offset(840, 282),
+      Offset(1020, 346),
+      Offset(1080, 346),
+      Offset(1280, 410),
+      Offset(1340, 410),
+      Offset(1520, 190),
+      Offset(1580, 190),
     ],
     springs: <Offset>[Offset(1380, 460)],
     spikes: <Rect>[Rect.fromLTWH(430, 514, 740, 26)],
@@ -202,10 +208,15 @@ final List<LevelDef> kLevels = <LevelDef>[
       Plat(1460, 460, 340, 80),
     ],
     coins: <Offset>[
-      Offset(560, 360), Offset(640, 340), Offset(720, 360),
-      Offset(800, 360), Offset(880, 380),
-      Offset(1120, 410), Offset(1180, 410),
-      Offset(1400, 380), Offset(1540, 410),
+      Offset(560, 360),
+      Offset(640, 340),
+      Offset(720, 360),
+      Offset(800, 360),
+      Offset(880, 380),
+      Offset(1120, 410),
+      Offset(1180, 410),
+      Offset(1400, 380),
+      Offset(1540, 410),
     ],
     saws: <Saw>[Saw(1240, 404, moveRange: 70, moveSpeed: 0.35)],
     spikes: <Rect>[Rect.fromLTWH(470, 514, 540, 26)],
@@ -226,9 +237,13 @@ final List<LevelDef> kLevels = <LevelDef>[
     ],
     coins: <Offset>[
       Offset(610, 380),
-      Offset(800, 302), Offset(850, 302), Offset(900, 302),
+      Offset(800, 302),
+      Offset(850, 302),
+      Offset(900, 302),
       Offset(1230, 380),
-      Offset(1460, 302), Offset(1510, 302), Offset(1560, 302),
+      Offset(1460, 302),
+      Offset(1510, 302),
+      Offset(1560, 302),
       Offset(1660, 410),
     ],
     enemies: <EnemyDef>[
@@ -236,31 +251,32 @@ final List<LevelDef> kLevels = <LevelDef>[
       EnemyDef(1520, 460, 1360, 1680, speed: 70),
     ],
   ),
-  // ٥ — برج الارتداد: اصعد بالارتداد عن الجدران بين رفوف متناوبة.
+  // ٥ — برج الارتداد: درجات صاعدة متعرجة، كل درجة ضمن مدى قفزة آمنة
+  // (فجوة ≤ ١٠٠ وارتفاع ≤ ٩٦) حتى يثبت البوت إمكان إنهائها آلياً.
   LevelDef(
     name: 'برج الارتداد',
-    hint: 'الجدران صديقتك: ارتدّ عنها واصعد',
+    hint: 'اصعد الدرجات درجة درجة حتى بوابة النجم',
     width: 1200,
-    start: Offset(120, 470),
-    goal: Rect.fromLTWH(980, 78, 64, 92),
+    start: Offset(90, 470),
+    goal: Rect.fromLTWH(1020, 78, 64, 92),
     platforms: <Plat>[
       Plat(0, 500, 1200, 40),
       Plat(0, 0, 36, 540), // جدار أيسر
       Plat(1164, 0, 36, 540), // جدار أيمن
-      Plat(36, 404, 300, 22),
-      Plat(864, 404, 300, 22),
-      Plat(300, 308, 260, 22),
-      Plat(640, 308, 260, 22),
-      Plat(36, 212, 300, 22),
-      Plat(864, 212, 300, 22),
-      Plat(430, 170, 340, 22),
+      Plat(200, 404, 240, 22),
+      Plat(520, 308, 240, 22),
+      Plat(840, 212, 240, 22),
       Plat(920, 170, 244, 22),
     ],
     coins: <Offset>[
-      Offset(180, 354), Offset(1010, 354),
-      Offset(430, 258), Offset(770, 258),
-      Offset(180, 162), Offset(1010, 162),
-      Offset(560, 120), Offset(640, 120),
+      Offset(280, 354),
+      Offset(360, 354),
+      Offset(600, 258),
+      Offset(680, 258),
+      Offset(900, 162),
+      Offset(960, 162),
+      Offset(1040, 120),
+      Offset(1100, 120),
     ],
     spikes: <Rect>[Rect.fromLTWH(520, 474, 160, 26)],
   ),
@@ -280,12 +296,16 @@ final List<LevelDef> kLevels = <LevelDef>[
       Plat(2040, 340, 360, 24),
     ],
     coins: <Offset>[
-      Offset(590, 346), Offset(650, 346),
+      Offset(590, 346),
+      Offset(650, 346),
       Offset(760, 380),
-      Offset(920, 410), Offset(980, 410),
+      Offset(920, 410),
+      Offset(980, 410),
       Offset(1400, 320),
-      Offset(1720, 410), Offset(1780, 410),
-      Offset(2120, 290), Offset(2180, 290),
+      Offset(1720, 410),
+      Offset(1780, 410),
+      Offset(2120, 290),
+      Offset(2180, 290),
     ],
     spikes: <Rect>[
       Rect.fromLTWH(450, 514, 340, 26),
@@ -523,7 +543,8 @@ class GameWorld {
 
     // --- حركة أفقية + ارتداد عن الجدران ---
     double nx = pos.dx + dir * runSpeed * dt;
-    Rect probe = Rect.fromLTWH(nx - heroW / 2, pos.dy - heroH / 2, heroW, heroH);
+    Rect probe =
+        Rect.fromLTWH(nx - heroW / 2, pos.dy - heroH / 2, heroW, heroH);
     for (final Plat p in level.platforms) {
       final Rect r = p.rectAt(time);
       if (!probe.overlaps(r)) continue;
@@ -663,7 +684,10 @@ class GameWorld {
       won = true;
       events.add(GameEvent.win);
       const List<Color> confetti = <Color>[
-        Palette.coin, Palette.scarf, Palette.grass, Palette.spring,
+        Palette.coin,
+        Palette.scarf,
+        Palette.grass,
+        Palette.spring,
         Palette.paper,
       ];
       for (int i = 0; i < 5; i++) {
@@ -671,6 +695,265 @@ class GameWorld {
             size: 4.5, gravity: 520);
       }
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// عقد المحتوى والفحص — القالب لا يقبل محتوى مستحيلاً
+// ---------------------------------------------------------------------------
+
+/// حساب إطار العرض: العالم كامل الارتفاع دائماً داخل الشاشة مهما كان
+/// حجمها أو اتجاهها. في الشاشات الضيقة يُصغَّر العالم ويُوسَّط عمودياً
+/// (letterbox) بدل قصّ نصفه السفلي — إصلاح عيب أبعاد العرض الأول.
+class GameViewport {
+  const GameViewport({
+    required this.scale,
+    required this.viewWidth,
+    required this.offsetY,
+  });
+
+  final double scale;
+  final double viewWidth; // عرض العالم المرئي بوحدات العالم
+  final double offsetY; // إزاحة رسم العالم من أعلى الشاشة (بكسل شاشة)
+
+  static const double minViewWidth = 600;
+
+  static GameViewport compute(Size size) {
+    final double byHeight = size.height / kWorldHeight;
+    final double byWidth = size.width / minViewWidth;
+    final double scale = math.min(byHeight, byWidth);
+    final double renderedHeight = kWorldHeight * scale;
+    return GameViewport(
+      scale: scale,
+      viewWidth: size.width / scale,
+      offsetY: math.max(0.0, (size.height - renderedHeight) / 2),
+    );
+  }
+
+  /// هل العالم كاملاً داخل الشاشة بهذا الإطار؟
+  bool fits(Size size) =>
+      offsetY >= 0 && offsetY + kWorldHeight * scale <= size.height + 0.5;
+}
+
+/// ساعة خطوة ثابتة: الفيزياء تتقدم بخطوات 1/120 ثانية مهما كانت سرعة
+/// تحديث الشاشة (٣٠/٦٠/١٢٠/١٤٤ هرتز)، فلا تتغير اللعبة باختلاف الجهاز.
+class FixedStepClock {
+  static const double step = 1 / 120;
+  double _accumulator = 0;
+
+  /// يعيد عدد خطوات الفيزياء الواجب تنفيذها لهذا الإطار.
+  int advance(double frameSeconds) {
+    final double frame = math.min(frameSeconds, 1 / 20);
+    _accumulator += frame;
+    int steps = 0;
+    while (_accumulator >= step) {
+      _accumulator -= step;
+      steps++;
+    }
+    return steps;
+  }
+}
+
+/// أصوات مسموحة في العقد — أسماء فقط، التنفيذ عند طبقة الواجهة.
+enum SoundPack { none, soft, arcade }
+
+/// محتوى لعبة كامل كما يعبّئه الذكاء الاصطناعي داخل القالب.
+/// كل حقل له مدى آمن يفحصه [ContentValidator] قبل أي بناء.
+class GameContent {
+  const GameContent({
+    required this.title,
+    required this.heroName,
+    required this.difficulty,
+    required this.soundPack,
+    required this.levels,
+  });
+
+  final String title; // ٢–٤٠ محرفاً
+  final String heroName; // ٢–٢٤ محرفاً
+  final int difficulty; // ١–٥
+  final SoundPack soundPack;
+  final List<LevelDef> levels; // ١–١٢ مرحلة
+}
+
+/// المحتوى الافتراضي المدمج مع القالب (عرض «قفزة النجم»).
+final GameContent kDefaultContent = GameContent(
+  title: 'قفزة النجم',
+  heroName: 'النجم الصغير',
+  difficulty: 2,
+  soundPack: SoundPack.soft,
+  levels: kLevels,
+);
+
+class ContentIssue {
+  const ContentIssue(this.code, this.message);
+  final String code;
+  final String message;
+  @override
+  String toString() => '$code: $message';
+}
+
+/// مدقق عقد المحتوى: يرفض المحتوى المستحيل قبل البناء.
+/// حدود القفز مشتقة من فيزياء القالب نفسها مع هامش أمان:
+/// أقصى ارتفاع قفزة ≈ ١٧٠، وأقصى مسافة ≈ ٢٠٠، فالآمن ١٤٠ و١٧٠.
+class ContentValidator {
+  static const double maxSafeRise = 140;
+  static const double maxSafeGap = 170;
+  static const double springRise = 330; // قذفة النابض ≈ ٣٣٠
+
+  static List<ContentIssue> validate(GameContent content) {
+    final List<ContentIssue> issues = <ContentIssue>[];
+    void add(String code, String message) =>
+        issues.add(ContentIssue(code, message));
+
+    if (content.title.trim().length < 2 || content.title.trim().length > 40) {
+      add('title', 'اسم اللعبة يجب أن يكون بين محرفين و٤٠ محرفاً');
+    }
+    if (content.heroName.trim().length < 2 ||
+        content.heroName.trim().length > 24) {
+      add('hero', 'اسم البطل يجب أن يكون بين محرفين و٢٤ محرفاً');
+    }
+    if (content.difficulty < 1 || content.difficulty > 5) {
+      add('difficulty', 'الصعوبة يجب أن تكون بين ١ و٥');
+    }
+    if (content.levels.isEmpty || content.levels.length > 12) {
+      add('levels', 'عدد المراحل يجب أن يكون بين ١ و١٢');
+    }
+    for (int i = 0; i < content.levels.length; i++) {
+      issues.addAll(validateLevel(content.levels[i], i));
+    }
+    return issues;
+  }
+
+  static List<ContentIssue> validateLevel(LevelDef level, int index) {
+    final List<ContentIssue> issues = <ContentIssue>[];
+    final String at = 'المرحلة ${index + 1} «${level.name}»';
+    void add(String code, String message) =>
+        issues.add(ContentIssue(code, '$at: $message'));
+
+    if (level.name.trim().isEmpty || level.name.length > 40) {
+      add('level-name', 'اسم المرحلة فارغ أو أطول من ٤٠ محرفاً');
+    }
+    if (level.width < 900 || level.width > 3200) {
+      add('level-width', 'عرض المرحلة ${level.width} خارج المدى ٩٠٠–٣٢٠٠');
+    }
+    if (level.platforms.length < 2 || level.platforms.length > 40) {
+      add('platforms', 'عدد المنصات خارج المدى ٢–٤٠');
+    }
+    if (level.coins.length > 30) {
+      add('coins', 'عملات أكثر من ٣٠');
+    }
+    bool inside(Offset o) =>
+        o.dx >= 0 && o.dx <= level.width && o.dy >= 0 && o.dy <= kWorldHeight;
+    if (!inside(level.start)) add('start', 'نقطة البداية خارج المرحلة');
+    if (!inside(level.goal.center) || level.goal.right > level.width) {
+      add('goal', 'بوابة النجم خارج المرحلة');
+    }
+    for (final Offset c in level.coins) {
+      if (!inside(c)) add('coin-outside', 'عملة خارج حدود المرحلة عند $c');
+    }
+    for (final Plat p in level.platforms) {
+      if ((p.w < 40 && p.h < 100) || p.w < 24 || p.h < 12) {
+        // الجدران الطويلة مسموحة
+        add('platform-size', 'منصة أصغر من الحد الآمن عند (${p.x}, ${p.y})');
+      }
+      if (p.moveRange < 0 || p.moveRange > 220) {
+        add('platform-move', 'مدى حركة منصة خارج ٠–٢٢٠');
+      }
+      if (p.moveSpeed < 0 || p.moveSpeed > 0.8) {
+        add('platform-speed', 'سرعة منصة خارج ٠–٠٫٨ دورة/ثانية');
+      }
+    }
+    for (final EnemyDef e in level.enemies) {
+      if (e.speed < 20 || e.speed > 130) {
+        add('enemy-speed', 'سرعة حارس خارج ٢٠–١٣٠');
+      }
+      if (e.maxX - e.minX < 60) {
+        add('enemy-patrol', 'مسار دورية حارس أقصر من ٦٠');
+      }
+    }
+    for (final Saw saw in level.saws) {
+      if (saw.moveSpeed < 0 || saw.moveSpeed > 0.9) {
+        add('saw-speed', 'سرعة منشار خارج ٠–٠٫٩ دورة/ثانية');
+      }
+    }
+
+    // قابلية الوصول: رسم منصات، حافة إن أمكن القفز/السقوط/النابض بينها.
+    final List<Rect> rects =
+        level.platforms.map((Plat p) => p.rectAt(0)).toList();
+    // المنصات المتحركة تتسع بمدى حركتها في حساب الوصول.
+    Rect reachRect(int i) {
+      final Plat p = level.platforms[i];
+      final Rect r = rects[i];
+      if (p.moveRange == 0) return r;
+      return p.vertical
+          ? Rect.fromLTRB(
+              r.left, r.top - p.moveRange, r.right, r.bottom + p.moveRange)
+          : Rect.fromLTRB(
+              r.left - p.moveRange, r.top, r.right + p.moveRange, r.bottom);
+    }
+
+    bool canReach(int from, int to) {
+      final Rect a = reachRect(from);
+      final Rect b = reachRect(to);
+      final double gap = b.left > a.right
+          ? b.left - a.right
+          : (a.left > b.right ? a.left - b.right : 0);
+      final double rise = a.top - b.top; // موجب = الهدف أعلى
+      if (gap <= maxSafeGap && rise <= maxSafeRise) return true;
+      // نابض قرب منصة الانطلاق يرفع حد الارتفاع.
+      for (final Offset spring in level.springs) {
+        final bool nearFrom = spring.dx >= a.left - 60 &&
+            spring.dx <= a.right + 60 &&
+            (spring.dy - a.top).abs() < 30;
+        if (nearFrom && gap <= maxSafeGap + 60 && rise <= springRise) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    int? platformUnder(Offset point, double maxDrop) {
+      int? best;
+      double bestDrop = double.infinity;
+      for (int i = 0; i < rects.length; i++) {
+        final Rect r = reachRect(i);
+        if (point.dx < r.left - 20 || point.dx > r.right + 20) continue;
+        final double drop = r.top - point.dy;
+        if (drop >= -60 && drop <= maxDrop && drop < bestDrop) {
+          bestDrop = drop;
+          best = i;
+        }
+      }
+      return best;
+    }
+
+    final int? startPlat = platformUnder(level.start, 160);
+    final int? goalPlat =
+        platformUnder(Offset(level.goal.center.dx, level.goal.bottom), 30);
+    if (startPlat == null) {
+      add('start-platform', 'لا منصة تحت نقطة البداية');
+      return issues;
+    }
+    if (goalPlat == null) {
+      add('goal-platform', 'لا منصة تحت بوابة النجم');
+      return issues;
+    }
+    final Set<int> seen = <int>{startPlat};
+    final List<int> queue = <int>[startPlat];
+    while (queue.isNotEmpty) {
+      final int cur = queue.removeLast();
+      for (int i = 0; i < rects.length; i++) {
+        if (!seen.contains(i) && canReach(cur, i)) {
+          seen.add(i);
+          queue.add(i);
+        }
+      }
+    }
+    if (!seen.contains(goalPlat)) {
+      add('unreachable-goal',
+          'بوابة النجم غير قابلة للوصول: فجوة أو ارتفاع يتجاوز قدرة القفزة');
+    }
+    return issues;
   }
 }
 
@@ -725,8 +1008,13 @@ class Progress {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations(
-      <DeviceOrientation>[DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  // كل الاتجاهات مسموحة: GameViewport يُبقي العالم كاملاً داخل الشاشة
+  // في العمودي والأفقي معاً، فلا حاجة لفرض اتجاه على اللاعب.
+  SystemChrome.setPreferredOrientations(<DeviceOrientation>[
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
+  ]);
   runApp(const StarLeapApp());
 }
 
@@ -769,7 +1057,8 @@ class _StarLeapAppState extends State<StarLeapApp> {
       ),
       home: _progress == null
           ? const Scaffold(
-              body: Center(child: CircularProgressIndicator(color: Palette.coin)))
+              body:
+                  Center(child: CircularProgressIndicator(color: Palette.coin)))
           : HomeScreen(progress: _progress!),
     );
   }
@@ -797,8 +1086,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final int nextLevel =
-        math.min(progress.unlocked - 1, kLevels.length - 1).clamp(0, kLevels.length - 1);
+    final int nextLevel = math
+        .min(progress.unlocked - 1, kLevels.length - 1)
+        .clamp(0, kLevels.length - 1);
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
@@ -812,68 +1102,74 @@ class _HomeScreenState extends State<HomeScreen> {
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints c) {
               final bool wide = c.maxWidth > 640;
-              final Widget header = Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  const CustomPaint(
-                    size: Size(120, 110),
-                    painter: _HeroPortraitPainter(),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'قفزة النجم',
-                    style: TextStyle(
-                      fontSize: 44,
-                      fontWeight: FontWeight.w900,
-                      color: Palette.paper,
+              final Widget header = SingleChildScrollView(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    const CustomPaint(
+                      size: Size(120, 110),
+                      painter: _HeroPortraitPainter(),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'يجري وحده… ولمستك الوحيدة هي القفز',
-                    style: TextStyle(fontSize: 16, color: Palette.muted),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      _Chip(
-                        icon: Icons.star_rounded,
-                        label: '${progress.totalStars} / ${kLevels.length * 3}',
+                    const SizedBox(height: 8),
+                    const Text(
+                      'قفزة النجم',
+                      style: TextStyle(
+                        fontSize: 44,
+                        fontWeight: FontWeight.w900,
+                        color: Palette.paper,
                       ),
-                      const SizedBox(width: 10),
-                      _Chip(
-                        icon: Icons.monetization_on_rounded,
-                        label: '${progress.totalCoins}',
-                      ),
-                      const SizedBox(width: 10),
-                      IconButton.filledTonal(
-                        tooltip: progress.muted ? 'تشغيل الصوت والاهتزاز' : 'كتم الصوت والاهتزاز',
-                        onPressed: () {
-                          setState(() => progress.muted = !progress.muted);
-                          progress.persist();
-                        },
-                        icon: Icon(progress.muted
-                            ? Icons.volume_off_rounded
-                            : Icons.volume_up_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Palette.coin,
-                      foregroundColor: Palette.ink,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 36, vertical: 16),
-                      textStyle: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.w800),
                     ),
-                    onPressed: () => _play(nextLevel),
-                    icon: const Icon(Icons.play_arrow_rounded, size: 28),
-                    label: Text(progress.unlocked > 1 ? 'أكمل اللعب' : 'ابدأ اللعب'),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    const Text(
+                      'يجري وحده… ولمستك الوحيدة هي القفز',
+                      style: TextStyle(fontSize: 16, color: Palette.muted),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        _Chip(
+                          icon: Icons.star_rounded,
+                          label:
+                              '${progress.totalStars} / ${kLevels.length * 3}',
+                        ),
+                        const SizedBox(width: 10),
+                        _Chip(
+                          icon: Icons.monetization_on_rounded,
+                          label: '${progress.totalCoins}',
+                        ),
+                        const SizedBox(width: 10),
+                        IconButton.filledTonal(
+                          tooltip: progress.muted
+                              ? 'تشغيل الصوت والاهتزاز'
+                              : 'كتم الصوت والاهتزاز',
+                          onPressed: () {
+                            setState(() => progress.muted = !progress.muted);
+                            progress.persist();
+                          },
+                          icon: Icon(progress.muted
+                              ? Icons.volume_off_rounded
+                              : Icons.volume_up_rounded),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Palette.coin,
+                        foregroundColor: Palette.ink,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 36, vertical: 16),
+                        textStyle: const TextStyle(
+                            fontSize: 20, fontWeight: FontWeight.w800),
+                      ),
+                      onPressed: () => _play(nextLevel),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 28),
+                      label: Text(
+                          progress.unlocked > 1 ? 'أكمل اللعب' : 'ابدأ اللعب'),
+                    ),
+                  ],
+                ),
               );
               final Widget levels = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -909,43 +1205,47 @@ class _HomeScreenState extends State<HomeScreen> {
                             onTap: locked ? null : () => _play(i),
                             child: Padding(
                               padding: const EdgeInsets.all(8),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: <Widget>[
-                                  if (locked)
-                                    const Icon(Icons.lock_rounded,
-                                        color: Palette.muted, size: 26)
-                                  else
-                                    Text('${i + 1}',
-                                        style: const TextStyle(
-                                            fontSize: 26,
-                                            fontWeight: FontWeight.w900,
-                                            color: Palette.paper)),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    kLevels[i].name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 13, color: Palette.muted),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: List<Widget>.generate(
-                                      3,
-                                      (int s) => Icon(
-                                        s < stars
-                                            ? Icons.star_rounded
-                                            : Icons.star_border_rounded,
-                                        size: 18,
-                                        color: s < stars
-                                            ? Palette.coin
-                                            : Palette.muted,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    if (locked)
+                                      const Icon(Icons.lock_rounded,
+                                          color: Palette.muted, size: 26)
+                                    else
+                                      Text('${i + 1}',
+                                          style: const TextStyle(
+                                              fontSize: 26,
+                                              fontWeight: FontWeight.w900,
+                                              color: Palette.paper)),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      kLevels[i].name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 13, color: Palette.muted),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: List<Widget>.generate(
+                                        3,
+                                        (int s) => Icon(
+                                          s < stars
+                                              ? Icons.star_rounded
+                                              : Icons.star_border_rounded,
+                                          size: 18,
+                                          color: s < stars
+                                              ? Palette.coin
+                                              : Palette.muted,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -956,7 +1256,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 6),
                   const Text(
                     'كيف تلعب؟ البطل يجري ويرتدّ عن الجدران وحده. المس أي مكان للقفز، واضغط مطوّلاً لقفزة أعلى. اجمع العملات، ادعس الحرّاس، واصل إلى بوابة النجم.',
-                    style: TextStyle(fontSize: 13, color: Palette.muted, height: 1.5),
+                    style: TextStyle(
+                        fontSize: 13, color: Palette.muted, height: 1.5),
                   ),
                 ],
               );
@@ -1016,7 +1317,8 @@ class _Chip extends StatelessWidget {
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.progress, required this.levelIndex});
+  const GameScreen(
+      {super.key, required this.progress, required this.levelIndex});
   final Progress progress;
   final int levelIndex;
 
@@ -1030,13 +1332,12 @@ class _GameScreenState extends State<GameScreen>
   late GameWorld _world;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
-  double _accumulator = 0;
+  final FixedStepClock _clock = FixedStepClock();
   double _cameraX = 0;
   double _shake = 0;
   bool _paused = false;
   bool _showHint = true;
   bool _savedWin = false;
-  static const double _step = 1 / 120;
 
   LevelDef get _level => kLevels[_levelIndex];
 
@@ -1100,10 +1401,9 @@ class _GameScreenState extends State<GameScreen>
         math.min((elapsed - _last).inMicroseconds / 1e6, 1 / 20);
     _last = elapsed;
     if (_paused) return;
-    _accumulator += frame;
-    while (_accumulator >= _step) {
-      _world.step(_step);
-      _accumulator -= _step;
+    final int steps = _clock.advance(frame);
+    for (int i = 0; i < steps; i++) {
+      _world.step(FixedStepClock.step);
     }
     for (final GameEvent e in _world.events) {
       _feedback(e);
@@ -1117,8 +1417,7 @@ class _GameScreenState extends State<GameScreen>
         if (_world.coinsCollected > (p.bestCoins[_levelIndex] ?? 0)) {
           p.bestCoins[_levelIndex] = _world.coinsCollected;
         }
-        if (_levelIndex + 2 > p.unlocked &&
-            _levelIndex + 1 < kLevels.length) {
+        if (_levelIndex + 2 > p.unlocked && _levelIndex + 1 < kLevels.length) {
           p.unlocked = _levelIndex + 2;
         }
         p.persist();
@@ -1134,8 +1433,10 @@ class _GameScreenState extends State<GameScreen>
     return Scaffold(
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints c) {
-          final double scale = c.maxHeight / kWorldHeight;
-          final double viewWidth = c.maxWidth / scale;
+          final GameViewport viewport =
+              GameViewport.compute(Size(c.maxWidth, c.maxHeight));
+          final double scale = viewport.scale;
+          final double viewWidth = viewport.viewWidth;
           // كاميرا تتبع البطل بسلاسة وتُحبس داخل حدود المرحلة
           final double target = (_world.pos.dx - viewWidth * 0.38)
               .clamp(0.0, math.max(0.0, _level.width - viewWidth));
@@ -1143,10 +1444,12 @@ class _GameScreenState extends State<GameScreen>
           if ((_world.pos.dx - _cameraX).abs() > viewWidth) {
             _cameraX = target; // بعد إعادة الإحياء لا ننزلق عبر المرحلة
           }
-          final double shakeX =
-              _shake == 0 ? 0 : (math.Random().nextDouble() - 0.5) * 14 * _shake;
-          final double shakeY =
-              _shake == 0 ? 0 : (math.Random().nextDouble() - 0.5) * 10 * _shake;
+          final double shakeX = _shake == 0
+              ? 0
+              : (math.Random().nextDouble() - 0.5) * 14 * _shake;
+          final double shakeY = _shake == 0
+              ? 0
+              : (math.Random().nextDouble() - 0.5) * 10 * _shake;
 
           return Stack(
             fit: StackFit.expand,
@@ -1165,47 +1468,62 @@ class _GameScreenState extends State<GameScreen>
                     cameraY: shakeY,
                     scale: scale,
                     viewWidth: viewWidth,
+                    offsetY: viewport.offsetY,
                   ),
                 ),
               ),
-              // شريط علوي: عملات، موتات، إيقاف، إعادة
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Row(
-                    children: <Widget>[
-                      _Chip(
-                        icon: Icons.monetization_on_rounded,
-                        label: '${_world.coinsCollected} / ${_world.totalCoins}',
+              // شريط علوي مثبّت أعلى الشاشة صراحة (كان يتوسطها داخل Stack)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(
+                        width: 760,
+                        child: Row(
+                          children: <Widget>[
+                            _Chip(
+                              icon: Icons.monetization_on_rounded,
+                              label:
+                                  '${_world.coinsCollected} / ${_world.totalCoins}',
+                            ),
+                            const SizedBox(width: 8),
+                            _Chip(
+                              icon: Icons.favorite_rounded,
+                              label: 'محاولات: ${_world.deaths + 1}',
+                            ),
+                            const Spacer(),
+                            Text(
+                              '${_levelIndex + 1}. ${_level.name}',
+                              style: const TextStyle(
+                                  color: Palette.paper,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800),
+                            ),
+                            const Spacer(),
+                            IconButton.filledTonal(
+                              tooltip: 'إعادة المرحلة',
+                              onPressed: () => _loadLevel(_levelIndex),
+                              icon: const Icon(Icons.replay_rounded),
+                            ),
+                            const SizedBox(width: 8),
+                            IconButton.filledTonal(
+                              tooltip: _paused ? 'متابعة' : 'إيقاف مؤقت',
+                              onPressed: () =>
+                                  setState(() => _paused = !_paused),
+                              icon: Icon(_paused
+                                  ? Icons.play_arrow_rounded
+                                  : Icons.pause_rounded),
+                            ),
+                          ],
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      _Chip(
-                        icon: Icons.favorite_rounded,
-                        label: 'محاولات: ${_world.deaths + 1}',
-                      ),
-                      const Spacer(),
-                      Text(
-                        '${_levelIndex + 1}. ${_level.name}',
-                        style: const TextStyle(
-                            color: Palette.paper,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800),
-                      ),
-                      const Spacer(),
-                      IconButton.filledTonal(
-                        tooltip: 'إعادة المرحلة',
-                        onPressed: () => _loadLevel(_levelIndex),
-                        icon: const Icon(Icons.replay_rounded),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        tooltip: _paused ? 'متابعة' : 'إيقاف مؤقت',
-                        onPressed: () => setState(() => _paused = !_paused),
-                        icon: Icon(_paused
-                            ? Icons.play_arrow_rounded
-                            : Icons.pause_rounded),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -1224,8 +1542,8 @@ class _GameScreenState extends State<GameScreen>
                       ),
                       child: Text(
                         _level.hint,
-                        style: const TextStyle(
-                            color: Palette.paper, fontSize: 16),
+                        style:
+                            const TextStyle(color: Palette.paper, fontSize: 16),
                       ),
                     ),
                   ),
@@ -1299,9 +1617,7 @@ class _GameScreenState extends State<GameScreen>
             builder: (BuildContext context, double v, Widget? child) =>
                 Transform.scale(scale: v, child: child),
             child: Icon(
-              i < _world.stars
-                  ? Icons.star_rounded
-                  : Icons.star_border_rounded,
+              i < _world.stars ? Icons.star_rounded : Icons.star_border_rounded,
               size: 54,
               color: i < _world.stars ? Palette.coinEdge : Palette.muted,
             ),
@@ -1326,8 +1642,7 @@ class _GameScreenState extends State<GameScreen>
           style: FilledButton.styleFrom(
             backgroundColor: Palette.coin,
             foregroundColor: Palette.ink,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
             textStyle:
                 const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
@@ -1371,6 +1686,7 @@ class _GamePainter extends CustomPainter {
     required this.cameraY,
     required this.scale,
     required this.viewWidth,
+    required this.offsetY,
   });
 
   final GameWorld world;
@@ -1378,6 +1694,7 @@ class _GamePainter extends CustomPainter {
   final double cameraY;
   final double scale;
   final double viewWidth;
+  final double offsetY;
 
   LevelDef get level => world.level;
 
@@ -1396,6 +1713,7 @@ class _GamePainter extends CustomPainter {
     );
 
     canvas.save();
+    canvas.translate(0, offsetY);
     canvas.scale(scale);
 
     _drawStars(canvas);
@@ -1463,7 +1781,8 @@ class _GamePainter extends CustomPainter {
       final double x = rng.nextDouble() * (viewWidth + 200) -
           (cameraX * 0.12) % (viewWidth + 200);
       final double y = rng.nextDouble() * 300;
-      final double tw = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(world.time * 2 + i));
+      final double tw =
+          0.35 + 0.65 * (0.5 + 0.5 * math.sin(world.time * 2 + i));
       paint.color = Palette.paper.withOpacity(0.55 * tw);
       canvas.drawCircle(Offset(x, y), 1.4 + rng.nextDouble() * 1.6, paint);
     }
@@ -1471,8 +1790,7 @@ class _GamePainter extends CustomPainter {
 
   void _drawMoon(Canvas canvas) {
     final Offset c = Offset(viewWidth - 110 - cameraX * 0.05, 86);
-    canvas.drawCircle(c, 40,
-        Paint()..color = Palette.gate.withOpacity(0.22));
+    canvas.drawCircle(c, 40, Paint()..color = Palette.gate.withOpacity(0.22));
     canvas.drawCircle(c, 30, Paint()..color = Palette.gate);
     canvas.drawCircle(
         c + const Offset(13, -7), 25, Paint()..color = Palette.skyTop);
@@ -1572,8 +1890,7 @@ class _GamePainter extends CustomPainter {
     for (int i = 0; i < 10; i++) {
       final double r = i.isEven ? radius : radius * 0.45;
       final double a = -math.pi / 2 + i * math.pi / 5;
-      final Offset p =
-          center + Offset(math.cos(a) * r, math.sin(a) * r);
+      final Offset p = center + Offset(math.cos(a) * r, math.sin(a) * r);
       if (i == 0) {
         path.moveTo(p.dx, p.dy);
       } else {
@@ -1649,10 +1966,10 @@ class _GamePainter extends CustomPainter {
     );
     // قدمان
     final double step = math.sin(world.time * 10 + e.x * 0.08) * 6;
-    canvas.drawCircle(
-        Offset(e.x - 9 + step, r.bottom - 2), 5, Paint()..color = Palette.enemyShade);
-    canvas.drawCircle(
-        Offset(e.x + 9 - step, r.bottom - 2), 5, Paint()..color = Palette.enemyShade);
+    canvas.drawCircle(Offset(e.x - 9 + step, r.bottom - 2), 5,
+        Paint()..color = Palette.enemyShade);
+    canvas.drawCircle(Offset(e.x + 9 - step, r.bottom - 2), 5,
+        Paint()..color = Palette.enemyShade);
   }
 
   void _drawGoal(Canvas canvas) {
@@ -1672,8 +1989,7 @@ class _GamePainter extends CustomPainter {
       ..lineTo(g.right, g.bottom)
       ..lineTo(g.right - 11, g.bottom)
       ..lineTo(g.right - 11, g.top + 28)
-      ..quadraticBezierTo(
-          g.center.dx, g.top - 8, g.left + 11, g.top + 28)
+      ..quadraticBezierTo(g.center.dx, g.top - 8, g.left + 11, g.top + 28)
       ..lineTo(g.left + 11, g.bottom)
       ..close();
     canvas.drawPath(arch, Paint()..color = Palette.gate);
@@ -1755,8 +2071,8 @@ class _GamePainter extends CustomPainter {
       ..moveTo(center.dx - 4, center.dy - h / 2 + 2)
       ..quadraticBezierTo(center.dx + dir * 3, center.dy - h / 2 - 13,
           center.dx + dir * 11, center.dy - h / 2 - 6)
-      ..quadraticBezierTo(
-          center.dx + 3, center.dy - h / 2 - 3, center.dx + 5, center.dy - h / 2 + 3)
+      ..quadraticBezierTo(center.dx + 3, center.dy - h / 2 - 3, center.dx + 5,
+          center.dy - h / 2 + 3)
       ..close();
     canvas.drawPath(tuft, Paint()..color = Palette.heroShade);
 
@@ -1807,6 +2123,7 @@ class _HeroPortraitPainter extends CustomPainter {
       cameraY: 0,
       scale: 1,
       viewWidth: size.width,
+      offsetY: 0,
     );
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
