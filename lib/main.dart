@@ -6,7 +6,7 @@ import 'lock.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'ui/home_page.dart';
-import 'ui/limits_page.dart';
+import 'ui/about_page.dart';
 import 'ui/lock_page.dart';
 import 'ui/onboarding_page.dart';
 import 'ui/splash_page.dart';
@@ -92,7 +92,7 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int _tab = 0;
 
-  static const _pages = [HomePage(), SettingsPage(), LimitsPage()];
+  static const _pages = [HomePage(), SettingsPage(), AboutPage()];
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +118,8 @@ class _ShellState extends State<Shell> {
           NavigationDestination(
               icon: Icon(Icons.key_rounded), label: tr('المفاتيح')),
           NavigationDestination(
-              icon: Icon(Icons.rule_rounded), label: tr('الحدود')),
+              icon: Icon(Icons.info_outline_rounded),
+              label: tr('عن الاستوديو')),
         ],
       ),
     );

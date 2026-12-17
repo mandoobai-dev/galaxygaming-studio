@@ -789,6 +789,19 @@ const Map<String, String> enStrings = {
   '٤ · الصوت': '4 · Sound',
   'لا توجد مشاريع بعد. اضغط «مشروع جديد»، واكتب فكرة مشروعك، ودع الأقسام الخمسة تعمل عليها بالترتيب.\n\nبلا مفاتيح: يُعيد كل قسم نسخة تجريبية محلية لرؤية الشكل، مكتوبًا عليها «بلا مفتاح».': 'No projects yet. Tap «New project», write your idea, and let the five departments work through it in order.\n\nWith no keys: each department returns a local demo so you can see the shape, marked «no key».', // l10n:unused
   'تعمل الأقسام الخمسة على مشروعك بالترتيب، وتُخرج وثيقة تصميم، وكود Flutter نصّيًّا، وخطة شكل وهوية، وخطة صوت، وخطة إنتاج وفحص ونص متجر — وكل قسم يُسأل بكلام نوع المشروع: لعبة أو تطبيق أو أداة.\n\nبناء الـAPK يتم على GitHub Actions: تُدخل توكنًا ومستودعًا في «المفاتيح»، ويكتب التطبيق كود المشروع هناك ثم يعيد رابط التنزيل. البناء نفسه على GitHub، لا على الهاتف.\n\nتبقى المفاتيح على هاتفك. وإذا كان قسم بدون مفتاح، يعيد نسخة تجريبية محلية مكتوبًا عليها «بلا مفتاح» لرؤية الشكل فقط.': 'The five departments work through your project in order and produce a design document, Flutter code as text, a look-and-identity plan, a sound plan, and a production plan with a quality check and store text — each department asked in the words of the project type: game, app or tool.\n\nThe APK build runs on GitHub Actions: you enter a token and a repository under «Keys», the app writes the project\'s code there and returns a download link. The build itself is on GitHub, not on the phone.\n\nKeys stay on your phone. If a department has no key, it returns a local demo marked «no key» so you can see the shape only.', // l10n:unused
+  'العمل': 'Work',
+  'السجل': 'History',
+  'الكود': 'Code',
+  'عن الاستوديو': 'About the studio',
+  'القالب': 'Template',
+  'الاتجاه': 'Direction',
+  'لون': 'Color',
+  'ملف APK جاهز — افتح النتيجة للتنزيل والنشر': 'The APK is ready — open Result to download and publish',
+  'البناء جارٍ على GitHub…': 'Building on GitHub…',
+  'آخر بناء لم يكتمل — افتح النتيجة لمعرفة السبب': 'The last build did not finish — open Result to see why',
+  'الكود جاهز للبناء على GitHub': 'The code is ready to build on GitHub',
+  'ستظهر النتيجة هنا بعد اكتمال الأقسام والبناء': 'The result will appear here once the departments finish and the build runs',
+  'لا سجل بعد — سيظهر هنا البيان المشترك وجولات المراجعة والنسخ المحفوظة.': 'No history yet — the shared manifest, review rounds, and saved versions will appear here.',
 };
 
 const Map<String, String> enPatterns = {

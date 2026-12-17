@@ -84,6 +84,9 @@ class _ProjectPageState extends State<ProjectPage>
   final GlobalKey _focusKey = GlobalKey();
   final ScrollController _scroll = ScrollController();
 
+  /// تبويب شاشة المشروع الداخلي: ٠ العمل، ١ النتيجة، ٢ السجل. عرض فقط.
+  int _tab = 0;
+
   /// آخر بناء منشور — سطر واحد، والتفاصيل والتنزيل في مركز التشغيل.
   String _lastBuildLine = '';
 
@@ -332,7 +335,7 @@ class _ProjectPageState extends State<ProjectPage>
                 const SizedBox(height: 10),
                 Text(
                   tr('يُحفظ البلاغ على هذا الهاتف فقط، ولا يرسله التطبيق إلى أي جهة — فلا يوجد خادم ولا جهة تستقبله. وإذا كان المخرج نفسه غير لائق، فامسحه من المشروع نفسه.'),
-                  style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+                  style: TextStyle(fontSize: 12, color: kDim, height: 1.5),
                 ),
               ],
             ),
@@ -759,7 +762,7 @@ class _ProjectPageState extends State<ProjectPage>
                   ),
                 const SizedBox(height: 6),
                 Text(tr('يمكنك المتابعة، لكن اعلم أن الخطة لن تكون قائمة على أساس كامل.'),
-                    style: TextStyle(fontSize: 11, color: kAmber, height: 1.5)),
+                    style: TextStyle(fontSize: 12, color: kAmber, height: 1.5)),
               ],
             ),
             actions: [
@@ -975,7 +978,7 @@ class _ProjectPageState extends State<ProjectPage>
                                 'revise' => tr('تعديل'),
                                 _ => tr('بدون تغيير'),
                               },
-                              style: const TextStyle(fontSize: 10, color: kDim),
+                              style: const TextStyle(fontSize: 12, color: kDim),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -989,7 +992,7 @@ class _ProjectPageState extends State<ProjectPage>
                                         fontWeight: FontWeight.w600)),
                                 Text(st.detail,
                                     style: const TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         color: kDim,
                                         height: 1.5)),
                               ],
@@ -1193,7 +1196,7 @@ class _ProjectPageState extends State<ProjectPage>
               const SizedBox(height: 10),
               Text(
                 tr('تغيير النوع يغيّر معرّف حزمة التطبيق، فيصير البناء تطبيقًا منفصلًا على الهاتف.'),
-                style: const TextStyle(fontSize: 11, color: kDim, height: 1.5),
+                style: const TextStyle(fontSize: 12, color: kDim, height: 1.5),
               ),
             ],
           ),
@@ -1241,6 +1244,25 @@ class _ProjectPageState extends State<ProjectPage>
   }
 
   @override
+  /// مخرجات قسم البرمجة لتبويب الكود — قراءة فقط من حالة المشروع.
+  String get _codeOutput {
+    for (final stage in _p.stages) {
+      if (stage.deptId == 'code') return stage.output;
+    }
+    return '';
+  }
+
+  void _openCodeViewer() {
+    final output = _codeOutput;
+    if (output.isEmpty) return;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => CodeViewerPage(
+        title: tr(departmentFor(_p.type, 'code')?.name ?? 'code'),
+        output: output,
+      ),
+    ));
+  }
+
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     final runningStage = _p.stages.where((s) => s.status == StageStatus.running);
@@ -1258,30 +1280,42 @@ class _ProjectPageState extends State<ProjectPage>
             const SizedBox(width: 8),
             Tooltip(
               message: tr('تغيير نوع المشروع'),
-              child: InkWell(
+              child: Semantics(
+                button: true,
+                label: tr('تغيير نوع المشروع'),
+                child: InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: _pickType,
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 36),
+                  alignment: Alignment.center,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
                     color: kAccent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(isEnglish ? _p.type.labelEn : _p.type.labelAr,
-                      style: const TextStyle(fontSize: 10, color: kAccent)),
+                      style: const TextStyle(fontSize: 12, color: kAccent)),
+                ),
+              ),
                 ),
               ),
             ),
             const SizedBox(width: 6),
             Tooltip(
               message: tr('الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته'),
-              child: InkWell(
+              child: Semantics(
+                button: true,
+                label: tr('الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته'),
+                child: InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: _toggleFallback,
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 36),
+                  alignment: Alignment.center,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                   decoration: BoxDecoration(
                     color: (_p.fallbackOn ? kGreen : kDim).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
@@ -1289,8 +1323,10 @@ class _ProjectPageState extends State<ProjectPage>
                   child: Text(
                       _p.fallbackOn ? tr('احتياط') : tr('احتياط'),
                       style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: _p.fallbackOn ? kGreen : kDim)),
+                ),
+              ),
                 ),
               ),
             ),
@@ -1361,8 +1397,25 @@ class _ProjectPageState extends State<ProjectPage>
             ),
           ),
           const SizedBox(height: 12),
+          _ResultPreviewCard(
+            phase: _buildPhase,
+            hasAssets: _assets.isNotEmpty,
+            codeReady: _codeReady,
+            doneCount: _p.doneCount,
+            total: _p.stages.length,
+            onTap: () => setState(() => _tab = 1),
+          ),
+          const SizedBox(height: 12),
           _ProgressHeader(project: _p),
           const SizedBox(height: 12),
+          _ProjectTabs(
+            tab: _tab,
+            codeAvailable: _codeOutput.isNotEmpty,
+            onTab: (i) => setState(() => _tab = i),
+            onCode: _openCodeViewer,
+          ),
+          const SizedBox(height: 14),
+          if (_tab == 0) ...[
           _BlueprintCard(
             blueprint: _p.blueprint,
             approved: _p.blueprintApproved,
@@ -1441,7 +1494,7 @@ class _ProjectPageState extends State<ProjectPage>
               _shotCount > 0
                   ? tr('المراجعة تقرأ ${numText(_shotCount)} لقطات من آخر بناء')
                   : tr('لا لقطات بعد — ابنِ مرة واحدة، فالمراجعة تكتب من شاشات البناء.'),
-              style: TextStyle(fontSize: 10.5, color: kDim, height: 1.5),
+              style: TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
             ),
           ),
           const SizedBox(height: 8),
@@ -1452,6 +1505,38 @@ class _ProjectPageState extends State<ProjectPage>
                     app.remainingToday(app.settings.providerFor(d.id).kind),
             },
           ),
+          const SizedBox(height: 18),
+          for (final stage in _p.stages) ...[
+            KeyedSubtree(
+              key: stage.deptId == widget.initialDeptId ? _focusKey : null,
+              child: _StageCard(
+              highlight: stage.deptId == widget.initialDeptId,
+              stage: stage,
+              dept: departmentFor(_p.type, stage.deptId),
+              providerName: stage.providerName.isEmpty
+                  ? providerShort(app.settings.providerFor(stage.deptId).kind)
+                  : stage.providerName,
+              change: _changes[stage.deptId],
+              directionCtrl: _dirCtrl(stage.deptId),
+              busy: _running,
+              onDirection: (t) {
+                _setDirection(stage.deptId, t);
+              },
+              onDirectionDone: _persist,
+              onRunAlone: () => _run(only: stage.deptId),
+              onRebuild: () async {
+                if (await _confirmPlan()) _run(force: true);
+              },
+              onPlay: () => _speak(stage.output),
+              files: _p.filesOwnedBy(stage.deptId),
+              onAddFile: () => _addFiles(stage.deptId),
+              onRemoveFile: _removeFile,
+              onReport: () => _reportStage(stage),
+            )),
+            const SizedBox(height: 10),
+          ],
+          ],
+          if (_tab == 1) ...[
           const SizedBox(height: 14),
           _BuildCard(
             diagnosis: _diagnosis,
@@ -1487,10 +1572,6 @@ class _ProjectPageState extends State<ProjectPage>
               onPack: _assemblePack,
             ),
           ],
-          if (!_p.manifest.isEmpty) ...[
-            const SizedBox(height: 14),
-            _ManifestCard(manifest: _p.manifest),
-          ],
           const SizedBox(height: 14),
           _PublishCard(
             arabic: _p.isArabicOutput,
@@ -1503,35 +1584,26 @@ class _ProjectPageState extends State<ProjectPage>
               releaseUrl: _releaseUrl,
             ),
           ),
-          const SizedBox(height: 18),
-          for (final stage in _p.stages) ...[
-            KeyedSubtree(
-              key: stage.deptId == widget.initialDeptId ? _focusKey : null,
-              child: _StageCard(
-              highlight: stage.deptId == widget.initialDeptId,
-              stage: stage,
-              dept: departmentFor(_p.type, stage.deptId),
-              providerName: stage.providerName.isEmpty
-                  ? providerShort(app.settings.providerFor(stage.deptId).kind)
-                  : stage.providerName,
-              change: _changes[stage.deptId],
-              directionCtrl: _dirCtrl(stage.deptId),
-              busy: _running,
-              onDirection: (t) {
-                _setDirection(stage.deptId, t);
-              },
-              onDirectionDone: _persist,
-              onRunAlone: () => _run(only: stage.deptId),
-              onRebuild: () async {
-                if (await _confirmPlan()) _run(force: true);
-              },
-              onPlay: () => _speak(stage.output),
-              files: _p.filesOwnedBy(stage.deptId),
-              onAddFile: () => _addFiles(stage.deptId),
-              onRemoveFile: _removeFile,
-              onReport: () => _reportStage(stage),
-            )),
-            const SizedBox(height: 10),
+          ],
+          if (_tab == 2) ...[
+            if (_p.manifest.isEmpty &&
+                _p.reviews.isEmpty &&
+                _p.versions.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: kCard,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: kLine),
+                ),
+                child: Text(
+                  tr('لا سجل بعد — سيظهر هنا البيان المشترك وجولات المراجعة والنسخ المحفوظة.'),
+                  style: TextStyle(fontSize: 12.5, color: kDim, height: 1.7),
+                ),
+              ),
+          if (!_p.manifest.isEmpty) ...[
+            const SizedBox(height: 14),
+            _ManifestCard(manifest: _p.manifest),
           ],
           if (_p.reviews.isNotEmpty) ...[
             const SizedBox(height: 18),
@@ -1539,7 +1611,7 @@ class _ProjectPageState extends State<ProjectPage>
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(tr('تكتب الجودة ملاحظات لكل قسم، ولا يعدّل كل قسم إلا على ملاحظاته هو. وتحت كل جولة: مخرج كل قسم قبل المراجعة وبعدها.'),
-              style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
+              style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
             ),
             const SizedBox(height: 8),
             for (final r in _p.reviews.reversed) ...[
@@ -1586,7 +1658,7 @@ class _ProjectPageState extends State<ProjectPage>
                                     ),
                                     child: Text(changeLabel(change),
                                         style: TextStyle(
-                                            fontSize: 10,
+                                            fontSize: 12,
                                             color: _changeColor(change))),
                                   ),
                                 ],
@@ -1594,13 +1666,13 @@ class _ProjectPageState extends State<ProjectPage>
                               if (notes.isNotEmpty)
                                 Text(notes,
                                     style: const TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12,
                                         color: kDim,
                                         height: 1.5)),
                               if (notes.isEmpty)
                                 Text(tr('لم تصلها ملاحظات — لم تُمَسّ'),
                                     style: TextStyle(
-                                        fontSize: 11, color: Color(0xFF5B6673))),
+                                        fontSize: 12, color: kDim)),
                             ],
                           ),
                         );
@@ -1618,7 +1690,7 @@ class _ProjectPageState extends State<ProjectPage>
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(tr('تُحفظ هنا نسخة من كل إعادة بناء قبل أن تتغيّر — ارجع إلى أي نسخة إذا كانت التي بعدها أفضل.'),
-              style: TextStyle(fontSize: 11, color: kDim, height: 1.6),
+              style: TextStyle(fontSize: 12, color: kDim, height: 1.6),
             ),
             const SizedBox(height: 8),
             for (final v in _p.versions.reversed) ...[
@@ -1647,6 +1719,7 @@ class _ProjectPageState extends State<ProjectPage>
               ),
               const SizedBox(height: 6),
             ],
+          ],
           ],
         ],
       ),
@@ -1731,7 +1804,7 @@ class _StageCardState extends State<_StageCard> {
   Widget build(BuildContext context) {
     final d = dept;
     final (color, label) = switch (stage.status) {
-      StageStatus.pending => (const Color(0xFF5B6673), tr('بالانتظار')),
+      StageStatus.pending => (kDim, tr('بالانتظار')),
       StageStatus.running => (kAccent, tr('قيد التشغيل')),
       StageStatus.done => (kGreen, tr('انتهى')),
       StageStatus.failed => (kRed, tr('متوقّف')),
@@ -1792,7 +1865,7 @@ class _StageCardState extends State<_StageCard> {
                   ],
                   Text(label,
                       style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           color: color,
                           fontWeight: FontWeight.w600)),
                 ]),
@@ -1808,7 +1881,7 @@ class _StageCardState extends State<_StageCard> {
                   ),
                   child: Text(changeLabel(change!),
                       style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 12,
                           color: _changeColor(change!),
                           fontWeight: FontWeight.w600)),
                 ),
@@ -1887,7 +1960,7 @@ class _StageCardState extends State<_StageCard> {
                   tilePadding: EdgeInsets.zero,
                   childrenPadding: const EdgeInsets.only(bottom: 6),
                   title: Text(tr('التفاصيل من المزوّد'),
-                      style: TextStyle(fontSize: 11, color: kDim)),
+                      style: TextStyle(fontSize: 12, color: kDim)),
                   children: [
                     SelectableText(
                         redactSecrets(stage.errorRaw,
@@ -1899,7 +1972,7 @@ class _StageCardState extends State<_StageCard> {
                                 c.apiKey
                             ]),
                         style: const TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 11.5,
                             color: Color(0xFF8A96A3),
                             height: 1.5)),
                   ],
@@ -2027,7 +2100,7 @@ class _StageCardState extends State<_StageCard> {
 
 Color _changeColor(ChangeKind k) => switch (k) {
       ChangeKind.fresh => kAccent,
-      ChangeKind.same => const Color(0xFF5B6673),
+      ChangeKind.same => kDim,
       ChangeKind.changed => kGreen,
       ChangeKind.failed => kRed,
     };
@@ -2042,12 +2115,12 @@ class _Meta extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(text,
       style: TextStyle(
-          fontSize: 10.5,
+          fontSize: 11.5,
           color: warn
               ? kAmber
               : ok
                   ? kGreen
-                  : const Color(0xFF5B6673)));
+                  : kDim));
 }
 
 
@@ -2109,7 +2182,7 @@ class _BuildCard extends StatelessWidget {
       'failed' => (kRed, tr('فشل')),
       'blocked' => (kAmber, tr('بانتظار شرط')),
       'norun' => (kRed, tr('لا يوجد تشغيل')),
-      _ => (const Color(0xFF5B6673), tr('لم يبدأ')),
+      _ => (kDim, tr('لم يبدأ')),
     };
 
     return Container(
@@ -2150,7 +2223,7 @@ class _BuildCard extends StatelessWidget {
                   ],
                   Text(label,
                       style: TextStyle(
-                          fontSize: 11, color: color, fontWeight: FontWeight.w600)),
+                          fontSize: 12, color: color, fontWeight: FontWeight.w600)),
                 ]),
               ),
             ],
@@ -2158,13 +2231,13 @@ class _BuildCard extends StatelessWidget {
           const SizedBox(height: 6),
           if (repoReady)
             Text(tr('المستودع: $repoName'),
-                style: const TextStyle(fontSize: 11, color: kDim))
+                style: const TextStyle(fontSize: 12, color: kDim))
           else if (phase != 'done')
             Text(tr('يلزم توكن ومستودع في «المفاتيح» أولًا.'),
-                style: const TextStyle(fontSize: 11, color: kDim)),
+                style: const TextStyle(fontSize: 12, color: kDim)),
           if (lastBuild.isNotEmpty) ...[
             const SizedBox(height: 4),
-            Text(lastBuild, style: const TextStyle(fontSize: 11, color: kDim)),
+            Text(lastBuild, style: const TextStyle(fontSize: 12, color: kDim)),
           ],
           if (blockReason.isNotEmpty && phase != 'done') ...[
             const SizedBox(height: 8),
@@ -2200,7 +2273,7 @@ class _BuildCard extends StatelessWidget {
               ),
               child: SelectableText(log,
                   style: const TextStyle(
-                      fontSize: 10.5, height: 1.5, fontFamily: 'monospace')),
+                      fontSize: 11.5, height: 1.5, fontFamily: 'monospace')),
             ),
             const SizedBox(height: 4),
             TextButton.icon(
@@ -2320,7 +2393,7 @@ class _FilesBlock extends StatelessWidget {
                         style: const TextStyle(fontSize: 12)),
                   ),
                   Text(f.sizeLabel,
-                      style: const TextStyle(fontSize: 10, color: kDim)),
+                      style: const TextStyle(fontSize: 12, color: kDim)),
                   IconButton(
                     onPressed: busy ? null : () => onRemove(f.id),
                     icon: const Icon(Icons.close_rounded, size: 15),
@@ -2381,7 +2454,7 @@ class _SharedCard extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(tr(profile.sheetHelp),
-            style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+            style: TextStyle(fontSize: 12, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -2415,7 +2488,7 @@ class _SharedCard extends StatelessWidget {
                 border: Border.all(color: warnColor.withValues(alpha: 0.3)),
               ),
               child: Text(tr(profile.sheetWarn),
-                style: TextStyle(fontSize: 11, color: warnColor, height: 1.6),
+                style: TextStyle(fontSize: 12, color: warnColor, height: 1.6),
               ),
             ),
           ],
@@ -2570,7 +2643,7 @@ class _FilesCard extends StatelessWidget {
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Text(tr('كل ملف يُفتح على الهاتف مباشرة.'),
-              style: TextStyle(fontSize: 11, color: kDim)),
+              style: TextStyle(fontSize: 12, color: kDim)),
           const SizedBox(height: 8),
           for (final r in rows)
             Padding(
@@ -2586,7 +2659,7 @@ class _FilesCard extends StatelessWidget {
                                 fontSize: 12.5, fontWeight: FontWeight.w600)),
                         Text(r.$2,
                             style:
-                                const TextStyle(fontSize: 10.5, color: kDim)),
+                                const TextStyle(fontSize: 11.5, color: kDim)),
                       ],
                     ),
                   ),
@@ -2616,7 +2689,7 @@ class _FilesCard extends StatelessWidget {
                           fontSize: 12.5, fontWeight: FontWeight.w700)),
                 ),
                 Text(tr('تُلتقط تلقائيًا مع كل بناء'),
-                    style: const TextStyle(fontSize: 10.5, color: kDim)),
+                    style: const TextStyle(fontSize: 11.5, color: kDim)),
               ],
             ),
             const SizedBox(height: 4),
@@ -2667,12 +2740,12 @@ class _FilesCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             tr('يجمع الحزمة والصور والنصوص في ملف ZIP واحد ويفتح المشاركة. لا يرفع إلى Play بنفسه.'),
-            style: const TextStyle(fontSize: 10.5, color: kDim, height: 1.5),
+            style: const TextStyle(fontSize: 11.5, color: kDim, height: 1.5),
           ),
           if (packMsg.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(packMsg,
-                style: const TextStyle(fontSize: 11, color: kAccent, height: 1.5)),
+                style: const TextStyle(fontSize: 12, color: kAccent, height: 1.5)),
           ],
         ],
       ),
@@ -2711,7 +2784,7 @@ class _BudgetRow extends StatelessWidget {
                   ? tr('${providerShort(e.key)}: الكم المتبقي غير معروف')
                   : tr('${providerShort(e.key)}: باقي ${e.value} عند المزوّد'),
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11.5,
                 color: (e.value != null && e.value! <= 3) ? kRed : kDim,
               ),
             ),
@@ -2750,12 +2823,12 @@ class _ManifestCard extends StatelessWidget {
                       TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
               const Spacer(),
               Text(tr('${filled.length}/${ProjectManifest.slots.length} خانة'),
-                  style: const TextStyle(fontSize: 10.5, color: kDim)),
+                  style: const TextStyle(fontSize: 11.5, color: kDim)),
             ],
           ),
           const SizedBox(height: 4),
           Text(tr('خانات ثابتة يقرأها كل قسم ويكتب في خانته وحدها، بدل تبادل نصوص طويلة.'),
-            style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+            style: TextStyle(fontSize: 12, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 8),
           for (final s in filled)
@@ -2766,7 +2839,7 @@ class _ManifestCard extends StatelessWidget {
                 children: [
                   Text(tr(ProjectManifest.slotLabels[s] ?? s),
                       style: const TextStyle(
-                          fontSize: 11, color: kAccent, height: 1.4)),
+                          fontSize: 12, color: kAccent, height: 1.4)),
                   Text(manifest[s],
                       style: const TextStyle(fontSize: 11.5, height: 1.6)),
                 ],
@@ -2807,14 +2880,14 @@ class _PublishCard extends StatelessWidget {
               Flexible(
                 child: Text(tr('٦ — من مخرجات الأقسام'),
                     textAlign: TextAlign.end,
-                    style: const TextStyle(fontSize: 10.5, color: kDim)),
+                    style: const TextStyle(fontSize: 11.5, color: kDim)),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             tr('ملخّص بلغة المشروع، ونص جاهز للنسخ إلى فيسبوك. ' 'التطبيق لا ينشر تلقائيًا ولا يقرأ التعليقات — أنت من ينشر.'),
-            style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
+            style: TextStyle(fontSize: 12, color: kDim, height: 1.5),
           ),
           const SizedBox(height: 10),
           // لغة واحدة للمشروع: كتلة ملخّص واحدة بلغة المشروع، لا لغتين.
@@ -2825,7 +2898,7 @@ class _PublishCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(pack.accessNote,
                 style: const TextStyle(
-                    fontSize: 11, color: kAmber, height: 1.5)),
+                    fontSize: 12, color: kAmber, height: 1.5)),
           ],
           const SizedBox(height: 10),
           Row(
@@ -2873,7 +2946,7 @@ class _PublishCard extends StatelessWidget {
       children: [
         Text(title,
             style: const TextStyle(
-                fontSize: 11, color: kAccent, fontWeight: FontWeight.w600)),
+                fontSize: 12, color: kAccent, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Container(
           width: double.infinity,
@@ -2938,7 +3011,7 @@ class _BlueprintCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(approved ? tr('معتمد') : tr('بانتظار اعتمادك'),
-                    style: TextStyle(fontSize: 10.5, color: approved ? kGreen : kAmber)),
+                    style: TextStyle(fontSize: 11.5, color: approved ? kGreen : kAmber)),
               ),
             ],
           ),
@@ -2958,8 +3031,28 @@ class _BlueprintCard extends StatelessWidget {
               ],
             )
           else ...[
-            Text('${b.appName} · ${b.template} · ${b.direction}',
-                style: const TextStyle(fontSize: 12.5, height: 1.6)),
+            Text(b.appName,
+                style: const TextStyle(
+                    fontSize: 17, fontWeight: FontWeight.w800, height: 1.4)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _BlueprintChip(
+                    icon: Icons.dashboard_customize_outlined,
+                    label: '${tr('القالب')}: ${b.template}'),
+                _BlueprintChip(
+                    icon: Icons.swap_horiz_rounded,
+                    label: '${tr('الاتجاه')}: ${b.direction}'),
+                _BlueprintChip(
+                    icon: Icons.rounded_corner_rounded,
+                    label: '${tr('زوايا')} ${b.radius}'),
+                _BlueprintChip(
+                    icon: Icons.space_dashboard_outlined,
+                    label: '${tr('تباعد')} ${b.spacing}'),
+              ],
+            ),
             if (b.fallback) ...[
               const SizedBox(height: 6),
               Container(
@@ -2971,39 +3064,92 @@ class _BlueprintCard extends StatelessWidget {
                 ),
                 child: Text(
                   tr('هذا بديل مؤقت لم يُنتجه الموديل — ليس مخططًا حقيقيًّا، ولا يُعتمد. أعد التوليد حتى يرجع مخطط فعلي.'),
-                  style: const TextStyle(fontSize: 11, color: kRed, height: 1.6),
+                  style: const TextStyle(fontSize: 12, color: kRed, height: 1.6),
                 ),
               ),
             ],
+            const SizedBox(height: 12),
+            Text(tr('الألوان'),
+                style: TextStyle(
+                    fontSize: 12, color: kDim, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
               children: [
                 for (final c in [b.primary, ...b.palette])
-                  Container(
-                    margin: const EdgeInsets.only(right: 6),
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: Color(int.parse('FF${c.replaceAll('#', '')}', radix: 16)),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: kLine),
+                  Semantics(
+                    label: '${tr('لون')} $c',
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: Color(int.parse(
+                                'FF${c.replaceAll('#', '')}',
+                                radix: 16)),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: kLine),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(c,
+                              style: const TextStyle(
+                                  fontSize: 11.5, color: kDim)),
+                        ),
+                      ],
                     ),
                   ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text('${tr('زوايا')} ${b.radius} · ${tr('تباعد')} ${b.spacing}',
-                      textAlign: TextAlign.end,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10.5, color: kDim)),
-                ),
               ],
             ),
-            const SizedBox(height: 8),
-            for (final s in b.screens)
+            const SizedBox(height: 12),
+            Text(tr('الشاشات'),
+                style: TextStyle(
+                    fontSize: 12, color: kDim, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            for (var i = 0; i < b.screens.length; i++)
               Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: Text('• ${s.name} — ${s.purpose}',
-                    style: const TextStyle(fontSize: 11.5, height: 1.5)),
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: kAccent.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: kAccent.withValues(alpha: 0.6)),
+                      ),
+                      child: Text(numText(i + 1),
+                          style: const TextStyle(
+                              fontSize: 12,
+                              color: kAccent,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(b.screens[i].name,
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w700)),
+                          if (b.screens[i].purpose.isNotEmpty)
+                            Text(b.screens[i].purpose,
+                                style: TextStyle(
+                                    fontSize: 12, color: kDim, height: 1.5)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             const SizedBox(height: 8),
             Wrap(
@@ -3086,7 +3232,7 @@ class _ProgressHeader extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 12,
                       height: 1.3,
                       color: stage.status == StageStatus.done
                           ? kGreen
@@ -3205,6 +3351,263 @@ class _ProjectActionBar extends StatelessWidget {
                       ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// شريحة معلومة في بطاقة المخطط البصرية. عرض فقط.
+class _BlueprintChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _BlueprintChip({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(minHeight: 36),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: kBg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: kLine),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: kAccent),
+          const SizedBox(width: 6),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// بطاقة معاينة النتيجة أعلى شاشة المشروع: حالة البناء بلمحة،
+/// والنقر ينقل إلى تبويب النتيجة. عرض فقط، بلا منطق جديد.
+class _ResultPreviewCard extends StatelessWidget {
+  final String phase;
+  final bool hasAssets;
+  final bool codeReady;
+  final int doneCount;
+  final int total;
+  final VoidCallback onTap;
+  const _ResultPreviewCard({
+    required this.phase,
+    required this.hasAssets,
+    required this.codeReady,
+    required this.doneCount,
+    required this.total,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final building =
+        phase == 'commit' || phase == 'queued' || phase == 'building';
+    final failed = phase == 'failed' || phase == 'broken' || phase == 'norun';
+    final ready = phase == 'done' && hasAssets;
+    final (icon, color, subtitle) = ready
+        ? (
+            Icons.android_rounded,
+            kGreen,
+            tr('ملف APK جاهز — افتح النتيجة للتنزيل والنشر')
+          )
+        : building
+            ? (
+                Icons.cloud_upload_outlined,
+                kAccent,
+                tr('البناء جارٍ على GitHub…')
+              )
+            : failed
+                ? (
+                    Icons.error_outline_rounded,
+                    kRed,
+                    tr('آخر بناء لم يكتمل — افتح النتيجة لمعرفة السبب')
+                  )
+                : codeReady
+                    ? (
+                        Icons.rocket_launch_rounded,
+                        kAccent,
+                        tr('الكود جاهز للبناء على GitHub')
+                      )
+                    : (
+                        Icons.inventory_2_outlined,
+                        kDim,
+                        tr('ستظهر النتيجة هنا بعد اكتمال الأقسام والبناء')
+                      );
+    return Semantics(
+      button: true,
+      label: '${tr('النتيجة')}: $subtitle',
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: kCard,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+                color: ready ? kGreen : (failed ? kRed : kLine)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: building
+                    ? Padding(
+                        padding: const EdgeInsets.all(11),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.5, color: color),
+                      )
+                    : Icon(icon, size: 24, color: color),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr('النتيجة'),
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(subtitle,
+                        style: TextStyle(
+                            fontSize: 12.5, color: kDim, height: 1.5)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(tr('${numText(doneCount)}/${numText(total)}'),
+                  style: const TextStyle(fontSize: 12.5, color: kDim)),
+              const Icon(Icons.chevron_right_rounded, color: kDim),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// تبويبات شاشة المشروع الداخلية: العمل / الكود / النتيجة / السجل.
+/// الكود يفتح عارض الكود المستقل؛ البقية تبدّل المحتوى المعروض فقط.
+class _ProjectTabs extends StatelessWidget {
+  final int tab;
+  final bool codeAvailable;
+  final ValueChanged<int> onTab;
+  final VoidCallback onCode;
+  const _ProjectTabs({
+    required this.tab,
+    required this.codeAvailable,
+    required this.onTab,
+    required this.onCode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _tabButton(0, Icons.work_outline_rounded, tr('العمل')),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Semantics(
+            button: true,
+            enabled: codeAvailable,
+            label: tr('عرض الكود'),
+            child: _TabChip(
+              icon: Icons.code_rounded,
+              label: tr('الكود'),
+              selected: false,
+              enabled: codeAvailable,
+              onTap: codeAvailable ? onCode : null,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        _tabButton(1, Icons.android_rounded, tr('النتيجة')),
+        const SizedBox(width: 6),
+        _tabButton(2, Icons.history_rounded, tr('السجل')),
+      ],
+    );
+  }
+
+  Widget _tabButton(int index, IconData icon, String label) {
+    return Expanded(
+      child: Semantics(
+        button: true,
+        selected: tab == index,
+        label: label,
+        child: _TabChip(
+          icon: icon,
+          label: label,
+          selected: tab == index,
+          enabled: true,
+          onTap: () => onTab(index),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback? onTap;
+  const _TabChip({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = !enabled
+        ? kDim.withValues(alpha: 0.45)
+        : selected
+            ? kAccent
+            : kDim;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? kAccent.withValues(alpha: 0.16) : kCard,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: selected ? kAccent : kLine),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      color: color,
+                      fontWeight:
+                          selected ? FontWeight.w800 : FontWeight.w600)),
+            ),
+          ],
+        ),
       ),
     );
   }

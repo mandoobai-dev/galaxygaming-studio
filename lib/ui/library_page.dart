@@ -5,15 +5,13 @@ import '../theme.dart';
 import '../l10n.dart';
 
 class LibraryPage extends StatelessWidget {
-  const LibraryPage({super.key});
+  /// داخل «عن الاستوديو» تُعرض بلا هيكل ولا شريط عنوان مكرر.
+  final bool embedded;
+  const LibraryPage({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(tr('مكتبة الأصول'))),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        children: [
+    final children = <Widget>[
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -37,7 +35,16 @@ class LibraryPage extends StatelessWidget {
             ],
             const SizedBox(height: 14),
           ],
-        ],
+    ];
+    if (embedded) {
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    }
+    return Scaffold(
+      appBar: AppBar(title: Text(tr('مكتبة الأصول'))),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: children,
       ),
     );
   }
@@ -74,22 +81,22 @@ class _AssetCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(tr(entry.licence),
-                    style: const TextStyle(fontSize: 10, color: kAccent)),
+                    style: const TextStyle(fontSize: 12, color: kAccent)),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(entry.licenceLineUi,
-              style: const TextStyle(fontSize: 11, color: kDim, height: 1.5)),
+              style: const TextStyle(fontSize: 12, color: kDim, height: 1.5)),
           if (entry.note.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(tr(entry.note),
                 style: const TextStyle(
-                    fontSize: 11, color: Color(0xFF8A96A3), height: 1.5)),
+                    fontSize: 12, color: Color(0xFF8A96A3), height: 1.5)),
           ],
           const SizedBox(height: 8),
           SelectableText(entry.url,
-              style: const TextStyle(fontSize: 10, color: Color(0xFF5B6673))),
+              style: const TextStyle(fontSize: 12, color: kDim)),
         ],
       ),
     );

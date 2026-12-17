@@ -276,7 +276,7 @@ void main() {
     }));
     await tester.pumpWidget(_wrap(state, ProjectPage(project: p)));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first, const Offset(0, -420));
+    await tester.tap(find.text('السجل'));
     await tester.pumpAndSettle();
     expect(find.text('البيان المشترك'), findsOneWidget);
     await expectLater(find.byType(ProjectPage),
@@ -317,6 +317,8 @@ void main() {
       ],
     );
     await tester.pumpWidget(_wrap(state, ProjectPage(project: p)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('النتيجة'));
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView).first, const Offset(0, -880));
     await tester.pumpAndSettle();

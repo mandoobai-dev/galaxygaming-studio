@@ -5,13 +5,14 @@ import '../theme.dart';
 import '../l10n.dart';
 
 class LimitsPage extends StatelessWidget {
-  const LimitsPage({super.key});
+  /// داخل «عن الاستوديو» تُعرض بلا قائمة تمرير ولا عنوان مكرر.
+  final bool embedded;
+  const LimitsPage({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
-      children: [
+    final children = <Widget>[
+        if (!embedded) ...[
         Text(tr('الحدود'),
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
         SizedBox(height: 6),
@@ -19,6 +20,7 @@ class LimitsPage extends StatelessWidget {
           style: TextStyle(fontSize: 12.5, color: kDim, height: 1.7),
         ),
         SizedBox(height: 14),
+        ],
         // Wrap لا Row: التسمية الإنجليزية أطول، وفيها تلتف بدل ما تفيض.
         Wrap(spacing: 14, runSpacing: 8, children: [
           _Legend(color: kGreen, text: tr('ما يفعله الوكيل')),
@@ -74,7 +76,14 @@ class LimitsPage extends StatelessWidget {
         ),
         SizedBox(height: 18),
         _FootNote(),
-      ],
+    ];
+    if (embedded) {
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+      children: children,
     );
   }
 }
@@ -172,7 +181,7 @@ class _FootNote extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: kDim, height: 1.75),
             ),
             SizedBox(height: 10),
-            Text(buildLine(), style: TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
+            Text(buildLine(), style: TextStyle(fontSize: 12, color: kDim)),
           ],
         ),
       );

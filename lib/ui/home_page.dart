@@ -11,7 +11,6 @@ import 'package:flutter/services.dart';
 
 import '../net.dart';
 import '../update.dart';
-import 'library_page.dart';
 import 'project_page.dart';
 import 'run_center_page.dart';
 
@@ -49,7 +48,7 @@ class _HomePageState extends State<HomePage> {
           Text(tr('خمسة أقسام، وأربعة مزوّدين، ومشروع واحد يسير بالترتيب.'),
             style: const TextStyle(fontSize: 13, color: kDim, height: 1.5)),
           const SizedBox(height: 4),
-          Text(buildLine(), style: const TextStyle(fontSize: 11, color: Color(0xFF5B6673))),
+          Text(buildLine(), style: const TextStyle(fontSize: 12, color: kDim)),
           const _UpdateBanner(),
           const SizedBox(height: 16),
           Container(
@@ -89,20 +88,11 @@ class _HomePageState extends State<HomePage> {
               ],
           ],
           const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: FilledButton.tonalIcon(
-              onPressed: () => _openRunCenter(context, app),
-              icon: const Icon(Icons.play_circle_outline_rounded),
-              label: Text(tr('مركز التشغيل')),
-            )),
-            const SizedBox(width: 10),
-            Expanded(child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const LibraryPage())),
-              icon: const Icon(Icons.inventory_2_outlined),
-              label: Text(tr('مكتبة الأصول وتراخيصها')),
-            )),
-          ]),
+          FilledButton.tonalIcon(
+            onPressed: () => _openRunCenter(context, app),
+            icon: const Icon(Icons.play_circle_outline_rounded),
+            label: Text(tr('مركز التشغيل')),
+          ),
         ],
       ),
       PositionedDirectional(
@@ -291,9 +281,9 @@ class _ProjectCard extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           Row(children: [
-            Text(project.type.labelAr, style: const TextStyle(fontSize: 11, color: kAccent)),
+            Text(project.type.labelAr, style: const TextStyle(fontSize: 12, color: kAccent)),
             const SizedBox(width: 10),
-            Text('${tr('أُنشئ في')} $date', style: const TextStyle(fontSize: 11, color: kDim)),
+            Text('${tr('أُنشئ في')} $date', style: const TextStyle(fontSize: 12, color: kDim)),
             const Spacer(),
             Text(tr('$done من $total'), style: const TextStyle(fontSize: 12, color: kDim)),
           ]),
@@ -381,14 +371,14 @@ class _UpdateBannerState extends State<_UpdateBanner> {
                   fontSize: 12.5, fontWeight: FontWeight.w700, color: kAccent)),
           const SizedBox(height: 4),
           Text(tr('افتح الرابط وحمّل ملف APK الجديد بدل النسخة القديمة.'),
-              style: TextStyle(fontSize: 11, color: kDim)),
+              style: TextStyle(fontSize: 12, color: kDim)),
           const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
                 child: SelectableText(i.url,
                     style: const TextStyle(
-                        fontSize: 10, color: Color(0xFF5B6673))),
+                        fontSize: 12, color: kDim)),
               ),
               IconButton(
                 icon: const Icon(Icons.copy_rounded, size: 16, color: kDim),
