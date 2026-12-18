@@ -57,7 +57,7 @@ String redactSecrets(String text, {Iterable<String> secrets = const []}) {
       (m) => '${m.group(1)}•••');
   // مفتاح داخل رابط: ?key=… أو &api_key=… أو &token=… إلخ.
   out = out.replaceAllMapped(
-      RegExp(r'([?&](?:key|api[_-]?key|access[_-]?token|token|secret)=)[^&\s\x22\x27]+',
+      RegExp(r'((?:^|[\s?&])(?:key|api[_-]?key|access[_-]?token|token|secret)=)[^&\s\x22\x27]+',
           caseSensitive: false),
       (m) => '${m.group(1)}•••');
   // اسم مستخدم وكلمة مرور داخل رابط.

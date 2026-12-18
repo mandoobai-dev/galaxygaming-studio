@@ -183,7 +183,8 @@ void main() {
         state: app,
         child: const MaterialApp(
             home: Directionality(
-                textDirection: TextDirection.rtl, child: SettingsPage())),
+                textDirection: TextDirection.rtl,
+                child: Scaffold(body: SettingsPage()))),
       ));
       await tester.pump();
       await tester.tap(find.text('التطبيق'));
