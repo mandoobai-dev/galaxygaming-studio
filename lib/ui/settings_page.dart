@@ -1231,7 +1231,12 @@ class _SettingsPageState extends State<SettingsPage> {
             Expanded(child: Text(tr('تغييرات غير محفوظة'),
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
             TextButton(onPressed: _discard, child: Text(tr('تراجع'))),
+            // حدّ أدنى صريح: ثيم FilledButton حدّه Size.fromHeight(52)
+            // (عرض لا نهائي للأزرار كاملة العرض)، وداخل Row بلا حدّ
+            // عرض يكسر التخطيط ويظهر مربعًا فارغًا حاجبًا (studio-79).
             FilledButton.icon(onPressed: _save,
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44)),
                 icon: const Icon(Icons.save_rounded, size: 18),
                 label: Text(tr('احفظ'))),
           ]),
