@@ -599,6 +599,7 @@ class GameContent {
   const GameContent({
     required this.title,
     required this.heroName,
+    this.heroKind = 'star',
     required this.difficulty,
     required this.soundPack,
     required this.levels,
@@ -606,6 +607,7 @@ class GameContent {
 
   final String title; // ٢–٤٠ محرفاً
   final String heroName; // ٢–٢٤ محرفاً
+  final String heroKind; // شكل البطل المرسوم: star/cat/robot/bird/knight/fox/rabbit/frog
   final int difficulty; // ١–٥ (يحرّك سرعة الحرّاس فقط، لا الفيزياء)
   final SoundPack soundPack;
   final List<LevelDef> levels; // ١–١٢ مرحلة
@@ -624,6 +626,8 @@ final GameContent kDefaultContent = GameContent(
   title: 'قفزة النجم',
   // flagship:heroName
   heroName: 'النجم الصغير',
+  // flagship:heroKind
+  heroKind: 'star',
   // flagship:difficulty
   difficulty: 2,
   // flagship:soundPack
@@ -2131,6 +2135,101 @@ class _GamePainter extends CustomPainter {
           height: h * 0.52),
       Paint()..color = Palette.gate,
     );
+    // ملامح نوع البطل: الشكل يتبع هوية اللعبة لا اسمها فقط.
+    final Paint kindPaint = Paint()..color = Palette.heroShade;
+    switch (kDefaultContent.heroKind) {
+      case 'cat':
+      case 'fox':
+        for (final double dx in <double>[-w * 0.3, w * 0.3]) {
+          final Path ear = Path()
+            ..moveTo(center.dx + dx - 7, center.dy - h * 0.38)
+            ..lineTo(center.dx + dx, center.dy - h * 0.72)
+            ..lineTo(center.dx + dx + 7, center.dy - h * 0.38)
+            ..close();
+          canvas.drawPath(ear, kindPaint);
+        }
+        final Path tail = Path()
+          ..moveTo(center.dx - dir * w * 0.45, center.dy + h * 0.25)
+          ..quadraticBezierTo(center.dx - dir * (w * 0.45 + 26),
+              center.dy - h * 0.1, center.dx - dir * (w * 0.45 + 20),
+              center.dy - h * 0.42)
+          ..quadraticBezierTo(center.dx - dir * (w * 0.45 + 8),
+              center.dy - h * 0.05, center.dx - dir * w * 0.4,
+              center.dy + h * 0.35)
+          ..close();
+        canvas.drawPath(tail, kindPaint);
+      case 'robot':
+        canvas.drawLine(
+          Offset(center.dx, center.dy - h / 2),
+          Offset(center.dx, center.dy - h / 2 - 16),
+          Paint()
+            ..color = Palette.ink
+            ..strokeWidth = 3,
+        );
+        canvas.drawCircle(Offset(center.dx, center.dy - h / 2 - 20), 5,
+            Paint()..color = Palette.scarf);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+                center: center + Offset(dir * 3, -h * 0.14),
+                width: w * 0.72,
+                height: h * 0.3),
+            const Radius.circular(8),
+          ),
+          Paint()..color = Palette.ink.withOpacity(0.85),
+        );
+      case 'bird':
+        final Path beak = Path()
+          ..moveTo(center.dx + dir * w * 0.42, center.dy - h * 0.12)
+          ..lineTo(center.dx + dir * (w * 0.42 + 16), center.dy - h * 0.02)
+          ..lineTo(center.dx + dir * w * 0.42, center.dy + h * 0.08)
+          ..close();
+        canvas.drawPath(beak, Paint()..color = Palette.scarf);
+        canvas.drawOval(
+          Rect.fromCenter(
+              center: center + Offset(-dir * w * 0.28, h * 0.08),
+              width: w * 0.5,
+              height: h * 0.34),
+          kindPaint,
+        );
+      case 'knight':
+        canvas.drawArc(
+          Rect.fromCenter(center: center, width: w * 1.04, height: h * 1.04),
+          math.pi * 0.95,
+          math.pi * 1.1,
+          false,
+          Paint()
+            ..color = Palette.ink
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 7,
+        );
+        final Path plume = Path()
+          ..moveTo(center.dx - dir * 2, center.dy - h / 2 - 4)
+          ..quadraticBezierTo(center.dx - dir * 20, center.dy - h / 2 - 20,
+              center.dx - dir * 30, center.dy - h / 2 - 2)
+          ..quadraticBezierTo(center.dx - dir * 14, center.dy - h / 2 - 8,
+              center.dx + dir * 4, center.dy - h / 2 - 2)
+          ..close();
+        canvas.drawPath(plume, Paint()..color = Palette.scarf);
+      case 'rabbit':
+        for (final double dx in <double>[-8, 8]) {
+          canvas.drawOval(
+            Rect.fromCenter(
+                center: Offset(center.dx + dx, center.dy - h * 0.78),
+                width: 11,
+                height: h * 0.62),
+            kindPaint,
+          );
+        }
+      case 'frog':
+        for (final double dx in <double>[-11, 11]) {
+          canvas.drawCircle(
+              Offset(center.dx + dx, center.dy - h * 0.46), 8, kindPaint);
+        }
+      default:
+        break;
+    }
+
     // خصلة شعر
     final Path tuft = Path()
       ..moveTo(center.dx - 4, center.dy - h / 2 + 2)

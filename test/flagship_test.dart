@@ -268,5 +268,70 @@ void main() {
       expect(prompt, contains('flagshipContent'));
       expect(prompt.length, lessThanOrEqualTo(codeRepairPromptMaxChars));
     });
+
+    test('هويتان مختلفتان تخرجان لعبتين مختلفتين مظهراً ومراحل', () {
+      Map<String, dynamic> identity(String title, String hero, int diff,
+              int count, List<String> names) =>
+          {
+            'flagshipContent': true,
+            'title': title,
+            'heroName': hero,
+            'difficulty': diff,
+            'levelCount': count,
+            'soundPack': 'soft',
+            'levelNames': names,
+          };
+      final cat = materializeFlagshipContent(identity(
+          'حارس الفنار', 'القط الصغير', 3, 6,
+          ['الميناء', 'الساحل', 'سلم الفنار', 'الغرفة', 'العاصفة', 'القمة']));
+      final robot = materializeFlagshipContent(identity(
+          'ساعي البريد الفضائي', 'الروبوت ساعي', 4, 7,
+          ['محطة الإطلاق', 'جسر الليزر', 'الكويكبات', 'برج الاتصالات',
+           'المفاعل', 'بوابة النقل', 'المدار الأخير']));
+      expect(cat['heroKind'], 'cat');
+      expect(robot['heroKind'], 'robot');
+      expect(cat['seed'], isNot(robot['seed']));
+      expect((cat['levels'] as List).length, 6);
+      expect((robot['levels'] as List).length, 7);
+      expect(cat['colors'], isNot(robot['colors']));
+      expect(jsonEncode(cat['levels']), isNot(jsonEncode(robot['levels'])));
+      final catMain = renderFlagshipFiles(cat, arabicUi: true)['lib/main.dart']!;
+      final robotMain =
+          renderFlagshipFiles(robot, arabicUi: true)['lib/main.dart']!;
+      expect(catMain, contains("heroKind: \"cat\""));
+      expect(robotMain, contains("heroKind: \"robot\""));
+      expect(catMain, isNot(robotMain));
+    });
+
+    test('نسخ هوية المثال لا يمر: ألوان وأسماء مشتقة من الفكرة', () {
+      final copied = materializeFlagshipContent({
+        'flagshipContent': true,
+        'title': 'ساعي البريد الفضائي',
+        'heroName': 'الروبوت ساعي',
+        'difficulty': 2,
+        'levelCount': 5,
+        'soundPack': 'soft',
+        'colors': {
+          'skyTop': '#1B2A5E', 'skyBottom': '#4A3A8C', 'ground': '#3D2C63',
+          'grass': '#37C978', 'hero': '#FFC94D', 'scarf': '#E5484D',
+          'coin': '#FFD93B', 'enemy': '#7C5CD6', 'gate': '#FFE9A8',
+        },
+        'levelNames': ['الخطوة الأولى', 'الساحل', 'سلم الفنار',
+            'الغرفة المظلمة', 'القمة'],
+      });
+      expect((copied['colors'] as Map)['skyTop'], isNot('#1B2A5E'));
+      final names = [
+        for (final l in copied['levels'] as List) (l as Map)['name']
+      ];
+      expect(names, isNot(contains('سلم الفنار')));
+      expect(copied['heroKind'], 'robot');
+    });
+
+    test('تعليمات القالب بلا هوية مثال جاهزة للنسخ', () {
+      final instruction = flagshipCodeInstruction(arabicUi: true);
+      expect(instruction, isNot(contains('سلم الفنار')));
+      expect(instruction, isNot(contains('#1B2A5E')));
+      expect(instruction, contains('heroKind'));
+    });
   });
 }

@@ -189,6 +189,56 @@ String _clampText(Object? v, int max, String fallback) {
   return text;
 }
 
+
+/// أنواع بطل يرسمها المحرك فعلاً — الشكل يتبع الهوية لا اسمها فقط.
+const List<String> flagshipHeroKinds = [
+  'star', 'cat', 'robot', 'bird', 'knight', 'fox', 'rabbit', 'frog',
+];
+
+/// يستنتج نوع البطل من حقل صريح أو من كلمات اسم البطل والعنوان، حتى
+/// يخرج القط قطاً والروبوت روبوتاً ولو لم يكتب النموذج النوع.
+String flagshipHeroKind(Map<String, dynamic> c) {
+  final explicit = '${c['heroKind'] ?? ''}'.trim().toLowerCase();
+  if (flagshipHeroKinds.contains(explicit)) return explicit;
+  final text = '${c['heroName']} ${c['title']}'.toLowerCase();
+  const hints = <String, List<String>>{
+    'cat': ['قط', 'cat', 'kitten'],
+    'robot': ['روبوت', 'آلي', 'robot', 'android'],
+    'bird': ['طائر', 'عصفور', 'نورس', 'صقر', 'bird', 'owl', 'بومة'],
+    'knight': ['فارس', 'knight', 'محارب'],
+    'fox': ['ثعلب', 'fox'],
+    'rabbit': ['أرنب', 'rabbit', 'bunny'],
+    'frog': ['ضفدع', 'frog'],
+  };
+  for (final e in hints.entries) {
+    if (e.value.any(text.contains)) return e.key;
+  }
+  return 'star';
+}
+
+/// لوحات هوية منسّقة: إن غابت الألوان أو نسخ النموذج لوحة المثال
+/// الافتراضية، تُختار لوحة من بذرة الفكرة فتختلف اللعبة باختلافها.
+const List<Map<String, String>> _identityPalettes = [
+  {'skyTop':'#FF8C42','skyBottom':'#2B3A67','ground':'#5C3D2E','grass':'#E8A33D','hero':'#F2E3C9','scarf':'#C0392B','coin':'#FFD93B','enemy':'#8E6CC8','gate':'#FFE9A8'},
+  {'skyTop':'#2A0A4A','skyBottom':'#00B4D8','ground':'#3A3A5E','grass':'#00F5D4','hero':'#C0C8D8','scarf':'#00E5FF','coin':'#FF5DA2','enemy':'#FF3355','gate':'#7CFC00'},
+  {'skyTop':'#0B3D2E','skyBottom':'#7FB069','ground':'#2D4A22','grass':'#A7C957','hero':'#F4E285','scarf':'#BC4749','coin':'#FFD93B','enemy':'#6A4C93','gate':'#FFF3B0'},
+  {'skyTop':'#3D0C02','skyBottom':'#E07A5F','ground':'#4A2C2A','grass':'#F2CC8F','hero':'#F4F1DE','scarf':'#81B29A','coin':'#FFC94D','enemy':'#5E503F','gate':'#FFE9A8'},
+  {'skyTop':'#0A2463','skyBottom':'#3E92CC','ground':'#1D3557','grass':'#A8DADC','hero':'#F1FAEE','scarf':'#E63946','coin':'#FFD93B','enemy':'#457B9D','gate':'#FFF3B0'},
+  {'skyTop':'#4A1942','skyBottom':'#C65D8F','ground':'#3B1F4E','grass':'#F2A7C3','hero':'#FFF0F5','scarf':'#FF8FA3','coin':'#FFD93B','enemy':'#7C5CD6','gate':'#FFE9A8'},
+];
+
+const Map<String, String> _examplePalette = {
+  'skyTop':'#1B2A5E','skyBottom':'#4A3A8C','ground':'#3D2C63',
+  'grass':'#37C978','hero':'#FFC94D','scarf':'#E5484D',
+  'coin':'#FFD93B','enemy':'#7C5CD6','gate':'#FFE9A8',
+};
+
+/// أسماء مراحل المثال القديم: إن نسخها النموذج حرفياً لفكرة أخرى،
+/// تُسقط وتعود أسماء مرقمة بدل ادعاء هوية لعبة سابقة.
+const Set<String> _exampleLevelNames = {
+  'الخطوة الأولى', 'الساحل', 'سلم الفنار', 'الغرفة المظلمة', 'القمة',
+};
+
 /// يحوّل هوية الأقسام إلى محتوى كامل: ينقّي الهوية ضمن مدىاتها (تقييد
 /// لا رفض)، ويولّد هندسة المراحل إجرائياً من البذرة والصعوبة. أي هندسة
 /// كتبها النموذج (محتوى قديم قبل هذا التطوير) تُستبدل بهندسة مضمونة،
@@ -207,12 +257,25 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
       }
     }
   }
-  final names = _levelNames(c);
+  var names = _levelNames(c);
+  if (names.isNotEmpty &&
+      names.every(_exampleLevelNames.contains) &&
+      !'${c['title']}'.contains('فنار')) {
+    names = const [];
+  }
   final hints = _levelHints(c);
   final countRaw =
       _num(c['levelCount']) ?? (names.isNotEmpty ? names.length.toDouble() : 5);
   final count = countRaw.round().clamp(1, 12);
   final seed = flagshipSeed(c);
+  final copiedExample = colors.length == _examplePalette.length &&
+      _examplePalette.entries
+          .every((e) => '${colors[e.key]}'.toUpperCase() == e.value);
+  if (colors.isEmpty || copiedExample) {
+    colors
+      ..clear()
+      ..addAll(_identityPalettes[seed % _identityPalettes.length]);
+  }
   return <String, dynamic>{
     'flagshipContent': true,
     'title': _clampText(
@@ -220,6 +283,7 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
     'heroName': _clampText(c['heroName'], 24,
         arabic ? 'النجم الصغير' : 'Little Star'), // l10n:content
     'difficulty': difficulty,
+    'heroKind': flagshipHeroKind(c),
     'soundPack': sounds.contains(c['soundPack']) ? c['soundPack'] : 'soft',
     if (colors.isNotEmpty) 'colors': colors,
     'seed': seed,
@@ -814,6 +878,8 @@ Map<String, String> renderFlagshipFiles(
       'title: ${jsonEncode((content['title'] ?? '').toString().trim())},');
   main = field('heroName',
       'heroName: ${jsonEncode((content['heroName'] ?? '').toString().trim())},');
+  main = field('heroKind',
+      "heroKind: ${jsonEncode((content['heroKind'] ?? 'star').toString())},");
   main = field('difficulty',
       'difficulty: ${(_num(content['difficulty']) ?? 2).round()},');
   main = field('soundPack', 'soundPack: SoundPack.${content['soundPack']},');
@@ -834,6 +900,37 @@ Map<String, String> renderFlagshipFiles(
       main = main.replaceFirst(
         RegExp('static const Color ${e.key} = Color\\(0xFF[0-9A-Fa-f]{6}\\);'),
         'static const Color ${e.key} = Color(0xFF$hex);',
+      );
+    }
+  }
+  // ظلال مشتقة من ألوان الهوية نفسها، حتى لا تبقى خلفية كل لعبة
+  // كحلية ثابتة مهما تغيرت ألوانها.
+  String shade(String hex, double f) {
+    final v = int.parse(hex.replaceAll('#', ''), radix: 16);
+    int ch(int shift) =>
+        (((v >> shift) & 0xFF) * f).round().clamp(0, 255);
+    return [16, 8, 0]
+        .map((sh) => ch(sh).toRadixString(16).padLeft(2, '0').toUpperCase())
+        .join();
+  }
+
+  if (colors is Map) {
+    String? col(String k) =>
+        colors[k] is String ? colors[k] as String : null;
+    final derived = <String, String?>{
+      'hillFar': col('skyBottom') == null ? null : shade(col('skyBottom')!, 0.75),
+      'hillNear': col('skyTop') == null ? null : shade(col('skyTop')!, 0.8),
+      'groundEdge': col('ground') == null ? null : shade(col('ground')!, 0.65),
+      'grassDark': col('grass') == null ? null : shade(col('grass')!, 0.75),
+      'heroShade': col('hero') == null ? null : shade(col('hero')!, 0.8),
+      'coinEdge': col('coin') == null ? null : shade(col('coin')!, 0.8),
+      'enemyShade': col('enemy') == null ? null : shade(col('enemy')!, 0.7),
+    };
+    for (final e in derived.entries) {
+      if (e.value == null) continue;
+      main = main.replaceFirst(
+        RegExp('static const Color ${e.key} = Color\\(0xFF[0-9A-Fa-f]{6}\\);'),
+        'static const Color ${e.key} = Color(0xFF${e.value});',
       );
     }
   }
@@ -874,8 +971,8 @@ String flagshipCodeInstruction({required bool arabicUi}) {
 قالب «قفزة النجم» مفعَّل لهذا المشروع — قاعدة صارمة:
 هذه لعبة منصات بلمسة واحدة، والاستوديو يبنيها من محرك قالب مختبر جاهز: البطل يجري وحده ويرتدّ عن الجدران، واللمسة للقفز (الإمساك المطوّل قفزة أعلى)، والهدف بوابة في نهاية المرحلة، مع عملات وأشواك ومناشير وحرّاس ونوابض وحفظ تقدم وشاشات رئيسية ولعب وإيقاف وفوز. لا تكتب أي كود Dart ولا محركاً ولا شاشات ولا إحداثيات مراحل — هندسة المراحل يولّدها المحرك إجرائياً من بذرة وصعوبة مضمونة قابلة للإنهاء. مهمتك كتابة هوية اللعبة فقط، والاستوديو يركّب اللعبة ويفحصها قبل البناء.
 أخرج كائن JSON واحداً فقط، بلا مقدمة وبلا تعليق وبلا بلوكات كود، بهذا الشكل بالضبط:
-{"flagshipContent":true,"title":"اسم اللعبة","heroName":"اسم البطل","difficulty":2,"levelCount":5,"soundPack":"soft","colors":{"skyTop":"#1B2A5E","skyBottom":"#4A3A8C","ground":"#3D2C63","grass":"#37C978","hero":"#FFC94D","scarf":"#E5484D","coin":"#FFD93B","enemy":"#7C5CD6","gate":"#FFE9A8"},"levelNames":["الخطوة الأولى","الساحل","سلم الفنار","الغرفة المظلمة","القمة"],"levelHints":["المس الشاشة للقفز","انتبه للحرّاس"]}
-المدىات: title من محرفين إلى ٤٠، heroName من محرفين إلى ٢٤، difficulty عدد صحيح ١–٥، levelCount من ٤ إلى ٦، soundPack واحدة من none/soft/arcade فقط، الألوان #RRGGBB من الحقول المعروضة فقط، levelNames اسم لكل مرحلة بعدد levelCount نفسه وكل اسم حتى ٤٠ محرفاً، وlevelHints تلميح قصير اختياري لكل مرحلة حتى ٩٠ محرفاً. $lang خذ الاسم والألوان والصعوبة وحزمة الصوت من مخرجات الأقسام التي قبلك إن وجدت، واجعل أسماء المراحل من عالم الفكرة وقصتها متدرجة حتى النهاية.''';
+{"flagshipContent":true,"title":"<اسم من الفكرة>","heroName":"<بطل الفكرة>","heroKind":"cat|robot|bird|knight|fox|rabbit|frog|star","difficulty":<1-5>,"levelCount":<4-6>,"soundPack":"soft","colors":{"skyTop":"#RRGGBB","skyBottom":"#RRGGBB","ground":"#RRGGBB","grass":"#RRGGBB","hero":"#RRGGBB","scarf":"#RRGGBB","coin":"#RRGGBB","enemy":"#RRGGBB","gate":"#RRGGBB"},"levelNames":["<اسم مرحلة من عالم الفكرة>"],"levelHints":["<تلميح قصير>"]}
+ممنوع نسخ أي اسم أو لون من أمثلة سابقة: كل قيمة من عالم هذه الفكرة وحدها، فاللعبة يجب أن تختلف مظهراً ومراحل عن أي لعبة أخرى. heroKind نوع البطل الذي سيُرسم فعلاً. المدىات: title من محرفين إلى ٤٠، heroName من محرفين إلى ٢٤، difficulty عدد صحيح ١–٥، levelCount من ٤ إلى ٦، soundPack واحدة من none/soft/arcade فقط، الألوان #RRGGBB من الحقول المعروضة فقط، levelNames اسم لكل مرحلة بعدد levelCount نفسه وكل اسم حتى ٤٠ محرفاً، وlevelHints تلميح قصير اختياري لكل مرحلة حتى ٩٠ محرفاً. $lang خذ الاسم والألوان والصعوبة وحزمة الصوت من مخرجات الأقسام التي قبلك إن وجدت، واجعل أسماء المراحل من عالم الفكرة وقصتها متدرجة حتى النهاية.''';
 }
 
 /// سطر القالب لبقية الأقسام: كل قسم يعبّئ خانته من المحتوى، لا يخترع
