@@ -358,5 +358,42 @@ void main() {
       expect(validateFlagshipContent(m), isEmpty);
     });
 
+    test('بذرة إبراهيم الحرفية: سمات الفكرة تفوز على قيم النموذج', () {
+      // مخرجات قسم البرمجة كما لصقها إبراهيم من studio-86 حرفياً،
+      // وفكرته: روبوت، سبع مراحل، بنفسجية وسماوية، فوق المتوسطة.
+      const output =
+          '{"flagshipContent":true,"title":"ساعي البريد الفضائي",'
+          '"heroName":"نجم السريع","heroKind":"star","difficulty":3,'
+          '"levelCount":5,"soundPack":"soft","colors":{'
+          '"skyTop":"#1E3A8A","skyBottom":"#3B82F6","ground":"#4B5563",'
+          '"grass":"#10B981","hero":"#F59E0B","scarf":"#EF4444",'
+          '"coin":"#FACC15","enemy":"#8B5CF6","gate":"#FFFFFF"},'
+          '"levelNames":["المدخل الكوني","المنطقة النجمية","حافة السحابة",'
+          '"المدى المظلم","بوابة النهاية"],'
+          '"levelHints":["ابدأ بالقفز لتجاوز الحواجز"]}';
+      const idea =
+          'لعبة منصات بلمسة واحدة اسمها ساعي البريد الفضائي: روبوت صغير '
+          'يجري وحده فوق جسور محطة فضائية، يقفز بلمستي فوق فجوات وأشعة '
+          'ليزر وحرّاس آليين، يجمع رسائل مضيئة ويوصلها لبوابة النقل في '
+          'نهاية كل مرحلة، سبع مراحل تزداد صعوبة، ألوان بنفسجية '
+          'وسماوية، وصعوبة فوق المتوسطة';
+      final parsed = parseFlagshipContent(output,
+          ideaHint: 'ساعي البريد الفضائي $idea');
+      expect(parsed.ok, isTrue, reason: '${parsed.issues}');
+      final m = parsed.content!;
+      expect(m['heroKind'], 'robot');
+      expect(m['difficulty'], 4);
+      expect((m['levels'] as List).length, 7);
+      final colors = m['colors'] as Map;
+      expect(colors['skyTop'], '#2A0A4A'); // بنفسجي داكن
+      expect(colors['skyBottom'], '#00B4D8'); // سماوي
+      final names = [for (final l in m['levels'] as List) (l as Map)['name']];
+      expect(names, isNot(contains('المرحلة 6')));
+      expect(names, isNot(contains('المرحلة 7')));
+      final main = renderFlagshipFiles(m, arabicUi: true)['lib/main.dart']!;
+      expect(main, contains('heroKind: "robot"'));
+      expect(validateFlagshipContent(m), isEmpty);
+    });
+
   });
 }

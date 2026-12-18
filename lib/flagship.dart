@@ -198,23 +198,110 @@ const List<String> flagshipHeroKinds = [
 
 /// يستنتج نوع البطل من حقل صريح أو من كلمات اسم البطل والعنوان، حتى
 /// يخرج القط قطاً والروبوت روبوتاً ولو لم يكتب النموذج النوع.
+const Map<String, List<String>> _heroKindHints = {
+  'cat': ['قط', 'cat', 'kitten'],
+  'robot': ['روبوت', 'آلي', 'robot', 'android'],
+  'bird': ['طائر', 'عصفور', 'نورس', 'صقر', 'bird', 'owl', 'بومة'],
+  'knight': ['فارس', 'knight', 'محارب'],
+  'fox': ['ثعلب', 'fox'],
+  'rabbit': ['أرنب', 'rabbit', 'bunny'],
+  'frog': ['ضفدع', 'frog'],
+};
+
+/// نوع بطل مذكور صراحة في فكرة المستخدم: أول ذكر في الفكرة يفوز حتمياً
+/// على heroKind النموذج، فلا يخرج «روبوت» في الفكرة نجماً لأن النموذج
+/// كتب star (بذرة «ساعي البريد الفضائي» على هاتف إبراهيم).
+String? _ideaHeroKind(String ideaHint) {
+  final text = ideaHint.toLowerCase();
+  String? best;
+  var bestAt = 1 << 30;
+  for (final e in _heroKindHints.entries) {
+    for (final word in e.value) {
+      final at = text.indexOf(word);
+      if (at >= 0 && at < bestAt) {
+        bestAt = at;
+        best = e.key;
+      }
+    }
+  }
+  return best;
+}
+
 String flagshipHeroKind(Map<String, dynamic> c, {String ideaHint = ''}) {
+  final fromIdea = _ideaHeroKind(ideaHint);
+  if (fromIdea != null) return fromIdea;
   final explicit = '${c['heroKind'] ?? ''}'.trim().toLowerCase();
   if (flagshipHeroKinds.contains(explicit)) return explicit;
-  final text = '${c['heroName']} ${c['title']} $ideaHint'.toLowerCase();
-  const hints = <String, List<String>>{
-    'cat': ['قط', 'cat', 'kitten'],
-    'robot': ['روبوت', 'آلي', 'robot', 'android'],
-    'bird': ['طائر', 'عصفور', 'نورس', 'صقر', 'bird', 'owl', 'بومة'],
-    'knight': ['فارس', 'knight', 'محارب'],
-    'fox': ['ثعلب', 'fox'],
-    'rabbit': ['أرنب', 'rabbit', 'bunny'],
-    'frog': ['ضفدع', 'frog'],
-  };
-  for (final e in hints.entries) {
+  final text = '${c['heroName']} ${c['title']}'.toLowerCase();
+  for (final e in _heroKindHints.entries) {
     if (e.value.any(text.contains)) return e.key;
   }
   return 'star';
+}
+
+/// لوحة من ألوان مذكورة بالاسم في الفكرة (بنفسجية وسماوية مثلاً):
+/// تفوز حتمياً على ألوان النموذج الافتراضية، فلا تخرج لعبة طلب صاحبها
+/// البنفسجي والسماوي زرقاء وخضراء لأن النموذج كتب لوحته المعتادة.
+Map<String, String>? _ideaPalette(String ideaHint) {
+  // [داكن، أساسي، فاتح] لكل لون مسمّى في الفكرة.
+  const lexicon = <String, List<String>>{
+    'بنفسج': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
+    'أرجوان': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
+    'purple': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
+    'سماوي': ['#06324A', '#00B4D8', '#90E0EF'],
+    'سماوية': ['#06324A', '#00B4D8', '#90E0EF'],
+    'cyan': ['#06324A', '#00B4D8', '#90E0EF'],
+    'فيروز': ['#053B3B', '#12B5A5', '#99F6E4'],
+    'turquoise': ['#053B3B', '#12B5A5', '#99F6E4'],
+    'كحلي': ['#0A1F44', '#1D4ED8', '#93C5FD'],
+    'navy': ['#0A1F44', '#1D4ED8', '#93C5FD'],
+    'أزرق': ['#0B2A5B', '#2563EB', '#93C5FD'],
+    'زرقاء': ['#0B2A5B', '#2563EB', '#93C5FD'],
+    'blue': ['#0B2A5B', '#2563EB', '#93C5FD'],
+    'أخضر': ['#0B3D2E', '#22C55E', '#86EFAC'],
+    'خضراء': ['#0B3D2E', '#22C55E', '#86EFAC'],
+    'green': ['#0B3D2E', '#22C55E', '#86EFAC'],
+    'برتقال': ['#4A1E02', '#F97316', '#FDBA74'],
+    'orange': ['#4A1E02', '#F97316', '#FDBA74'],
+    'أحمر': ['#450A0A', '#DC2626', '#FCA5A5'],
+    'حمراء': ['#450A0A', '#DC2626', '#FCA5A5'],
+    'red': ['#450A0A', '#DC2626', '#FCA5A5'],
+    'وردي': ['#4A1942', '#EC4899', '#F9A8D4'],
+    'pink': ['#4A1942', '#EC4899', '#F9A8D4'],
+    'ذهبي': ['#3D2E02', '#D4A017', '#FDE68A'],
+    'ذهبية': ['#3D2E02', '#D4A017', '#FDE68A'],
+    'gold': ['#3D2E02', '#D4A017', '#FDE68A'],
+    'أصفر': ['#3D3202', '#EAB308', '#FEF08A'],
+    'صفراء': ['#3D3202', '#EAB308', '#FEF08A'],
+    'yellow': ['#3D3202', '#EAB308', '#FEF08A'],
+    'بني': ['#2B1A12', '#8B5E3C', '#D6B48C'],
+    'brown': ['#2B1A12', '#8B5E3C', '#D6B48C'],
+    'رمادي': ['#1F2937', '#6B7280', '#D1D5DB'],
+    'gray': ['#1F2937', '#6B7280', '#D1D5DB'],
+    'grey': ['#1F2937', '#6B7280', '#D1D5DB'],
+  };
+  final text = ideaHint.toLowerCase();
+  final found = <(int, List<String>)>[];
+  final seen = <String>{};
+  for (final e in lexicon.entries) {
+    final at = text.indexOf(e.key);
+    if (at >= 0 && seen.add(e.value[1])) found.add((at, e.value));
+  }
+  if (found.isEmpty) return null;
+  found.sort((a, b) => a.$1.compareTo(b.$1));
+  final primary = found.first.$2;
+  final secondary = found.length > 1 ? found[1].$2 : primary;
+  return {
+    'skyTop': primary[0],
+    'skyBottom': secondary[1],
+    'ground': primary[0],
+    'grass': secondary[1],
+    'hero': '#E8EEF7',
+    'scarf': secondary[1],
+    'coin': '#FFD93B',
+    'enemy': '#FF3355',
+    'gate': secondary[2],
+  };
 }
 
 /// لوحات هوية منسّقة: إن غابت الألوان أو نسخ النموذج لوحة المثال
@@ -261,11 +348,30 @@ int? _ideaLevelCount(String idea) {
       return e.value;
     }
   }
+  const enWords = {
+    'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7,
+    'eight': 8, 'nine': 9, 'ten': 10,
+  };
+  final lower = t.toLowerCase();
+  for (final e in enWords.entries) {
+    if (lower.contains('${e.key} levels') ||
+        lower.contains('${e.key} stages')) {
+      return e.value;
+    }
+  }
   return null;
 }
 
 /// صعوبة صريحة في الفكرة تفوز على تخمين النموذج.
 int? _ideaDifficulty(String idea) {
+  final lower = idea.toLowerCase();
+  if (lower.contains('above medium') || lower.contains('above-medium')) {
+    return 4;
+  }
+  if (lower.contains('very hard')) return 5;
+  if (lower.contains('hard')) return 4;
+  if (lower.contains('medium')) return 3;
+  if (lower.contains('easy')) return 2;
   if (idea.contains('فوق المتوسطة') || idea.contains('فوق المتوسط')) return 4;
   if (idea.contains('صعبة جداً') || idea.contains('صعبة جدا')) return 5;
   if (idea.contains('صعوبة صعبة') || idea.contains('صعب')) return 4;
@@ -330,8 +436,26 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
         _clampText(c['title'], 40, arabic ? 'قفزة النجم' : 'Star Leap'),
         count,
         arabic);
+  } else if (names.length < count) {
+    // أسماء النموذج أقل من عدد مراحل الفكرة (٥ أسماء لسبع مراحل):
+    // تُستكمل بأسماء من عالم العنوان، لا «المرحلة ٦» عامة.
+    final extra = _themedLevelNames(
+        _clampText(c['title'], 40, arabic ? 'قفزة النجم' : 'Star Leap'),
+        count,
+        arabic);
+    names = [
+      ...names,
+      for (final n in extra)
+        if (!names.contains(n)) n,
+    ].take(count).toList();
   }
   final seed = flagshipSeed(c);
+  final ideaPalette = _ideaPalette(ideaHint);
+  if (ideaPalette != null) {
+    colors
+      ..clear()
+      ..addAll(ideaPalette);
+  }
   final copiedExample = colors.length == _examplePalette.length &&
       _examplePalette.entries
           .every((e) => '${colors[e.key]}'.toUpperCase() == e.value);
@@ -340,14 +464,31 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
       ..clear()
       ..addAll(_identityPalettes[seed % _identityPalettes.length]);
   }
+  final heroKind = flagshipHeroKind(c, ideaHint: ideaHint);
+  final explicitKind = '${c['heroKind'] ?? ''}'.trim().toLowerCase();
+  // إن فاز نوع بطل الفكرة على نوع النموذج، فاسم بطل النموذج من عالم آخر
+  // («نجم السريع» لبطل روبوت) ويُستبدل باسم من نوع البطل الفعلي.
+  const kindNamesAr = {
+    'cat': 'قط صغير', 'robot': 'روبوت صغير', 'bird': 'طائر صغير',
+    'knight': 'فارس صغير', 'fox': 'ثعلب صغير', 'rabbit': 'أرنب صغير',
+    'frog': 'ضفدع صغير', 'star': 'النجم الصغير',
+  };
+  const kindNamesEn = {
+    'cat': 'Little Cat', 'robot': 'Little Robot', 'bird': 'Little Bird',
+    'knight': 'Little Knight', 'fox': 'Little Fox',
+    'rabbit': 'Little Rabbit', 'frog': 'Little Frog', 'star': 'Little Star',
+  };
+  final heroName = (explicitKind.isNotEmpty && explicitKind != heroKind)
+      ? (arabic ? kindNamesAr[heroKind]! : kindNamesEn[heroKind]!)
+      : _clampText(c['heroName'], 24,
+          arabic ? 'النجم الصغير' : 'Little Star'); // l10n:content
   return <String, dynamic>{
     'flagshipContent': true,
     'title': _clampText(
         c['title'], 40, arabic ? 'قفزة النجم' : 'Star Leap'), // l10n:content
-    'heroName': _clampText(c['heroName'], 24,
-        arabic ? 'النجم الصغير' : 'Little Star'), // l10n:content
+    'heroName': heroName,
     'difficulty': difficulty,
-    'heroKind': flagshipHeroKind(c, ideaHint: ideaHint),
+    'heroKind': heroKind,
     'soundPack': sounds.contains(c['soundPack']) ? c['soundPack'] : 'soft',
     if (colors.isNotEmpty) 'colors': colors,
     'seed': seed,
