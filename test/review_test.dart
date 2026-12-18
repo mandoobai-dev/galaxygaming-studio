@@ -36,10 +36,6 @@ class Rev2 implements Transport {
     return '{"choices":[{"message":{"content":${_json(t)}}}]}';
   }
 
-  String _wrap(String t) {
-    if (t.isEmpty) return '{}';
-    return '{"choices":[{"message":{"content":${_json(t)}}}]}';
-  }
 
   String _json(String t) =>
       '"${t.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', '\\n')}"';

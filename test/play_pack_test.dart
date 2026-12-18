@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,10 +21,11 @@ void main() {
         'phone-1.png': 'https://example.invalid/p1',
         'phone-2.png': 'https://example.invalid/broken',
       },
-      download: (url) async {
+      download: (url, dest) async {
         asked.add(url);
-        if (url.endsWith('broken')) return null;
-        return Uint8List.fromList([1, 2, 3, 4]);
+        if (url.endsWith('broken')) return false;
+        await dest.writeAsBytes([1, 2, 3, 4], flush: true);
+        return true;
       },
     );
 

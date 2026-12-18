@@ -273,65 +273,6 @@ jobs:
         uses: actions/deploy-pages@v4
 ''';
 
-/// سير عمل تطبيق الاستوديو نفسه — بيتحط مرة وحدة بجذر المستودع.
-const String studioWorkflow = '''
-name: build-studio-apk
-on:
-  push:
-    branches: [main]
-    paths:
-      - 'lib/**'
-      - 'pubspec.yaml'
-      - 'android/**'
-      - '.github/workflows/build-studio-apk.yml'
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.50.3'
-          channel: stable
-          cache: true
-      - name: Get packages
-        run: flutter pub get
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos || true
-      - name: Test
-        run: flutter test || true
-      - name: Build release APK
-        run: flutter build apk --release --build-number \${{ github.run_number }}
-      - name: Build release AAB
-        run: flutter build appbundle --release --build-number \${{ github.run_number }}
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: studio-apk
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-      - name: Publish APK and AAB as a release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: studio-\${{ github.run_number }}
-          name: studio build \${{ github.run_number }}
-          files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
-''';
-
 class GitHubUser {
   final String login;
   const GitHubUser(this.login);
@@ -387,6 +328,22 @@ class JobInfo {
 }
 
 /// عميل GitHub: يكلّم api.github.com بالتوكن اللي على التلفون.
+
+/// اختيار تشغيل أُرسل يدويًا: من سير عمل هذا المشروع وحده، ولم يكن
+/// موجودًا قبل الإرسال (أو على كوميتنا) — لا أول تشغيل في المستودع
+/// أيًّا كان مشروعه.
+RunInfo? selectDispatchedRun(
+  List<RunInfo> runs, {
+  required String workflowPath,
+  required Set<int> knownIds,
+  required String sha,
+}) {
+  for (final r in runs) {
+    if (!r.path.endsWith(workflowPath)) continue;
+    if (!knownIds.contains(r.id) || r.headSha == sha) return r;
+  }
+  return null;
+}
 
 /// نتيجة التحقق من مستودع العمل: الاسم الذي ستُكتب عليه المشاريع فعلًا،
 /// وتنبيه يُعرض على الشاشة إذا اضطررنا لاستعمال اسم غير المكتوب.
@@ -521,6 +478,10 @@ class GitHubClient {
     final r = await transport.get(
         '$apiBase/repos/$repo/git/trees/$treeSha?recursive=1', _headers);
     final j = _json(r);
+    if (j is Map && j['truncated'] == true) {
+      throw ApiException(tr(
+          'شجرة المستودع أكبر من أن تُقرأ كاملة، فلا أستطيع تنظيف ملفات التشغيل السابق بأمان.'));
+    }
     if (j is! Map || j['tree'] is! List) return const [];
     final out = <String>[];
     for (final t in (j['tree'] as List)) {
@@ -558,7 +519,10 @@ class GitHubClient {
     try {
       parent = await headSha(repo, branch: branch);
       baseTree = await _headTree(repo, parent);
-    } catch (_) {
+    } on ApiException catch (e) {
+      // 404 وحده يعني مستودعًا فارغًا بلا فرع. أي خطأ آخر (403، شبكة)
+      // يُرفع كما هو، لا يُبتلع كأنه مستودع فارغ فتُكتب فوقه ملفات.
+      if (!e.message.contains('404')) rethrow;
       parent = null;
       baseTree = null;
     }
@@ -582,7 +546,7 @@ class GitHubClient {
         return shaNow;
       }
       return commitFiles(repo, {for (final e in files.entries.skip(1)) e.key: e.value},
-          message: message, branch: branch);
+          message: message, branch: branch, pruneUnder: pruneUnder);
     }
 
     final entries = <Map<String, dynamic>>[];
@@ -964,14 +928,15 @@ String androidPrefixFor(ProjectType t) => switch (t) {
       ProjectType.tool => 'com.galaxytool',
     };
 
-/// معرّف أندرويد لكل مشروع: البادئة بحسب النوع ثم اسم المشروع بحروف لاتينية.
+/// معرّف أندرويد لكل مشروع: البادئة بحسب النوع ثم مفتاح المشروع
+/// المثبّت بحروف لاتينية (الاسم الأول + ذيل المعرّف).
 ///
-/// مثال: مشروع لعبة اسمه «حارس الكنز» يصير com.galaxygaming.haresalkanz.
-/// الشرطة والمسافات تُحذف لأن معرّف الحزمة لا يقبلها، وإن لم يكن في الاسم
-/// حرف لاتيني نرجع لمعرّف المشروع كي لا يبقى المعرّف ناقصًا.
+/// الشرطة والمسافات تُحذف لأن معرّف الحزمة لا يقبلها.
 String appIdFor(Project p) {
-  final slug = slugFromTitle(p.title, p.id);
-  var seg = slug.replaceAll(RegExp(r'[^a-z0-9]+'), '');
+  // من مفتاح المشروع المثبّت عند إنشائه (الاسم + ذيل معرّفه)، لا من
+  // العنوان الحالي: إعادة التسمية لا تمنع الترقية، ومشروعان بنفس
+  // الاسم لا يتصادمان على معرّف واحد.
+  var seg = p.repoSlug.replaceAll(RegExp(r'[^a-z0-9]+'), '');
   if (seg.isEmpty) seg = 'a${_base36(p.id)}';
   if (RegExp(r'^[0-9]').hasMatch(seg)) seg = 'a$seg';
   return '${androidPrefixFor(p.type)}.$seg';
@@ -1043,9 +1008,32 @@ if os.path.exists(manifest):
         print('identity: label -> %s' % safe)
 ''';
 
-/// سياسة خصوصية للعبة، مبنية على الأذونات التي تطلبها اللعبة فعلًا.
-/// بلا اسم، بلا إيميل، بلا أي بيانات شخصية — صفحة عامة تُلصق في Play Console.
-String privacyPolicyHtml(String gameName, List<String> permissions) {
+/// هل يستعمل الكود المولَّد الإنترنت فعلًا؟ من الكود والحزم، لا تخمينًا:
+/// عميل شبكة، أو حزمة شبكة، أو إذن INTERNET صريح.
+bool codeUsesInternet(Map<String, String> files) {
+  final net = RegExp(
+      r'\b(HttpClient|WebSocket|Socket\.connect|http\.(get|post|put|delete|read)|Dio\s*\(|dio\.(get|post))\b|package:(http|dio|web_socket_channel|graphql|chopper)/|android\.permission\.INTERNET');
+  for (final e in files.entries) {
+    if (e.key.endsWith('.dart') && net.hasMatch(e.value)) return true;
+    if (e.key.endsWith('pubspec.yaml') &&
+        RegExp(r'^\s{2}(http|dio|web_socket_channel|graphql|chopper)\s*:',
+                multiLine: true)
+            .hasMatch(e.value)) {
+      return true;
+    }
+    if (e.key.endsWith('AndroidManifest.xml') &&
+        e.value.contains('android.permission.INTERNET')) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// سياسة خصوصية للعبة، مبنية على ما تفعله فعلًا: إن كانت تستعمل
+/// الإنترنت قالت ذلك صراحة، ولا تدّعي «بلا إنترنت» أبدًا على خلافه.
+/// استضافة الصفحة قرار صاحب المشروع — هنا النص وحده.
+String privacyPolicyHtml(String gameName, List<String> permissions,
+    {bool usesInternet = false}) {
   final safeName = gameName.replaceAll('<', '').replaceAll('>', '');
   final hasPerms = permissions.isNotEmpty;
   final permList = permissions.map((p) => '<li>$p</li>').join();
@@ -1071,13 +1059,14 @@ String privacyPolicyHtml(String gameName, List<String> permissions) {
 <p class="dim">آخر تحديث: 2026</p>
 
 <h2>ما نجمعه</h2>
-<p>لا شيء. لا تجمع اللعبة بيانات شخصية، ولا تطلب حسابًا، ولا تحتوي إعلانات ولا تحليلات ولا تتبّعًا.</p>
+<p>لا تجمع اللعبة بيانات شخصية، ولا تطلب حسابًا، ولا تحتوي إعلانات ولا تحليلات ولا تتبّعًا.</p>
+${usesInternet ? '<p>تتصل اللعبة بالإنترنت لتشغيل وظيفتها. ما يُرسل هو ما تتطلبه تلك الوظيفة وحدها، ولا يُستعمل للإعلانات أو التتبّع.</p>' : ''}
 
 <h2>الأذونات</h2>
-${hasPerms ? '<p>تطلب اللعبة الأذونات التالية فقط:</p><ul>$permList</ul>' : '<p>لا تطلب اللعبة أي إذن من الجهاز: لا كاميرا، ولا موقع، ولا جهات اتصال، ولا تخزين خارجي، ولا إنترنت.</p>'}
+${hasPerms ? '<p>تطلب اللعبة الأذونات التالية فقط:</p><ul>$permList</ul>' : usesInternet ? '<p>لا تطلب اللعبة إذن كاميرا ولا موقع ولا جهات اتصال ولا تخزين خارجي. وتستعمل اتصال الإنترنت كما هو موضّح أعلاه.</p>' : '<p>لا تطلب اللعبة أي إذن من الجهاز: لا كاميرا، ولا موقع، ولا جهات اتصال، ولا تخزين خارجي، ولا إنترنت.</p>'}
 
 <h2>البيانات على جهازك</h2>
-<p>يُحفظ أي تقدّم أو إعدادات على جهازك فقط. لا يخرج إلى أي خادم، ولا يمكننا الوصول إليه.</p>
+<p>${usesInternet ? 'يُحفظ أي تقدّم أو إعدادات على جهازك، إلا ما ترسله الوظيفة المتصلة بالإنترنت كما هو موضّح أعلاه.' : 'يُحفظ أي تقدّم أو إعدادات على جهازك فقط. لا يخرج إلى أي خادم، ولا يمكننا الوصول إليه.'}</p>
 
 <h2>الأطفال</h2>
 <p>لا تجمع اللعبة بيانات من أي شخص، ومن ثمّ لا تجمع بيانات من الأطفال.</p>
@@ -1091,8 +1080,9 @@ ${hasPerms ? '<p>تطلب اللعبة الأذونات التالية فقط:</
 <div class="en">
 <h1>Privacy Policy — $safeName</h1>
 <p>This game collects no personal data. There are no accounts, no ads, no analytics and no tracking.</p>
-<p>${hasPerms ? 'The game requests only these device permissions: ' + permissions.join(', ') + '.' : 'The game requests no device permissions at all: no camera, no location, no contacts, no external storage and no internet access.'}</p>
-<p>Any progress or settings stay on your device. Nothing is sent to a server.</p>
+${usesInternet ? '<p>The game connects to the internet to provide its function. Only what that function requires is sent, and it is not used for ads or tracking.</p>' : ''}
+<p>${hasPerms ? 'The game requests only these device permissions: ' + permissions.join(', ') + '.' : usesInternet ? 'The game requests no camera, location, contacts or external storage permission. It uses an internet connection as described above.' : 'The game requests no device permissions at all: no camera, no location, no contacts, no external storage and no internet access.'}</p>
+<p>${usesInternet ? 'Progress and settings stay on your device, except what the connected function sends as described above.' : 'Any progress or settings stay on your device. Nothing is sent to a server.'}</p>
 <p>No data is collected from anyone, including children.</p>
 <p>Questions: use the game's page on Google Play.</p>
 </div>
@@ -1196,7 +1186,8 @@ Map<String, String> playUploadFiles({
   };
 }
 
-String playPackReadme(String slug, String title, String privacyUrl) {
+String playPackReadme(String slug, String title, String privacyUrl,
+    {String appId = '', bool usesInternet = false}) {
   final name = title.trim().isEmpty ? slug : title.trim();
   // l10n:content
   final short = '$name — جولة قصيرة، وهدف واضح، بلا تعقيد.';
@@ -1209,7 +1200,7 @@ $name لعبة قصيرة على الجوال: جولة بعد جولة، وهد
 • تقدّم محفوظ على جهازك.
 • بلا حساب، بلا إعلانات، بلا تتبّع.
 
-لا تجمع اللعبة أي بيانات، ولا تطلب أي إذن من جهازك.''';
+لا تجمع اللعبة أي بيانات شخصية.${usesInternet ? ' وتتصل بالإنترنت لتشغيل وظيفتها.' : ' ولا تطلب أي إذن من جهازك.'}''';
 
   final shortCut = short.length > 80 ? short.substring(0, 80) : short;
   final fullCut = full.length > 4000 ? full.substring(0, 4000) : full;
@@ -1247,10 +1238,10 @@ $fullCut
 - **تصنيف المحتوى (IARC):** استبيان، والقرار لك في كل سؤال؛ واللعبة بلا عنف ولا محتوى حساس.
 - **الجمهور المستهدف:** قرارك — والفئة ١٣+ أنسب إن لم ترغب في سياسات الأطفال.
 - **أمان البيانات (Data safety):** لا جمع، ولا مشاركة، ولا حذف مطلوب — لعدم وجود بيانات.
-- **الأذونات الحساسة:** ولا واحد. فاللعبة لا تطلب أي إذن.
+- **الأذونات الحساسة:** ولا واحد.${usesInternet ? ' اللعبة تستعمل الإنترنت لوظيفتها — صرّح بذلك في Data safety كما في سياسة الخصوصية.' : ' فاللعبة لا تطلب أي إذن ولا تستعمل الإنترنت.'}
 
 ## ٤) الملفات
-- **اسم الحزمة:** com.example.game (من سقالة Flutter — غيّره قبل أول رفع إن أردت اسمًا دائمًا).
+- **اسم الحزمة:** ${appId.isEmpty ? 'يُقرأ من tool/identity.json في المستودع' : appId} — ثابت لهذا المشروع، لا يتبع إعادة التسمية.
 - **versionCode / versionName:** 1 / 1.0.0 من pubspec.yaml.
 - **AAB:** app-release.aab من نفس الإصدار على GitHub.
 - **مفتاح التوقيع:** مفتاح تجريبي من سير البناء. لأول نشر على Play يلزم مفتاح توقيع دائم، ويُحفظ عندك — Google ترفض فقدانه.
@@ -1596,11 +1587,14 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
         if (project != null) '$base/tool/identity.py': identityScript,
         workflowPath: gameWorkflow(slug),
         if (projectJson.isNotEmpty) 'projects/$slug.json': projectJson,
-        'privacy/$slug.html': privacyPolicyHtml(slug, const []),
+        'privacy/$slug.html': privacyPolicyHtml(slug, const [],
+            usesInternet: codeUsesInternet(rendered)),
         'play/README.md': playPackReadme(
             slug,
             slug,
-            'https://github.com/OWNER/REPO/blob/main/privacy/$slug.html'),
+            'https://github.com/OWNER/REPO/blob/main/privacy/$slug.html',
+            appId: project == null ? '' : appIdFor(project),
+            usesInternet: codeUsesInternet(rendered)),
       },
       slug: slug,
       workflowPath: workflowPath,
@@ -1666,11 +1660,16 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
       if (project != null) '$base/tool/identity.py': identityScript,
       workflowPath: gameWorkflow(slug),
       if (projectJson.isNotEmpty) 'projects/$slug.json': projectJson,
-      'privacy/$slug.html': privacyPolicyHtml(slug, const []),
+      'privacy/$slug.html': privacyPolicyHtml(slug, const [],
+          usesInternet:
+              codeUsesInternet({...rescuedFiles, 'pubspec.yaml': pubspec})),
       'play/README.md': playPackReadme(
           slug,
           slug,
-          'https://github.com/OWNER/REPO/blob/main/privacy/$slug.html'),
+          'https://github.com/OWNER/REPO/blob/main/privacy/$slug.html',
+          appId: project == null ? '' : appIdFor(project),
+          usesInternet:
+              codeUsesInternet({...rescuedFiles, 'pubspec.yaml': pubspec})),
     },
     slug: slug,
     workflowPath: workflowPath,

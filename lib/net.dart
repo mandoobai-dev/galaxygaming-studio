@@ -32,8 +32,22 @@ abstract class Transport {
 }
 
 class IoTransport implements Transport {
+  /// مهلة الطلب كله (اتصال + إرسال + قراءة)، لا لكل مرحلة وحدها:
+  /// عند انتهائها يُغلق العميل قسرًا فيُقطع الاتصال فعلًا، ولا يبقى
+  /// طلب زومبي يستهلك الحصة بعد أن انتقلنا لاحتياطي.
   final Duration timeout;
   IoTransport({this.timeout = const Duration(seconds: 120)});
+
+  IoTransport withTimeout(Duration t) =>
+      t < timeout ? IoTransport(timeout: t) : this;
+
+  Future<T> _within<T>(DateTime deadline, Future<T> Function() run) {
+    final left = deadline.difference(DateTime.now());
+    if (left <= Duration.zero) {
+      throw TimeoutException('request deadline exceeded');
+    }
+    return run().timeout(left);
+  }
 
   HttpClient _open() =>
       HttpClient()..connectionTimeout = const Duration(seconds: 25);
@@ -56,96 +70,66 @@ class IoTransport implements Transport {
     }
   }
 
-  @override
-  Future<HttpResult> post(
-      String url, Map<String, String> headers, String body) async {
+  Future<HttpResult> _send(
+    String method,
+    String url,
+    Map<String, String> headers, {
+    String? body,
+    bool followRedirects = true,
+  }) async {
     _requireSecure(url);
+    final deadline = DateTime.now().add(timeout);
     final client = _open();
     try {
-      final req = await client.postUrl(Uri.parse(url)).timeout(timeout);
+      final uri = Uri.parse(url);
+      final req = await _within(
+          deadline,
+          () => switch (method) {
+                'POST' => client.postUrl(uri),
+                'PATCH' => client.patchUrl(uri),
+                'PUT' => client.putUrl(uri),
+                _ => client.getUrl(uri),
+              });
+      req.followRedirects = followRedirects;
       headers.forEach((k, v) => req.headers.set(k, v));
-      final bytes = utf8.encode(body);
-      req.headers.contentLength = bytes.length;
-      req.add(bytes);
-      final res = await req.close().timeout(timeout);
-      final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      return HttpResult(res.statusCode, text, headers: _headers(res));
+      if (body != null) {
+        final bytes = utf8.encode(body);
+        req.headers.contentLength = bytes.length;
+        req.add(bytes);
+      }
+      final res = await _within(deadline, () => req.close());
+      final text =
+          await _within(deadline, () => res.transform(utf8.decoder).join());
+      return HttpResult(res.statusCode, text,
+          location: res.headers.value('location') ?? '',
+          headers: _headers(res));
     } finally {
+      // إغلاق قسري: عند انتهاء المهلة يُقطع المقبس، لا يُترك الطلب
+      // يكمل في الخلفية ويستهلك حصة المزوّد.
       client.close(force: true);
     }
   }
 
   @override
-  Future<HttpResult> getOnce(String url, Map<String, String> headers) async {
-    _requireSecure(url);
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 25);
-    try {
-      final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
-      req.followRedirects = false;
-      headers.forEach((k, v) => req.headers.set(k, v));
-      final res = await req.close().timeout(timeout);
-      final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      final loc = res.headers.value('location') ?? '';
-      return HttpResult(res.statusCode, text,
-          location: loc, headers: _headers(res));
-    } finally {
-      client.close(force: true);
-    }
-  }
+  Future<HttpResult> post(String url, Map<String, String> headers, String body) =>
+      _send('POST', url, headers, body: body);
+
+  @override
+  Future<HttpResult> getOnce(String url, Map<String, String> headers) =>
+      _send('GET', url, headers, followRedirects: false);
 
   @override
   Future<HttpResult> patch(
-      String url, Map<String, String> headers, String body) async {
-    _requireSecure(url);
-    final client = _open();
-    try {
-      final req = await client.patchUrl(Uri.parse(url)).timeout(timeout);
-      headers.forEach((k, v) => req.headers.set(k, v));
-      final bytes = utf8.encode(body);
-      req.headers.contentLength = bytes.length;
-      req.add(bytes);
-      final res = await req.close().timeout(timeout);
-      final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      return HttpResult(res.statusCode, text, headers: _headers(res));
-    } finally {
-      client.close(force: true);
-    }
-  }
+          String url, Map<String, String> headers, String body) =>
+      _send('PATCH', url, headers, body: body);
 
   @override
-  Future<HttpResult> put(
-      String url, Map<String, String> headers, String body) async {
-    _requireSecure(url);
-    final client = _open();
-    try {
-      final req = await client.putUrl(Uri.parse(url)).timeout(timeout);
-      headers.forEach((k, v) => req.headers.set(k, v));
-      final bytes = utf8.encode(body);
-      req.headers.contentLength = bytes.length;
-      req.add(bytes);
-      final res = await req.close().timeout(timeout);
-      final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      return HttpResult(res.statusCode, text, headers: _headers(res));
-    } finally {
-      client.close(force: true);
-    }
-  }
+  Future<HttpResult> put(String url, Map<String, String> headers, String body) =>
+      _send('PUT', url, headers, body: body);
 
   @override
-  Future<HttpResult> get(String url, Map<String, String> headers) async {
-    _requireSecure(url);
-    final client = _open();
-    try {
-      final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
-      headers.forEach((k, v) => req.headers.set(k, v));
-      final res = await req.close().timeout(timeout);
-      final text = await res.transform(utf8.decoder).join().timeout(timeout);
-      return HttpResult(res.statusCode, text, headers: _headers(res));
-    } finally {
-      client.close(force: true);
-    }
-  }
+  Future<HttpResult> get(String url, Map<String, String> headers) =>
+      _send('GET', url, headers);
 }
 
 class ApiRequest {
@@ -195,6 +179,29 @@ class RateLimit {
 
 /// من يسمع حدود المزوّد حين يعلنها. يُضبط من التطبيق مرة واحدة.
 void Function(ProviderKind kind, RateLimit limit)? rateLimitSink;
+
+/// يُنادى قبل كل طلب فعلي يخرج لمزوّد (محاولة أولى، إعادة 429،
+/// استكمال مقطوع) — العدّ على المحاولات لا على الأقسام.
+void Function(ProviderKind kind)? callSink;
+
+/// كم طلبًا خرج اليوم لهذا النوع — لفرض سقف اليوم قبل الإرسال.
+int Function(ProviderKind kind)? usageToday;
+
+/// إلغاء تعاوني: عند إلغائه لا تبدأ محاولة جديدة ولا استكمال،
+/// والطلب الجاري تُقطع مهلته الكلية في النقل نفسه.
+class CancelToken {
+  bool _cancelled = false;
+  bool get isCancelled => _cancelled;
+  void cancel() => _cancelled = true;
+}
+
+/// بلغ سقف اليوم الذي حدّده المستخدم لهذا المزوّد — لم يُرسل الطلب.
+class DailyCapReached extends ApiException {
+  final int cap;
+  DailyCapReached(this.cap)
+      : super(tr(
+            'بلغت سقف اليوم الذي حدّدته لهذا المزوّد ($cap طلبًا)، فلم يُرسل طلب جديد. ارفع السقف من «المفاتيح» أو انتظر إلى الغد.'));
+}
 
 /// رسالة عربية واضحة من كود الحالة — ويُحفظ الكود والنص الأصلي تحتها.
 String plainProviderError(int status) {
@@ -306,6 +313,15 @@ bool configReadsImages(ProviderConfig cfg) =>
 
 /// المزوّدين اللي بيقرو صوت مرفق.
 bool providerReadsAudio(ProviderKind k) => k == ProviderKind.gemini;
+
+/// الوسائط التي يقرأها هذا المزوّد بعينه: الاحتياطي الذي لا يقرأ
+/// الصور لا تصله صور المستخدم أصلًا، لا تُرسل ثم تُرفض أو تُهمل.
+List<MediaPart> mediaForConfig(ProviderConfig cfg, List<MediaPart> media) => [
+      for (final m in media)
+        if ((m.mimeType.startsWith('image/') && configReadsImages(cfg)) ||
+            (m.mimeType.startsWith('audio/') && providerReadsAudio(cfg.kind)))
+          m,
+    ];
 
 /// سقف المخرجات المعلن للموديل، وإلا سقف آمن يقبله معظم المزوّدين.
 /// الرقم من وثائق المزوّد (Groq: gpt-oss-120b حدّه ٦٥٥٣٦ رمز مخرج).
@@ -608,11 +624,19 @@ Future<Completion> completeLong(
   bool arabicContinue = true,
   RetryPolicy policy = RetryPolicy.standard,
   Future<void> Function(Duration)? wait,
+  CancelToken? cancel,
+  DateTime? deadline,
 }) async {
   var text = await complete(t, cfg, system, user,
-      media: media, policy: policy, wait: wait);
+      media: media, policy: policy, wait: wait, cancel: cancel, deadline: deadline);
   var passes = 1;
   while (passes < maxPasses && looksTruncated(text)) {
+    // لا استكمال بعد الإلغاء أو نفاد الميزانية: طلب جديد بعد المهلة
+    // يستهلك الحصة بالتوازي مع الاحتياطي الذي انتقلنا إليه.
+    if (cancel?.isCancelled == true ||
+        (deadline != null && !DateTime.now().isBefore(deadline))) {
+      throw ProviderTimeout(policy.attemptTimeout);
+    }
     final tail = text.length > 4000 ? text.substring(text.length - 4000) : text;
     final more = await complete(
       t,
@@ -630,6 +654,8 @@ Future<Completion> completeLong(
       media: media,
       policy: policy,
       wait: wait,
+      cancel: cancel,
+      deadline: deadline,
     );
     if (more.trim().isEmpty) break;
     text = '$text\n$more';
@@ -824,19 +850,39 @@ Future<String> complete(
     Transport t, ProviderConfig cfg, String system, String user,
     {List<MediaPart> media = const [],
     RetryPolicy policy = RetryPolicy.standard,
-    Future<void> Function(Duration)? wait}) async {
-  final req = buildChatRequest(cfg, system, user, media: media);
+    Future<void> Function(Duration)? wait,
+    CancelToken? cancel,
+    DateTime? deadline}) async {
+  final req = buildChatRequest(cfg, system, user,
+      media: mediaForConfig(cfg, media));
   final waits = <Duration>[];
   for (var attempt = 1;; attempt++) {
+    if (cancel?.isCancelled == true) {
+      throw ProviderTimeout(policy.attemptTimeout);
+    }
+    var attemptTimeout = policy.attemptTimeout;
+    if (deadline != null) {
+      final left = deadline.difference(DateTime.now());
+      if (left <= Duration.zero) throw ProviderTimeout(policy.attemptTimeout);
+      if (left < attemptTimeout) attemptTimeout = left;
+    }
+    // سقف اليوم يُفرض قبل الإرسال، لا يُعرض فقط: بلغته = لا طلب يخرج.
+    if (cfg.dailyCap > 0 &&
+        usageToday != null &&
+        usageToday!(cfg.kind) >= cfg.dailyCap) {
+      throw DailyCapReached(cfg.dailyCap);
+    }
+    callSink?.call(cfg.kind);
     final HttpResult res;
     try {
-      // مهلة الطلب كله: النقل وحده كان يمهل كل مرحلة ١٢٠ ثانية، فطلب واحد
-      // صامت يعلّق القسم دقائق. هنا سقف واحد واضح، وبعده احتياطي لا توقف.
-      res = await t
+      // مهلة الطلب كله، والنقل الحقيقي يُنسخ بها فيُقطع المقبس عندها
+      // فعلًا؛ هامش ثانية ليلحق الإغلاق القسري قبل إعلان المهلة.
+      final transport = t is IoTransport ? t.withTimeout(attemptTimeout) : t;
+      res = await transport
           .post(req.url, req.headers, req.body)
-          .timeout(policy.attemptTimeout);
+          .timeout(attemptTimeout + const Duration(seconds: 1));
     } on TimeoutException catch (e) {
-      throw ProviderTimeout(policy.attemptTimeout, raw: '$e');
+      throw ProviderTimeout(attemptTimeout, raw: '$e');
     }
     // المزوّد هو من يعرف كم بقي — نأخذ رقمه من هيدرز رده، نجاحًا كان أو رفضًا.
     final announced = RateLimit.fromHeaders(res.headers);
@@ -855,6 +901,11 @@ Future<String> complete(
       throw _rateLimited(res, waits, asked: asked);
     }
     if (want > policy.maxWait) {
+      throw _rateLimited(res, waits, asked: asked);
+    }
+    // انتظار يتجاوز الميزانية الباقية لا يبدأ: بعده محاولة زومبي.
+    if (deadline != null &&
+        DateTime.now().add(want).isAfter(deadline)) {
       throw _rateLimited(res, waits, asked: asked);
     }
     waits.add(want);

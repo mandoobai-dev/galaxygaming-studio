@@ -196,7 +196,7 @@ class Blueprint {
     }
     b.writeln('  static const double radius = ${radius.toDouble()};');
     b.writeln('  static const double gap = ${spacing.toDouble()};');
-    b.writeln('  static const String direction = ${jsonEncode(direction)};');
+    b.writeln('  static const String direction = ${jsonEncode(direction).replaceAll(r'$', r'\$')};');
     b.writeln();
     b.writeln('  static ThemeData theme() => ThemeData(');
     b.writeln('        colorScheme: ColorScheme.fromSeed(seedColor: primary),');

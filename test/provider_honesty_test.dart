@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:game_studio/l10n.dart';
-import 'package:game_studio/main.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/ui/home_page.dart';

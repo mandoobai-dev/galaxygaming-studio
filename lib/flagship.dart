@@ -1252,6 +1252,11 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
 
 String _n(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 
+/// نص Dart محرفي آمن: jsonEncode وحده لا يهرب $، فعنوان فيه $hero أو
+/// ${...} يصير استيفاءً في الكود المولَّد. هنا يُهرب كل $.
+String dartStringLiteral(String value) =>
+    jsonEncode(value).replaceAll(r'$', r'\$');
+
 String _levelDart(Map<String, dynamic> level) {
   List<List<double>> list(String key, int min, int max) {
     final raw = level[key];
@@ -1264,8 +1269,8 @@ String _levelDart(Map<String, dynamic> level) {
 
   final b = StringBuffer();
   b.writeln('    LevelDef(');
-  b.writeln('      name: ${jsonEncode((level['name'] ?? '').toString())},');
-  b.writeln('      hint: ${jsonEncode((level['hint'] ?? '').toString())},');
+  b.writeln('      name: ${dartStringLiteral((level['name'] ?? '').toString())},');
+  b.writeln('      hint: ${dartStringLiteral((level['hint'] ?? '').toString())},');
   b.writeln('      width: ${_n(_num(level['width']) ?? 1500)},');
   final start = _nums(level['start'], 2, 2) ?? [90, 430];
   final goal = _nums(level['goal'], 4, 4) ?? [1300, 368, 64, 92];
@@ -1344,36 +1349,51 @@ Map<String, String> renderFlagshipFiles(
   var main = flagshipEngineSource;
   String field(String marker, String value) {
     final re = RegExp('// flagship:$marker\\n(\\s*)[^\\n]*');
+    if (!re.hasMatch(main)) {
+      throw StateError('flagship marker missing: $marker');
+    }
     return main.replaceFirstMapped(
         re, (m) => '// flagship:$marker\n${m.group(1)}$value');
   }
 
   main = field('title',
-      'title: ${jsonEncode((content['title'] ?? '').toString().trim())},');
+      'title: ${dartStringLiteral((content['title'] ?? '').toString().trim())},');
   main = field('heroName',
-      'heroName: ${jsonEncode((content['heroName'] ?? '').toString().trim())},');
+      'heroName: ${dartStringLiteral((content['heroName'] ?? '').toString().trim())},');
   main = field('heroKind',
-      "heroKind: ${jsonEncode((content['heroKind'] ?? 'star').toString())},");
+      "heroKind: ${dartStringLiteral((content['heroKind'] ?? 'star').toString())},");
   main = field('difficulty',
       'difficulty: ${(_num(content['difficulty']) ?? 2).round()},');
-  main = field('soundPack', 'soundPack: SoundPack.${content['soundPack']},');
+  const soundPacks = {'none', 'soft', 'arcade'};
+  final soundPack =
+      soundPacks.contains(content['soundPack']) ? content['soundPack'] : 'soft';
+  main = field('soundPack', 'soundPack: SoundPack.$soundPack,');
   final levels = [
     for (final raw in (content['levels'] as List? ?? const []))
       if (raw is Map) _levelDart(Map<String, dynamic>.from(raw)),
   ].join('\n');
-  main = main.replaceFirst(
-    RegExp(r'// flagship:levels-begin.*?// flagship:levels-end', dotAll: true),
-    '// flagship:levels-begin\n$levels\n    // flagship:levels-end',
-  );
-  main = main.replaceFirst(
-      'const bool kArabicUi = true;', 'const bool kArabicUi = $arabicUi;');
+  final levelsRe =
+      RegExp(r'// flagship:levels-begin.*?// flagship:levels-end', dotAll: true);
+  if (!levelsRe.hasMatch(main)) {
+    throw StateError('flagship marker missing: levels');
+  }
+  main = main.replaceFirstMapped(levelsRe,
+      (_) => '// flagship:levels-begin\n$levels\n    // flagship:levels-end');
+  if (!main.contains('const bool kArabicUi = true;')) {
+    throw StateError('flagship marker missing: kArabicUi');
+  }
+  main = main.replaceFirstMapped(
+      'const bool kArabicUi = true;', (_) => 'const bool kArabicUi = $arabicUi;');
   final colors = content['colors'];
   if (colors is Map) {
     for (final e in colors.entries) {
+      // حقل غير مسموح أو قيمة غير #RRGGBB لا يدخل الكود المولَّد أبدًا.
+      if (!flagshipColorFields.contains(e.key)) continue;
+      if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch('${e.value}')) continue;
       final hex = '${e.value}'.replaceAll('#', '').toUpperCase();
-      main = main.replaceFirst(
+      main = main.replaceFirstMapped(
         RegExp('static const Color ${e.key} = Color\\(0xFF[0-9A-Fa-f]{6}\\);'),
-        'static const Color ${e.key} = Color(0xFF$hex);',
+        (_) => 'static const Color ${e.key} = Color(0xFF$hex);',
       );
     }
   }
@@ -1402,9 +1422,9 @@ Map<String, String> renderFlagshipFiles(
     };
     for (final e in derived.entries) {
       if (e.value == null) continue;
-      main = main.replaceFirst(
+      main = main.replaceFirstMapped(
         RegExp('static const Color ${e.key} = Color\\(0xFF[0-9A-Fa-f]{6}\\);'),
-        'static const Color ${e.key} = Color(0xFF${e.value});',
+        (_) => 'static const Color ${e.key} = Color(0xFF${e.value});',
       );
     }
   }

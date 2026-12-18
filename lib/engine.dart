@@ -596,13 +596,22 @@ Future<Completion> completeWithChain(
     if (budget <= Duration.zero) {
       throw ProviderTimeout(totalTimeout);
     }
+    // الإلغاء والمهلة يصلان إلى حلقة المحاولات نفسها: عند انتهاء
+    // الميزانية لا تبدأ محاولة ولا استكمال جديد يستهلك الحصة
+    // بالتوازي مع الاحتياطي، والطلب الجاري يقطعه النقل بمهلته الكلية.
+    final token = CancelToken();
     try {
       return await completeLong(transport, cfg, system, user,
               media: media,
               arabicContinue: arabicContinue,
               wait: wait,
-              policy: policy.capped(budget))
-          .timeout(budget);
+              policy: policy.capped(budget),
+              cancel: token,
+              deadline: DateTime.now().add(budget))
+          .timeout(budget, onTimeout: () {
+        token.cancel();
+        throw TimeoutException('provider budget exceeded');
+      });
     } on TimeoutException catch (e) {
       // انتهت ميزانية هذا المزوّد (انتظارات 429 أو استكمالات طويلة).
       throw ProviderTimeout(budget, raw: '$e');
@@ -623,6 +632,7 @@ Future<Completion> completeWithChain(
     final timedOut = isProviderTimeout(e);
     if (!timedOut &&
         !isRateLimited(e) &&
+        e is! DailyCapReached &&
         !providerCannotServe(e) &&
         !providerFailedForFallback(e)) {
       rethrow;
@@ -651,6 +661,7 @@ Future<Completion> completeWithChain(
                 'انتهت مهلة $primaryName دون رد، ولا يوجد مزوّد احتياطي جاهز للانتقال إليه. أعد تشغيل القسم بعد قليل، أو أضف مفتاح مزوّد آخر من شاشة المفاتيح.') +
             skippedLine);
       }
+      if (e is DailyCapReached) rethrow;
       if (skipped.isEmpty) rethrow;
       throw ApiException(tr(
               'لا يوجد مزوّد احتياطي جاهز: ${skipped.join(' · ')}. آخر خطأ من المزوّد المضبوط: $e'));
@@ -1476,8 +1487,8 @@ class StudioEngine {
 
 
   /// تحليل فشل البناء: بياخذ السجل، وبياسترجاع تشخيص عربي من مزوّد قسم الجودة.
-  Future<String> analyseFailure(
-      String log, StudioSettings settings) async {
+  Future<String> analyseFailure(String log, StudioSettings settings,
+      {bool fallbackOn = true}) async {
     final cfg = settings.providerFor('quality');
     if (!cfg.usable) {
       return tr('لا يوجد مزوّد جاهز لقسم الجودة، فلا أستطيع تحليل السجل. ' 'أدخل مفتاحًا ورابطًا لقسم الجودة ثم أعد المحاولة.');
@@ -1488,7 +1499,8 @@ class StudioEngine {
         'أنت مهندس بناء (build engineer) هادئ ومحدد. تقرأ سجل فشل وتحدد ما انكسر وما يُصلح.',
         failurePrompt(log),
         wait: wait,
-        chain: settings.fallbackChain);
+        chain: settings.fallbackChain,
+        on: fallbackOn);
     return res.text.trim();
   }
 
@@ -1527,7 +1539,8 @@ class StudioEngine {
             reviewNotesPrompt(p, shots: shots.length, seesShots: seesShots),
             media: shotMedia,
             wait: wait,
-            chain: settings.fallbackChain);
+            chain: settings.fallbackChain,
+            on: p.fallbackOn);
         notesText = notesRes.text;
         onCall?.call(qCfg.kind, null);
       } catch (e) {
@@ -1642,7 +1655,7 @@ class StudioEngine {
           deptId == 'code'
               ? codeRepairPrompt(p, existing.output, notes)
               : revisionPrompt(dept, p, existing.output, notes),
-          wait: wait, chain: settings.fallbackChain);
+          wait: wait, chain: settings.fallbackChain, on: p.fallbackOn);
       if (!res.complete) {
         throw ApiException(tr('انقطع رد المزوّد ولم يكتمل — بقي الكود السابق كما هو.'));
       }

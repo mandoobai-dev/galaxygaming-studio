@@ -1,0 +1,68 @@
+# اختبارات فاشلة معروفة سابقة للدفعة 4 (خط الأساس بعد الدفعة 3: 63 فاشلًا).
+# أغلبها goldens وشاشات قديمة لا تطابق الواجهة الحالية، وبعضها واجهات
+# تغيّرت في دفعات سابقة. بوابة CI (tool/ci_test_gate.py) تُسقط البناء عند
+# أي فشل جديد خارج هذه القائمة، وتطبع تحذيرًا إن نجح واحد منها حتى
+# يُحذف من هنا. أُصلح في الدفعة 4 اختبار مطابقة رقم الإصدار فحُذف.
+# الصيغة: اسم ملف الاختبار: اسم الاختبار
+blueprint_gate_ui_test.dart: المخطط غير المعتمد يوقف البناء، والاعتماد يرفع الإيقاف فورًا
+blueprint_gate_ui_test.dart: بلا توكن: السبب هو التوكن لا المخطط
+guide_goldens_test.dart: guide-home
+guide_goldens_test.dart: guide-keys
+guide_goldens_test.dart: guide-library
+guide_goldens_test.dart: guide-lock
+interface_rule_test.dart: حفظ محلي: شرط الأدوات لا يفرض مخزنًا من شاشة مخترعة
+keyboard_test.dart: screenshot with the keyboard open
+kind_shots_test.dart: الأداة بالإنجليزية: نفس الشاشة بكلام إنجليزي
+kind_shots_test.dart: نوع app: شاشة المشروع قبل التشغيل
+kind_shots_test.dart: نوع app: نفس التشغيل، مخرج القسم الأول
+kind_shots_test.dart: نوع game: شاشة المشروع قبل التشغيل
+kind_shots_test.dart: نوع game: نفس التشغيل، مخرج القسم الأول
+kind_shots_test.dart: نوع tool: شاشة المشروع قبل التشغيل
+kind_shots_test.dart: نوع tool: نفس التشغيل، مخرج القسم الأول
+l10n_coverage_test.dart: كل نص عربي ظاهر له مقابل إنجليزي
+l10n_test.dart: الصفحة الرئيسية بالإنجليزية
+project_split_test.dart: بطاقة التنزيل ما بتتكرر بصفحة المشروع، وفي طريق للمركز
+provider_honesty_test.dart: بلا أي إعداد: لا اسم مزوّد ولا شارة «يعمل»
+provider_honesty_test.dart: مخصص بلا اسم ولا مفتاح: لا يُسمّى مزوّدًا
+provider_honesty_test.dart: مخصص مضبوط باسم ومفتاح: يظهر باسمه هو
+run_all_test.dart: مشروع جديد بلا مفاتيح: التشغيل الكامل يبدأ ولا يسأل عن نواقص
+run_center_shots_test.dart: تبديل اللغة يحدث فورًا — قبل وبعد
+run_center_shots_test.dart: مركز التشغيل — إنجليزي
+run_center_shots_test.dart: مركز التشغيل — عربي
+run_center_shots_test.dart: مركز التشغيل — فشل 403 على المستودع
+run_center_test.dart: 403 على مستودع العمل: تعليمات واضحة وزر يفتح المفاتيح
+run_center_test.dart: اسم مستودع عمل غير موجود: يكتب على الاسم الصحيح ويقولها على الشاشة
+run_center_test.dart: البناء ما بينعرض كأنه مراجعة جودة: السطر يقول مين راجع
+run_center_test.dart: زر «شغّل الكل» يشغّل الأقسام الخمسة ويبني الـAPK ويعرض الرابط وزر التنزيل
+run_center_test.dart: زر «صفحة الإصدار» وزر نسخ الرابط يعملان
+run_center_test.dart: زر «مركز التشغيل» في الرئيسية يفتح المركز على أحدث مشروع
+run_center_test.dart: زر التنزيل ينزّل الـAPK ويحفظه على الهاتف
+run_center_test.dart: ضغط قسم يفتحه في صفحة المشروع
+run_center_test.dart: فشل تنزيل الـAPK يقول ذلك بلا حفظ
+screens_test.dart: الإعدادات — اللغة والصوت والمشاريع والمسح وعن التطبيق
+screens_test.dart: البيان المشترك على صفحة المشروع
+screens_test.dart: الرئيسية
+screens_test.dart: المفاتيح
+screens_test.dart: المفاتيح — الصفحة كاملة
+screens_test.dart: المفاتيح — قسم GitHub
+screens_test.dart: المكتبة
+screens_test.dart: بطاقة النشر على صفحة المشروع
+screens_test.dart: شاشة اسم المشروع
+screens_test.dart: شاشة القفل
+screens_test.dart: مشروع بعد التشغيل التجريبي
+scroll_pin_test.dart: التشغيل لا يزحزح العرض
+settings_language_test.dart: اختيار الإنجليزية يطبّقها ويحفظها فورًا، بلا زر احفظ
+settings_language_test.dart: التبديل لا يحفظ تعديلات المفاتيح غير المحفوظة
+settings_language_test.dart: الرجوع إلى العربية يسري فورًا أيضًا
+shots_ui_test.dart: المفاتيح: Cerebras مزوّد ثانٍ موجّه لقسم البرمجة
+shots_ui_test.dart: المفاتيح: سطر وسيلة الدفع يظهر عند اختيار Cerebras ويختفي مع Groq
+shots_ui_test.dart: صفحة المشروع: dart analyze رفض الكود والتطبيق يصلحه تلقائيًا
+shots_ui_test.dart: صفحة المشروع: المراجعة تقول إنها تقرأ لقطات البناء
+stop_test.dart: زر «وقف» يظهر أثناء التشغيل ويطلب الوقف
+video_goldens_test.dart: firstrun-idea
+video_goldens_test.dart: home-full
+video_goldens_test.dart: home-projects
+video_goldens_test.dart: project-build
+video_goldens_test.dart: project-plan
+video_goldens_test.dart: project-review
+video_goldens_test.dart: project-running

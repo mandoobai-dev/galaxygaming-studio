@@ -30,7 +30,7 @@ Project _p({String design = 'x', String code = 'y', String art = 'z',
 
 void main() {
   test('بناء سليم يمر', () {
-    expect(buildGateProblem({'app-release.apk': 59 * 1024 * 1024}), isNull);
+    expect(buildGateProblem({'app-release.apk': 59 * 1024 * 1024, 'app-release.aab': 40 * 1024 * 1024}), isNull);
   });
 
   test('بلا APK يتوقف برسالة واضحة', () {

@@ -1,7 +1,8 @@
 import 'dart:io';
-import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
+
+import 'apk_to_phone.dart';
 
 /// حزمة رفع Play بعد تجهيزها: مسار الزيب، وما دخل فيه، وما فشل تنزيله.
 class PlayPack {
@@ -15,21 +16,27 @@ class PlayPack {
   });
 }
 
-/// ينزّل رابطًا ويعيد بايتاته، أو null إذا فشل.
-typedef Downloader = Future<Uint8List?> Function(String url);
+/// ينزّل رابطًا إلى ملف قطعة قطعة. true إن نجح.
+typedef FileDownloader = Future<bool> Function(String url, File dest);
 
 /// ينزّل ملفات الإصدار، ويكتب ملفات النصوص، ويضغط الكل في زيب واحد.
 ///
 /// التطبيق لا يرفع إلى Play: لا يوجد تكامل مع Play Developer API. هذا يجمع
 /// كل ما تطلبه صفحة الرفع في مكان واحد، ليرسله المستخدم بضغطة واحدة.
+/// أصول إصدار من مستودع خاص تُنزَّل بتوكن المستخدم عبر API، لا برابط
+/// متصفح بلا جلسة. ولا ملف يُحمَّل كاملًا في الذاكرة: التنزيل والضغط
+/// متدفقان من القرص إلى القرص.
 Future<PlayPack> assemblePlayPack({
   required Directory outDir,
   required String zipName,
   required Map<String, String> textFiles,
   required Map<String, String> assetUrls,
-  Downloader? download,
+  FileDownloader? download,
+  String token = '',
 }) async {
-  final fetch = download ?? downloadBytes;
+  final fetch = download ??
+      (String url, File dest) =>
+          downloadToFile(url, dest, token: token, maxBytes: maxDownloadBytes);
   final files = <String>[];
   final failed = <String>[];
 
@@ -37,13 +44,19 @@ Future<PlayPack> assemblePlayPack({
 
   for (final e in assetUrls.entries) {
     final name = safeFileName(e.key);
-    if (name.isEmpty || e.value.isEmpty) continue;
-    final bytes = await fetch(e.value);
-    if (bytes == null || bytes.isEmpty) {
+    if (name.isEmpty) continue;
+    // رابط فارغ نقصٌ يُذكر بالاسم، لا يُتخطى بصمت فتخرج حزمة ناقصة
+    // تُسمّى جاهزة.
+    if (e.value.trim().isEmpty) {
       failed.add(name);
       continue;
     }
-    await File('${outDir.path}/$name').writeAsBytes(bytes, flush: true);
+    final dest = File('${outDir.path}/$name');
+    final ok = await fetch(e.value, dest);
+    if (!ok || !await dest.exists() || await dest.length() == 0) {
+      failed.add(name);
+      continue;
+    }
     files.add(name);
   }
 
@@ -54,16 +67,13 @@ Future<PlayPack> assemblePlayPack({
     files.add(name);
   }
 
-  final zip = Archive();
-  for (final name in files) {
-    final bytes = await File('${outDir.path}/$name').readAsBytes();
-    zip.addFile(ArchiveFile(name, bytes.length, bytes));
-  }
-  final encoded = ZipEncoder().encode(zip);
   final path = '${outDir.path}/$zipName';
-  await File(path)
-      .writeAsBytes(encoded is Uint8List ? encoded : Uint8List.fromList(encoded),
-          flush: true);
+  final encoder = ZipFileEncoder();
+  encoder.create(path);
+  for (final name in files) {
+    await encoder.addFile(File('${outDir.path}/$name'), name);
+  }
+  await encoder.close();
 
   return PlayPack(zipPath: path, files: files, failed: failed);
 }
@@ -77,26 +87,3 @@ String safeFileName(String raw) {
 
 /// أقصى حجم لملف واحد يُنزَّل — الحزمة نفسها قد تكون عشرات الميغابايت.
 const int maxDownloadBytes = 300 * 1024 * 1024;
-
-/// تنزيل بسيط يتابع التحويلات. يعيد null بدل أن يرمي.
-Future<Uint8List?> downloadBytes(String url) async {
-  if (Uri.tryParse(url)?.scheme != 'https') return null;
-  HttpClient? client;
-  try {
-    client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
-    final req = await client.getUrl(Uri.parse(url));
-    req.followRedirects = true;
-    final res = await req.close();
-    if (res.statusCode != 200) return null;
-    final builder = BytesBuilder(copy: false);
-    await for (final chunk in res) {
-      builder.add(chunk);
-      if (builder.length > maxDownloadBytes) return null;
-    }
-    return builder.takeBytes();
-  } catch (_) {
-    return null;
-  } finally {
-    client?.close(force: true);
-  }
-}

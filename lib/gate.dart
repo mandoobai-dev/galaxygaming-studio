@@ -17,6 +17,17 @@ String? buildGateProblem(Map<String, int> assets) {
   if (biggest < 1024 * 1024) {
     return tr('ملف APK بحجم ${(biggest / 1024).round()} كيلوبايت — وهذا ليس تطبيقًا كاملًا، والأرجح أن البناء انقطع. لن يُعرض لك كنسخة صالحة.');
   }
+  // AAB جزء من التسليم (رفع Play): غيابه أو صغره نقص يُقال، لا يُتجاهل.
+  final aab = assets.entries
+      .where((e) => e.key.toLowerCase().endsWith('.aab'))
+      .toList();
+  if (aab.isEmpty) {
+    return tr('نجح التشغيل وأخرج APK، لكنه لم يُخرج ملف AAB لرفع Play. افتح التشغيل على GitHub وراجع خطوة البناء.');
+  }
+  final biggestAab = aab.map((e) => e.value).reduce((a, b) => a > b ? a : b);
+  if (biggestAab < 1024 * 1024) {
+    return tr('ملف AAB بحجم ${(biggestAab / 1024).round()} كيلوبايت — وهذا ليس حزمة كاملة، والأرجح أن البناء انقطع. لن يُعرض لك كنسخة صالحة.');
+  }
   return null;
 }
 

@@ -12,7 +12,7 @@ import 'package:game_studio/github.dart';
 import 'package:game_studio/lock.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/net.dart';
-import 'package:game_studio/playpack.dart' show downloadBytes;
+import 'package:game_studio/apk_to_phone.dart' show downloadToFile;
 import 'package:game_studio/report.dart';
 import 'package:game_studio/security.dart';
 import 'package:game_studio/store.dart';
@@ -314,7 +314,10 @@ void main() {
           throwsA(isA<ApiException>()));
       await expectLater(
           t.put(url, const {}, '{}'), throwsA(isA<ApiException>()));
-      expect(await downloadBytes('http://example.com/a.png'), isNull);
+      expect(
+          await downloadToFile(
+              'http://example.com/a.png', File('/tmp/b4-http-refused.bin')),
+          isFalse);
     });
 
     test('مفتاح Gemini في الترويسة لا في رابط الطلب', () {

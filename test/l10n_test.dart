@@ -5,11 +5,9 @@ import 'package:game_studio/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:game_studio/l10n.dart';
-import 'package:game_studio/model.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
 import 'package:game_studio/ui/home_page.dart';
-import 'package:game_studio/ui/onboarding_page.dart';
 
 void main() {
   tearDown(() => appLanguage = 'ar');

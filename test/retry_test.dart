@@ -1,7 +1,6 @@
 // حدّ السرعة (HTTP 429): ننتظر المدة اللي يطلبها المزوّد ونعيد نفس الطلب،
 // بلا إعادة قسم ولا جولة، وبلا خسارة أي شغل نجح قبل الرفض.
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game_studio/engine.dart';

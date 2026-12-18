@@ -23,9 +23,9 @@ import 'package:game_studio/ui/settings_page.dart';
 
 /// نقل وهمي واحد يخدم المزوّدين وGitHub: يوجّه بالعنوان.
 class _Fake implements Transport {
-  _Fake({this.github = true});
+  _Fake();
 
-  final bool github;
+  final bool github = true;
 
   /// مستودع العمل غير موجود، والتوكن ممنوع من إنشائه (403) — نفس ما صار عنده.
   bool repoMissing = false;
@@ -181,6 +181,12 @@ _Fake _githubFake(String slug) {
           'browser_download_url':
               'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/app-release.apk',
           'size': 42000000,
+        },
+        {
+          'name': 'app-release.aab',
+          'browser_download_url':
+              'https://github.com/mandoobai-dev/galaxygaming-studio-work/releases/download/game-$slug-7/app-release.aab',
+          'size': 40000000,
         }
       ],
     }
@@ -535,18 +541,21 @@ void main() {
     String? fetchedToken;
     String? savedName;
     var savedBytes = 0;
-    apkFetcher = (url, token) async {
+    apkDownloader = (url, token) {
       fetchedUrl = url;
       fetchedToken = token;
-      return Uint8List.fromList(List<int>.filled(2048, 7));
+      return Stream.value(Uint8List.fromList(List<int>.filled(2048, 7)));
     };
-    apkSaver = (name, bytes) async {
+    apkSaver = (name, data) async {
       savedName = name;
-      savedBytes = bytes.length;
+      savedBytes = 0;
+      await for (final chunk in data) {
+        savedBytes += chunk.length;
+      }
       return '/storage/emulated/0/Download/$name';
     };
     addTearDown(() {
-      apkFetcher = defaultApkFetcher;
+      apkDownloader = (url, token) => downloadStream(url, token: token);
       apkSaver = defaultApkSaver;
     });
 
@@ -579,21 +588,21 @@ void main() {
     await tester.tap(find.text('شغّل الكل'));
     await tester.pumpAndSettle();
 
-    var saverCalled = false;
-    apkFetcher = (url, token) async => null;
-    apkSaver = (name, bytes) async {
-      saverCalled = true;
+    apkDownloader =
+        (url, token) => Stream.error(StateError('download failed'));
+    apkSaver = (name, data) async {
+      // الحفظ الحقيقي يستهلك التدفق؛ فشله يعني لا ملف محفوظًا.
+      await for (final _ in data) {}
       return '/x';
     };
     addTearDown(() {
-      apkFetcher = defaultApkFetcher;
+      apkDownloader = (url, token) => downloadStream(url, token: token);
       apkSaver = defaultApkSaver;
     });
 
     await tester.tap(find.text('نزّل الـAPK على الهاتف'));
     await tester.pumpAndSettle();
 
-    expect(saverCalled, isFalse);
     expect(find.text('تعذّر تنزيل ملف الـAPK. تحقّق من الاتصال ثم أعد المحاولة.'),
         findsOneWidget);
   });

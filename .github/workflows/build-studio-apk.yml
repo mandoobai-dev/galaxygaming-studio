@@ -4,7 +4,12 @@ on:
     branches: [main]
     paths:
       - 'lib/**'
+      - 'test/**'
+      - 'tool/**'
+      - 'assets/**'
       - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'analysis_options.yaml'
       - 'android/**'
       - '.github/workflows/build-studio-apk.yml'
   workflow_dispatch:
@@ -32,10 +37,13 @@ jobs:
           cache-read-only: false
       - name: Get packages
         run: flutter pub get
+      # بوابة حاجبة: أخطاء وتحذيرات التحليل تُسقط البناء (الملاحظات
+      # infos وحدها غير حاجبة)، وأي فشل اختبار جديد خارج قائمة الفشل
+      # المعروف الموثقة يُسقطه أيضًا. لا || true.
       - name: Analyze
-        run: flutter analyze --no-fatal-infos || true
+        run: flutter analyze --no-fatal-infos
       - name: Test
-        run: flutter test || true
+        run: python3 tool/ci_test_gate.py
       # مستودعات Maven ترد أحيانًا 429 على عناوين GitHub المشتركة،
       # فنعيد المحاولة بدل ما يفشل البناء لأمر لا علاقة له بالكود.
       - name: Check signing secrets

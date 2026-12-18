@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:game_studio/main.dart';
 import 'package:game_studio/store.dart';
 import 'package:game_studio/theme.dart';
 import 'package:game_studio/ui/onboarding_page.dart';

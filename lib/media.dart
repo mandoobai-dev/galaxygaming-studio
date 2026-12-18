@@ -79,6 +79,14 @@ String textFromZip(Uint8List bytes) {
   }
 }
 
+/// اسم مجلد آمن من معرّف مشروع: معرّف مستورد فيه ../ لا يخرج
+/// بمجلد الملفات من مجلد التطبيق.
+String safeProjectDirName(String projectId) {
+  final clean = projectId.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_');
+  final trimmed = clean.replaceAll(RegExp(r'^_+|_+$'), '');
+  return trimmed.isEmpty ? 'project' : trimmed;
+}
+
 /// بياخذ الملف من الجوال، بيحفظه بمجلد التطبيق، وبيستخرج نصه إذا كان نص/زيب.
 Future<DeptFile> importFile({
   required String projectId,
@@ -87,7 +95,7 @@ Future<DeptFile> importFile({
   required Uint8List bytes,
 }) async {
   final dir = await getApplicationDocumentsDirectory();
-  final folder = Directory('${dir.path}/files/$projectId');
+  final folder = Directory('${dir.path}/files/${safeProjectDirName(projectId)}');
   if (!await folder.exists()) await folder.create(recursive: true);
   final id = DateTime.now().microsecondsSinceEpoch.toString();
   final safe = name.replaceAll(RegExp(r'[^\w\u0600-\u06FF.\- ]'), '_');

@@ -174,7 +174,7 @@ const Map<String, String> enStrings = {
   'مفتاح Cloudflare (API token)': 'Cloudflare API token',
   'Account ID (أو الصق العنوان كاملًا)': 'Account ID (or paste the full URL)',
   'مفتاح Z.AI': 'Z.AI key',
-  'OVH يعمل بلا مفتاح ولا يحتاج أي شيء منك. اضغط «حفظ» بعد اللصق.': 'OVH works with no key and needs nothing from you. Press Save after pasting.',
+  'OVH يعمل بلا مفتاح ولا يحتاج أي شيء منك. أطفئه إن لم ترد استعماله في الاحتياط.': 'OVH works with no key and needs nothing from you. Turn it off if you do not want it used as fallback.',
   'ناقص مفتاح': 'Key missing',
   'الاحتياط يعمل بعد 429 أو انتهاء مهلة مزوّدك، ولا يغيّر إعداداته': 'Fallback runs after a 429 or a timeout from your provider, and does not change its settings',
   'أعد تشغيل هذا القسم': 'Run this department again',
@@ -418,7 +418,7 @@ const Map<String, String> enStrings = {
   'الطلب أكبر من المسموح. أزل ملفًا أو اختصر التوجيه.': 'The request is larger than allowed. Remove a file or shorten the direction.',
   'انتهى رصيدك اليومي عند هذا المزوّد، أو أنه يحدّ من عدد الطلبات. أعد المحاولة بعد قليل أو غيّر المزوّد.': 'You have reached today\'s limit at this provider, or it caps requests. Try again shortly or switch provider.',
   'المزوّد حدّ عدد الرموز بالدقيقة ورفض الطلب. أعد المحاولة بعد قليل.': 'The provider hit its per-minute token limit and refused the request. Try again shortly.',
-  '١٥ كانون الأول ٢٠٢٦': '15 December 2026',
+  '١٩ كانون الأول ٢٠٢٦': '19 December 2026',
   'سبب التوقف': 'What stopped',
   'بلا رسالة': 'no message',
   'انبنى الـAPK، والجودة لم تراجعه — البناء ليس دليل جودة.': 'The APK is built and Quality has not reviewed it — a build is not proof of quality.', // l10n:unused
@@ -827,6 +827,10 @@ const Map<String, String> enStrings = {
   'آخر بناء لم يكتمل — افتح النتيجة لمعرفة السبب': 'The last build did not finish — open Result to see why',
   'الكود جاهز للبناء على GitHub': 'The code is ready to build on GitHub',
   'ستظهر النتيجة هنا بعد اكتمال الأقسام والبناء': 'The result will appear here once the departments finish and the build runs',
+  'لم أعدّ هذا البناء ناجحًا: فيه نقص مثبت بالفحص. ': 'I do not count this build as successful: the check proved a gap. ',
+  'لن أنشر بناءً ناقصًا على أنه كامل.': 'I will not publish an incomplete build as if it were complete.',
+  'نجح التشغيل وأخرج APK، لكنه لم يُخرج ملف AAB لرفع Play. افتح التشغيل على GitHub وراجع خطوة البناء.': 'The run succeeded and produced an APK, but no AAB file for Play upload. Open the run on GitHub and check the build step.',
+  'شجرة المستودع أكبر من أن تُقرأ كاملة، فلا أستطيع تنظيف ملفات التشغيل السابق بأمان.': 'The repository tree is too large to read in full, so I cannot safely clean up files from the previous run.',
   'لا سجل بعد — سيظهر هنا البيان المشترك وجولات المراجعة والنسخ المحفوظة.': 'No history yet — the shared manifest, review rounds, and saved versions will appear here.',
 };
 
@@ -970,4 +974,6 @@ const Map<String, String> enPatterns = {
   'التوكن يعمل لحساب «» · المستودع «»/«» غير موجود. أنشئه مرة واحدة من المتصفح (فارغًا، ومع README)، ثم ارجع إلى هنا.': 'Token works for account «1» · repository «2»/«3» does not exist. Create it once from the browser (empty, with a README), then come back here.',
   'المزوّد طلب الانتظار «» ثانية قبل إعادة المحاولة — أطول من الحد الذي يقبله الاستوديو. جرّب بعد هذا الوقت.': 'The provider asked us to wait «1» seconds before retrying, which is longer than the Studio accepts. Try again after that.',
   'المزوّد حدّ عدد الرموز بالدقيقة: انتظرنا «» ثانية وأعدنا نفس الطلب «» مرة، وما زال يرفض. أعد المحاولة بعد دقيقة.': 'The provider hit its per-minute token limit: we waited «1» seconds and retried the same request «2» times, and it still refused. Try again in a minute.',
+  'بلغت سقف اليوم الذي حدّدته لهذا المزوّد («» طلبًا)، فلم يُرسل طلب جديد. ارفع السقف من «المفاتيح» أو انتظر إلى الغد.': 'You reached the daily cap you set for this provider («1» requests), so no new request was sent. Raise the cap in Keys or wait until tomorrow.',
+  'ملف AAB بحجم «» كيلوبايت — وهذا ليس حزمة كاملة، والأرجح أن البناء انقطع. لن يُعرض لك كنسخة صالحة.': 'The AAB file is «1» kilobytes — that is not a complete bundle, and the build most likely stopped early. It will not be shown to you as a valid release.',
 };

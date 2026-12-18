@@ -183,7 +183,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
         },
         onCall: (kind, error) {
           if (error == null) _calls++;
-          app.recordCall(kind, error: error);
+          app.noteCallResult(kind, error: error);
         },
       );
     } catch (e) {
@@ -401,6 +401,14 @@ class _RunCenterPageState extends State<RunCenterPage> {
         _buildPhase = 'queued';
         _buildMsg = tr('لم يظهر تشغيل للكوميت — أشغّل سير العمل $wfName يدويًّا…');
       });
+      // لقطة التشغيلات الموجودة قبل الإرسال: الجديد وحده من سير عمل
+      // هذا المشروع يُعرض، لا أول تشغيل في المستودع أيًّا كان مشروعه.
+      var knownIds = <int>{};
+      try {
+        knownIds = {
+          for (final r in await client.runs(workRepo, branch: 'main')) r.id
+        };
+      } catch (_) {}
       var dispatched = false;
       try {
         await client.dispatchWorkflow(workRepo, wfName);
@@ -412,7 +420,10 @@ class _RunCenterPageState extends State<RunCenterPage> {
           if (!mounted) return;
           try {
             final list = await client.runs(workRepo, branch: 'main');
-            if (list.isNotEmpty) run = list.first;
+            run = selectDispatchedRun(list,
+                workflowPath: plan.workflowPath,
+                knownIds: knownIds,
+                sha: sha);
           } catch (_) {}
         }
       }
@@ -544,14 +555,19 @@ class _RunCenterPageState extends State<RunCenterPage> {
     setState(() => _savingApk = true);
     try {
       final gh = AppScope.of(context).settings.github;
-      final bytes = await apkFetcher(_apkUrl, gh.token);
-      if (!mounted) return;
-      if (bytes == null || bytes.isEmpty) {
+      // متدفق من الشبكة إلى منتقي الحفظ: الملف لا يُحمَّل كاملًا
+      // في الذاكرة، وفشل التنزيل يظهر من التدفق نفسه.
+      String? path;
+      try {
+        path = await apkSaver(
+            apkFileName(_apkUrl), apkDownloader(_apkUrl, gh.token));
+      } catch (_) {
+        if (!mounted) return;
         setState(() => _savingApk = false);
         _toast(tr('تعذّر تنزيل ملف الـAPK. تحقّق من الاتصال ثم أعد المحاولة.'));
         return;
       }
-      final path = await apkSaver(apkFileName(_apkUrl), bytes);
+      if (!mounted) return;
       if (!mounted) return;
       setState(() => _savingApk = false);
       _toast(path == null || path.isEmpty

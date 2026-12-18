@@ -133,6 +133,7 @@ class FallbackProvider {
 
   bool get usable =>
       baseUrl.trim().isNotEmpty &&
+      !baseUrl.contains('ACCOUNT_ID') &&
       model.trim().isNotEmpty &&
       (keyless || apiKey.trim().isNotEmpty);
 
@@ -524,6 +525,10 @@ class StudioSettings {
   /// قسم ← موديل Groq الذي يستخدمه. الفارغ = التوزيع الافتراضي.
   final Map<String, String> deptModel;
 
+  /// OVH في سلسلة الاحتياط؟ افتراضيًا نعم كما كان دائمًا، وله مفتاح
+  /// إيقاف مثل غيره: إطفاؤه يخرجه من السلسلة فورًا ولا يُجرَّب أبدًا.
+  final bool ovhOn;
+
   StudioSettings({
     required this.providers,
     required this.assignment,
@@ -537,6 +542,7 @@ class StudioSettings {
     this.cfAccount = '',
     this.zaiKey = '',
     this.deptModel = const {},
+    this.ovhOn = true,
   });
 
   /// معرّف حساب Cloudflare: يقبل ٣٢ حرفًا سادس عشريًّا أو عنوانًا كاملًا.
@@ -554,7 +560,12 @@ class StudioSettings {
     final url = c.baseOrDefault.trim();
     if (url.isEmpty) return null;
     return FallbackProvider(
-      name: 'Groq',
+      // لا نسمّي أي مخصص «Groq»: الاسم من عنوانه أو اسمه هو.
+      name: url.toLowerCase().contains('api.groq.com')
+          ? 'Groq'
+          : (c.label.trim().isNotEmpty
+              ? c.label.trim()
+              : (Uri.tryParse(url)?.host ?? 'Custom')),
       baseUrl: url,
       model: c.model.trim(),
       apiKey: c.apiKey.trim(),
@@ -570,7 +581,7 @@ class StudioSettings {
         FallbackProvider.cloudflare
             .withKey(cfToken.trim())
             .withAccount(cloudflareAccount),
-        FallbackProvider.ovh,
+        if (ovhOn) FallbackProvider.ovh,
         FallbackProvider.zai.withKey(zaiKey.trim()),
       ];
 
@@ -625,8 +636,11 @@ class StudioSettings {
         }
       }
     }
-    return providers[assignment[deptId] ?? ProviderKind.openai] ??
+    final cfg = providers[assignment[deptId] ?? ProviderKind.openai] ??
         ProviderConfig(kind: ProviderKind.openai);
+    // موديل القسم المختار يسري على المزوّد المضبوط أيضًا، لا على
+    // المخصصات وحدها.
+    return cfg.copyWith(model: modelFor(deptId, cfg.model, cfg.baseUrl));
   }
 
   /// لماذا سيعمل هذا القسم بنسخة تجريبية؟ '' يعني المزوّد صالح.
@@ -677,6 +691,7 @@ class StudioSettings {
     String? cfAccount,
     String? zaiKey,
     Map<String, String>? deptModel,
+    bool? ovhOn,
   }) =>
       StudioSettings(
         providers: providers ?? this.providers,
@@ -691,6 +706,7 @@ class StudioSettings {
         cfAccount: cfAccount ?? this.cfAccount,
         zaiKey: zaiKey ?? this.zaiKey,
         deptModel: deptModel ?? this.deptModel,
+        ovhOn: ovhOn ?? this.ovhOn,
       );
 
   Map<String, dynamic> toJson() => {
@@ -712,6 +728,7 @@ class StudioSettings {
         'cfAccount': cfAccount,
         'zaiKey': zaiKey,
         'deptModel': deptModel,
+        'ovhOn': ovhOn,
       };
 
   factory StudioSettings.fromJson(Map<String, dynamic> j) {
@@ -760,6 +777,7 @@ class StudioSettings {
         for (final e in ((j['deptModel'] ?? const {}) as Map).entries)
           e.key.toString(): e.value.toString(),
       },
+      ovhOn: (j['ovhOn'] is bool) ? j['ovhOn'] as bool : true,
     );
   }
 }
@@ -864,6 +882,7 @@ class StageRun {
     StageStatus? status,
     String? output,
     String? error,
+    String? errorRaw,
     String? providerName,
     bool? demo,
     int? ms,
@@ -1161,28 +1180,43 @@ class Project {
 
   Project withBlueprintApproved(bool v) => _copy(blueprintApproved: v);
 
+  /// نسخة واحدة شاملة: كل دالة with* تمرّ من هنا، فلا حقل يسقط
+  /// (البيان كان يضيع بعد كل مراجعة، والاحتياطي بعد تبديل لغة الواجهة).
   Project _copy({
+    String? title,
+    ProjectType? type,
+    List<StageRun>? stages,
+    Map<String, String>? directions,
+    List<ProjectVersion>? versions,
+    List<DeptFile>? files,
+    String? styleSheet,
+    List<ReviewRound>? reviews,
+    ProjectManifest? manifest,
+    String? lang,
+    String? uiLang,
+    List<FallbackProvider>? fallbacks,
+    bool? fallbackOn,
     Blueprint? blueprint,
     bool? blueprintApproved,
   }) =>
       Project(
         id: id,
-        title: title,
+        title: title ?? this.title,
         idea: idea,
-        type: type,
+        type: type ?? this.type,
         createdAt: createdAt,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-        manifest: manifest,
+        stages: stages ?? this.stages,
+        directions: directions ?? this.directions,
+        versions: versions ?? this.versions,
+        files: files ?? this.files,
+        styleSheet: styleSheet ?? this.styleSheet,
+        reviews: reviews ?? this.reviews,
+        manifest: manifest ?? this.manifest,
         slug: slug,
-        lang: lang,
-        uiLang: uiLang,
-        fallbacks: fallbacks,
-        fallbackOn: fallbackOn,
+        lang: lang ?? this.lang,
+        uiLang: uiLang ?? this.uiLang,
+        fallbacks: fallbacks ?? this.fallbacks,
+        fallbackOn: fallbackOn ?? this.fallbackOn,
         blueprint: blueprint ?? this.blueprint,
         blueprintApproved: blueprintApproved ?? this.blueprintApproved,
       );
@@ -1195,27 +1229,7 @@ class Project {
   List<FallbackProvider> get usableFallbacks =>
       fallbackOn ? fallbackChain.where((f) => f.usable).toList() : const [];
 
-  Project withFallbackOn(bool on) => Project(
-        id: id,
-        title: title,
-        idea: idea,
-        type: type,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-        manifest: manifest,
-        slug: slug,
-        lang: lang,
-        uiLang: uiLang,
-        fallbacks: fallbacks,
-        fallbackOn: on,
-      );
+  Project withFallbackOn(bool on) => _copy(fallbackOn: on);
 
   /// لغة المشروع الفعلية: المحفوظة، وإلا اشتقاق مرة واحدة من نص الطلب
   /// (للمشاريع القديمة فقط). بعدها لا تُستنتج لغة داخل أي قسم.
@@ -1225,27 +1239,7 @@ class Project {
   bool get isArabicOutput => outputLang == 'ar';
 
   /// تبديل لغة المشروع الواحدة.
-  Project withLang(String code) => Project(
-        id: id,
-        title: title,
-        idea: idea,
-        type: type,
-        createdAt: createdAt,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-        manifest: manifest,
-        slug: slug,
-        lang: code,
-        uiLang: uiLang,
-        fallbacks: fallbacks,
-        fallbackOn: fallbackOn,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-      );
+  Project withLang(String code) => _copy(lang: code);
 
   /// المفتاح الفعلي: المثبّت إن وُجد، وإلا اشتقاق قديم من العنوان والمعرّف.
   /// يُنظَّف دائمًا قبل الاستخدام: المفتاح بيدخل مسارًا واسم ملف في سير البناء،
@@ -1294,75 +1288,17 @@ class Project {
   }
 
   /// تغيير لغة واجهة التطبيق الناتج.
-  Project withUiLang(String lang2) => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-        manifest: manifest,
-        slug: slug,
-        lang: lang,
-        uiLang: lang2,
-      );
+  Project withUiLang(String lang2) => _copy(uiLang: lang2);
 
-  Project withType(ProjectType t) => Project(
-        id: id,
-        title: title,
-        idea: idea,
-        type: t,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-        manifest: manifest,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-      );
+  Project withType(ProjectType t) => _copy(type: t);
 
   int get doneCount => stages.where((s) => s.status == StageStatus.done).length;
 
   bool get finished => doneCount == stages.length;
 
-  Project withStage(StageRun run) => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: [
-          for (final s in stages) s.deptId == run.deptId ? run : s,
-        ],
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-      manifest: manifest,
-      );
+  Project withStage(StageRun run) => _copy(stages: [
+        for (final s in stages) s.deptId == run.deptId ? run : s,
+      ]);
 
   String directionFor(String deptId) => directions[deptId] ?? '';
 
@@ -1374,137 +1310,23 @@ class Project {
   List<DeptFile> filesOwnedBy(String deptId) =>
       [for (final f in files) if (f.deptId == deptId) f];
 
-  Project withFile(DeptFile f) => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: [...files, f],
-        styleSheet: styleSheet,
-        reviews: reviews,
-      manifest: manifest,
-      );
+  Project withFile(DeptFile f) => _copy(files: [...files, f]);
 
-  Project withoutFile(String fileId) => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: [for (final f in files) if (f.id != fileId) f],
-        styleSheet: styleSheet,
-        reviews: reviews,
-      manifest: manifest,
-      );
+  Project withoutFile(String fileId) =>
+      _copy(files: [for (final f in files) if (f.id != fileId) f]);
 
-  Project withManifest(ProjectManifest m) => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-        manifest: m,
-      );
+  Project withManifest(ProjectManifest m) => _copy(manifest: m);
 
   Project withReview(ReviewRound r) {
     final list = [...reviews, r];
-    return Project(
-      type: type,
-      id: id,
-      title: title,
-      idea: idea,
-      slug: slug,
-      lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-      createdAt: createdAt,
-      blueprint: blueprint,
-      blueprintApproved: blueprintApproved,
-      stages: stages,
-      directions: directions,
-      versions: versions,
-      files: files,
-      styleSheet: styleSheet,
-      reviews: list.length > 5 ? list.sublist(list.length - 5) : list,
-    );
+    return _copy(
+        reviews: list.length > 5 ? list.sublist(list.length - 5) : list);
   }
 
-  Project withStyleSheet(String text) => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: stages,
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: text,
-      );
+  Project withStyleSheet(String text) => _copy(styleSheet: text);
 
-  Project withDirection(String deptId, String text) => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: stages,
-        directions: {...directions, deptId: text},
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-      manifest: manifest,
-      );
+  Project withDirection(String deptId, String text) =>
+      _copy(directions: {...directions, deptId: text});
 
   /// لقطة من الحالة الحالية قبل ما نلمسها.
   ProjectVersion snapshot(String trigger) => ProjectVersion(
@@ -1521,49 +1343,13 @@ class Project {
 
   Project withVersion(ProjectVersion v) {
     final list = [...versions, v];
-    return Project(
-      type: type,
-      id: id,
-      title: title,
-      idea: idea,
-      slug: slug,
-      lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-      createdAt: createdAt,
-      blueprint: blueprint,
-      blueprintApproved: blueprintApproved,
-      stages: stages,
-      directions: directions,
-      versions: list.length > 20 ? list.sublist(list.length - 20) : list,
-      files: files,
-      styleSheet: styleSheet,
-      reviews: reviews,
-      manifest: manifest,
-    );
+    return _copy(
+        versions: list.length > 20 ? list.sublist(list.length - 20) : list);
   }
 
   /// السابق لنسخة محفوظة: مخرجاتها بترجع، وأي قسم ما كان منجز فيها يرجع فارغًا.
-  Project restore(ProjectVersion v) => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
+  Project restore(ProjectVersion v) => _copy(
         directions: {...directions, ...v.directions},
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-      manifest: manifest,
         stages: [
           for (final s in stages)
             (v.outputs[s.deptId] ?? '').isEmpty
@@ -1579,27 +1365,8 @@ class Project {
       );
 
   /// ياسترجاع المشروع لكل الأقسام بالانتظار وبيمسح المخرجات.
-  Project cleared() => Project(
-        type: type,
-        id: id,
-        title: title,
-        idea: idea,
-        slug: slug,
-        lang: lang,
-      uiLang: uiLang,
-      fallbacks: fallbacks,
-      fallbackOn: fallbackOn,
-        createdAt: createdAt,
-        blueprint: blueprint,
-        blueprintApproved: blueprintApproved,
-        stages: [for (final s in stages) StageRun(deptId: s.deptId)],
-        directions: directions,
-        versions: versions,
-        files: files,
-        styleSheet: styleSheet,
-        reviews: reviews,
-      manifest: manifest,
-      );
+  Project cleared() =>
+      _copy(stages: [for (final s in stages) StageRun(deptId: s.deptId)]);
 
   /// [includeSecrets] خطأ لأي نسخة تخرج من الهاتف: مفاتيح الاحتياطي
   /// تُصفَّر، فلا تصل GitHub ولا الحافظة ولا ملف التصدير.
@@ -1612,7 +1379,12 @@ class Project {
         'stages': [for (final s in stages) s.toJson()],
         'directions': directions,
         'versions': [for (final v in versions) v.toJson()],
-        'files': [for (final f in files) f.toJson()],
+        // مسار الملف على هذا الجهاز لا يسافر: خارج الهاتف يُصفَّر،
+        // والمستورِد لا يقرأ به ملفات من جهازه.
+        'files': [
+          for (final f in files)
+            includeSecrets ? f.toJson() : {...f.toJson(), 'path': ''},
+        ],
         'styleSheet': styleSheet,
         'reviews': [for (final r in reviews) r.toJson()],
         'manifest': manifest.toJson(),
@@ -1687,7 +1459,24 @@ class Project {
   factory Project.decode(String s) {
     final p =
         Project.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));
-    if (p.fallbacks.every((f) => f.apiKey.isEmpty)) return p;
-    return Project.fromJson(p.toJson(includeSecrets: false));
+    // ملف وارد لا يملك أن يشير إلى ملفات على هذا الجهاز: المسار يُصفَّر
+    // فلا يُقرأ أي ملف من الجهاز ويُرسل لمزوّد دون علم المستخدم. النص
+    // المستخرج داخل الملف نفسه يبقى، لأنه جزء مما لصقه هو.
+    final safeFiles = [
+      for (final f in p.files)
+        DeptFile(
+          id: f.id,
+          deptId: f.deptId,
+          name: f.name,
+          kind: f.kind,
+          path: '',
+          bytes: f.bytes,
+          text: f.text,
+        ),
+    ];
+    final clean = p._copy(files: safeFiles);
+    if (clean.fallbacks.every((f) => f.apiKey.isEmpty)) return clean;
+    return Project.fromJson(clean.toJson(includeSecrets: false))
+        ._copy(files: safeFiles);
   }
 }

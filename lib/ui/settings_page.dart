@@ -6,12 +6,9 @@ import '../engine.dart';
 import '../github.dart';
 import '../model.dart';
 import '../net.dart';
-import '../github.dart';
 import '../library.dart';
 import '../lock.dart';
 import '../security.dart';
-import 'lock_page.dart';
-import '../net.dart';
 import '../main.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -46,6 +43,7 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _ghReveal = false;
   bool _voice = true;
   bool _muted = false;
+  bool _ovhOn = true;
   final LockStore _lock = LockStore();
   bool _lockOn = false;
   bool _lockBio = false;
@@ -83,6 +81,7 @@ class _SettingsPageState extends State<SettingsPage> {
     _ghPrivate = s.github.privateRepo;
     _voice = s.voiceEnabled;
     _muted = s.muted;
+    _ovhOn = s.ovhOn;
     _lang = s.language;
     _customs = List<CustomProvider>.from(s.customs);
     _customAssign = Map<String, String>.from(s.customAssignment);
@@ -232,7 +231,7 @@ class _SettingsPageState extends State<SettingsPage> {
           '${_key[k]?.text}|${_model[k]?.text}|${_base[k]?.text}|${_cap[k]?.text}',
         _ghToken.text, _ghRepo.text, _ghWork.text, '$_ghPrivate',
         _cfToken.text, _cfAccount.text, _zaiKey.text,
-        '$_voice', '$_muted', _assign.toString(), _customAssign.toString(),
+        '$_voice', '$_muted', '$_ovhOn', _assign.toString(), _customAssign.toString(),
         _deptModel.toString(),
         [for (final c in _customs) '${c.id}${c.name}${c.baseUrl}${c.model}'].join(','),
       ].join('~');
@@ -258,7 +257,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _ghWork.text = s.github.workRepo;
       _cfToken.text = s.cfToken; _cfAccount.text = s.cfAccount; _zaiKey.text = s.zaiKey;
       _ghPrivate = s.github.privateRepo;
-      _voice = s.voiceEnabled; _muted = s.muted;
+      _voice = s.voiceEnabled; _muted = s.muted; _ovhOn = s.ovhOn;
       _customs = List<CustomProvider>.from(s.customs);
       _customAssign = Map<String, String>.from(s.customAssignment);
       _deptModel = Map<String, String>.from(s.deptModel);
@@ -727,6 +726,7 @@ class _SettingsPageState extends State<SettingsPage> {
       cfAccount: _cfAccount.text.trim(),
       zaiKey: _zaiKey.text.trim(),
       deptModel: _deptModel,
+      ovhOn: _ovhOn,
     ));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -772,7 +772,6 @@ class _SettingsPageState extends State<SettingsPage> {
             checking: _checking.contains(k),
             usage: app.usageFor(k),
             remaining: app.remainingToday(k),
-            quotaNote: '',
             onReveal: () => setState(() {
               if (_reveal.contains(k)) {
                 _reveal.remove(k);
@@ -1042,9 +1041,17 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-            child: Text(
-                tr('OVH يعمل بلا مفتاح ولا يحتاج أي شيء منك. اضغط «حفظ» بعد اللصق.'),
-                style: TextStyle(fontSize: 11, color: kDim, height: 1.6)),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                    tr('OVH يعمل بلا مفتاح ولا يحتاج أي شيء منك. أطفئه إن لم ترد استعماله في الاحتياط.'),
+                    style: TextStyle(fontSize: 11, color: kDim, height: 1.6)),
+              ),
+              Switch(
+                value: _ovhOn,
+                onChanged: (v) => setState(() => _ovhOn = v),
+              ),
+            ]),
           ),
         ]),
         ],
@@ -1273,7 +1280,6 @@ class _ProviderCard extends StatelessWidget {
   final bool checking;
   final UsageEntry usage;
   final int? remaining;
-  final String quotaNote;
   final VoidCallback onReveal;
   final VoidCallback onCheck;
 
@@ -1287,7 +1293,6 @@ class _ProviderCard extends StatelessWidget {
     required this.checking,
     required this.usage,
     required this.remaining,
-    required this.quotaNote,
     required this.onReveal,
     required this.onCheck,
   });
@@ -1394,11 +1399,6 @@ class _ProviderCard extends StatelessWidget {
               ),
             ],
           ),
-          if (quotaNote.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(quotaNote,
-                style: const TextStyle(fontSize: 11.5, color: kGreen)),
-          ],
           if (usage.lastError.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(tr('آخر رفض من المزوّد: ${usage.lastError}'),

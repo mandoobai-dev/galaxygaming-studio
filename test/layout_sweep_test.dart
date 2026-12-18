@@ -19,7 +19,7 @@ import 'package:game_studio/ui/settings_page.dart';
 import 'ui_harness.dart';
 import 'package:game_studio/l10n.dart';
 
-Project _p({bool review = false}) => Project(
+Project _p() => Project(
       id: 'sweep',
       title: 'برج الأرقام',
       idea: 'لعبة قصيرة: جولة واحدة، أرقام تتساقط، وترقية واحدة.',

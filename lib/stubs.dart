@@ -74,14 +74,15 @@ const List<String> stubMarks = [
   'قيد التطوير', // l10n:content
 ];
 
-const List<String> _networkPatterns = [
-  r'\bhttp\.(get|post|put|delete|Client|read)\b',
-  r'\bHttpClient\b',
-  r'\bDio\(|\bdio\.',
-  r'\bWebSocket\b',
-  r'''Uri\.parse\(\s*['"]https?://''',
-  r'\bpackage:http/',
-];
+/// استعمال شبكة يحتاج حزمة بعينها: HttpClient وWebSocket من dart:io
+/// نفسهما ولا يحتاجان أي حزمة، فلا يُحسبان نقصًا.
+const Map<String, List<String>> _networkNeeds = {
+  'http': [r'\bhttp\.(get|post|put|delete|Client|read)\b', r'package:http/'],
+  'dio': [r'\bDio\s*\(', r'\bdio\.', r'package:dio/'],
+  'web_socket_channel': [r'package:web_socket_channel/'],
+  'graphql': [r'package:graphql/'],
+  'chopper': [r'package:chopper/'],
+};
 
 const List<String> _networkDeps = [
   'http',
@@ -95,7 +96,6 @@ const List<String> _liveClaims = [
   r'real[\s-]?time',
   r'live (data|traffic|flights?)',
   r'flight[\s-]?tracking',
-  r'\bAPI\b',
   r'public flight',
   // l10n:content — أنماط كشف في كود مولّد
   r'بيانات (حية|مباشرة)',
@@ -112,6 +112,14 @@ const Set<String> _frameworkNames = {
   'shouldRepaint',
   'paint',
   'didUpdateWidget',
+  'didChangeDependencies',
+  'didChangeAppLifecycleState',
+  'deactivate',
+  'reassemble',
+  'debugFillProperties',
+  'createElement',
+  'createRenderObject',
+  'updateRenderObject',
   'hashCode',
   'toString',
   'call',
@@ -162,7 +170,19 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
       var hit = false;
       for (final mark in stubMarks) {
         if (!low.contains(mark)) continue;
-        if (mark == 'todo' && !RegExp(r'\btodo\b').hasMatch(low)) continue;
+        // حدود كلمة للعلامات اللاتينية: placeholderText اسم متغير
+        // مشروع، و«todolist» ليست TODO.
+        if (RegExp(r'^[a-z ]+$').hasMatch(mark) &&
+            !RegExp('\\b${RegExp.escape(mark)}\\b').hasMatch(low)) {
+          continue;
+        }
+        // «قريبًا» وحدها كلام مشروع («الموعد قريبًا»): تُمسك فقط نصًا
+        // قصيرًا وحده أو بسياق وعد بميزة غائبة.
+        if ((mark == 'قريبًا' || mark == 'قريبا') && // l10n:content
+            !RegExp(r'سيتم|ستتوفر|يأتي|قريبًا\s*[\)\],]').hasMatch(lines[i]) && // l10n:content
+            lines[i].trim().length > 40) {
+          continue;
+        }
         issues.add(CompletenessIssue(
             CompletenessKind.placeholder,
             e.key,
@@ -195,29 +215,24 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     }
   }
 
-  // ٢) حاويات بلا محتوى
+  // ٢) حاويات بلا محتوى — بوسائطها كاملة حتى القوس المقابل، لا
+  // أول ٤٠٠ محرف: طفل بعد زخرفة طويلة محتوى حقيقي لا مكان فارغ.
   for (final e in dart.entries) {
     for (final m
-        in RegExp(r'(Container|SizedBox|Center|ColoredBox)\s*\(')
-            .allMatches(e.value)) {
-      final tail = e.value.substring(m.start, (m.start + 400).clamp(0, e.value.length));
-      final name = m.group(1)!;
-      if (name == 'SizedBox' &&
-          RegExp(r'SizedBox\s*\(\s*(height|width)\s*:').hasMatch(tail)) {
-        continue;
-      }
-      if (name == 'Center' &&
-          RegExp(r'Center\s*\(\s*(center|width|height|size)\s*:').hasMatch(tail)) {
-        continue;
-      }
-      final hasChild = RegExp(r'\bchild\s*:').hasMatch(tail);
+        in RegExp(r'(Container|Center|ColoredBox)\s*\(').allMatches(e.value)) {
+      final open = e.value.indexOf('(', m.start);
+      final close = _matchingParen(e.value, open);
+      if (close < 0) continue;
+      final args = e.value.substring(open + 1, close);
+      final hasChild = RegExp(r'\bchild\s*:').hasMatch(args);
       final hasContent =
-          RegExp(r'\b(decoration|image|gradient|color)\s*:').hasMatch(tail);
+          RegExp(r'\b(decoration|image|gradient|color|width|height|constraints|padding|margin|alignment)\s*:')
+              .hasMatch(args);
       if (hasChild || hasContent) continue;
       final line = '\n'.allMatches(e.value.substring(0, m.start)).length + 1;
       issues.add(CompletenessIssue(CompletenessKind.emptyBody, e.key, line,
           // l10n:content
-          'حاوية بلا محتوى: ${tail.split('\n').first.trim()}'));
+          'حاوية بلا محتوى: ${e.value.substring(m.start, close + 1).split('\n').first.trim()}'));
     }
   }
 
@@ -251,31 +266,35 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     }
   }
 
-  // ٤) شبكة بلا حزمة شبكة
+  // ٤) شبكة بلا حزمتها: كل استعمال يُقارن بحزمته هو، ووجود حزمة
+  // أخرى لا يغطيه. التعليقات لا تُحسب استعمالًا.
   final deps = _pubspecDeps(pubspec);
   final netHits = <CompletenessIssue>[];
+  var usesNetwork = false;
   for (final e in dart.entries) {
     final lines = e.value.split('\n');
     for (var i = 0; i < lines.length; i++) {
-      for (final p in _networkPatterns) {
-        if (RegExp(p).hasMatch(lines[i])) {
-          netHits.add(CompletenessIssue(CompletenessKind.networkMissing, e.key,
-              i + 1, lines[i].trim()));
-          break;
-        }
+      if (_isComment(lines[i])) continue;
+      if (RegExp(r'\b(HttpClient|WebSocket)\b').hasMatch(lines[i])) {
+        usesNetwork = true;
+      }
+      for (final need in _networkNeeds.entries) {
+        if (!need.value.any((p) => RegExp(p).hasMatch(lines[i]))) continue;
+        usesNetwork = true;
+        if (deps.contains(need.key)) continue;
+        netHits.add(CompletenessIssue(CompletenessKind.networkMissing, e.key,
+            i + 1,
+            // l10n:content
+            'يستعمل حزمة ${need.key} وهي ليست في pubspec: ${lines[i].trim()}'));
+        break;
       }
     }
   }
+  issues.addAll(netHits);
   final hasNetDep = deps.any(_networkDeps.contains);
-  if (netHits.isNotEmpty && !hasNetDep) {
-    issues.addAll(netHits);
-    issues.add(CompletenessIssue(CompletenessKind.networkMissing, 'pubspec.yaml', 0,
-        // l10n:content
-        'الكود يستدعي الشبكة ولا توجد حزمة شبكة في pubspec'));
-  }
 
   // ٥) ادعاء بيانات حية بلا شبكة
-  if (netHits.isEmpty && !hasNetDep) {
+  if (!usesNetwork && !hasNetDep) {
     for (final e in dart.entries) {
       final lines = e.value.split('\n');
       for (var i = 0; i < lines.length; i++) {
@@ -350,6 +369,8 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
     for (var i = 0; i < lines.length; i++) {
       final t = lines[i].trim();
       if (t.startsWith('//')) continue;
+      // عضو يعلوه @override يناديه الإطار، لا كود ميت.
+      if (i > 0 && lines[i - 1].trim().startsWith('@override')) continue;
       final m = RegExp(
               r'^(class|Future<[^>]*>|void|String|int|double|bool)\s+([A-Za-z_][A-Za-z0-9_]*)')
           .firstMatch(t);
@@ -359,11 +380,13 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
       defs.add((e.key, i + 1, name));
     }
   }
+  // العدّ على الكود وحده: ذكر الاسم في تعليق أو نص لا يجعله مستعملًا.
+  final codeOnlyAll = [
+    for (final e in dart.entries) e.value.split('\n').map(_codeOnly).join('\n'),
+  ].join('\n');
   for (final d in defs) {
-    var uses = 0;
-    for (final e in dart.entries) {
-      uses += RegExp('\\b${RegExp.escape(d.$3)}\\b').allMatches(e.value).length;
-    }
+    final uses =
+        RegExp('\\b${RegExp.escape(d.$3)}\\b').allMatches(codeOnlyAll).length;
     if (uses <= 1) {
       issues.add(CompletenessIssue(CompletenessKind.deadCode, d.$1, d.$2,
           // l10n:content
@@ -381,6 +404,8 @@ List<CompletenessIssue> checkCompleteness(Map<String, String> files,
       final pkg = m.group(1)!;
       if (pkg == 'flutter') continue;
       if (deps.contains(pkg)) continue;
+      // حزمة المشروع نفسه (name في pubspec) استيرادها مشروع دائمًا.
+      if (pkg == _pubspecName(pubspec)) continue;
       issues.add(CompletenessIssue(CompletenessKind.unknownImport, e.key, i + 1,
           // l10n:content
           'استيراد حزمة «$pkg» غير موجودة في pubspec.yaml'));
@@ -715,6 +740,12 @@ List<String> _plannedScreens(String design) {
   return out;
 }
 
+String _pubspecName(String pubspec) {
+  final m = RegExp(r'^name:\s*([A-Za-z0-9_]+)', multiLine: true)
+      .firstMatch(pubspec);
+  return m?.group(1) ?? '';
+}
+
 Set<String> _pubspecDeps(String pubspec) {
   final deps = <String>{};
   var inside = false;
@@ -826,11 +857,11 @@ String stubPlainMessage(List<CompletenessIssue> issues) {
   if (issues.isEmpty) return '';
   final b = StringBuffer();
   // l10n:content
-  b.write(tr('لم أعدّ هذا البناء ناجحًا: الشاشة الرئيسية مكان فارغ. '));
+  b.write(tr('لم أعدّ هذا البناء ناجحًا: فيه نقص مثبت بالفحص. '));
   b.write(tr('الناقص ${issues.length} نقطة، وأولها: '));
   final shown = issues.take(4).map((i) => '${i.detail} (${i.where})').join(' • ');
   b.write(shown);
-  b.write(tr('لن أنشر بناءً في وسطه صندوق فارغ.'));
+  b.write(tr('لن أنشر بناءً ناقصًا على أنه كامل.'));
   return b.toString();
 }
 

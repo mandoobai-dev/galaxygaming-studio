@@ -107,7 +107,7 @@ void main() {
     test('بالإنجليزي بيتحوّل', () {
       appLanguage = 'en';
       expect(buildLine(), startsWith('Build $kBuildNumber'));
-      expect(buildLine(), contains('15 December 2026'));
+      expect(buildLine(), contains(tr(kBuildDate)));
     });
 
     test('رقم البناء الظاهر هو اللي بيتقارن مع الإصدارات', () async {

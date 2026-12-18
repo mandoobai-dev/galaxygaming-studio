@@ -163,6 +163,12 @@ class AppState extends ChangeNotifier {
   AppState(this.store) {
     // كل رد من مزوّد يمرّ هنا: نأخذ منه كم بقي، ولا نحسبه من عندنا.
     rateLimitSink = (kind, limit) => noteRateLimit(kind, limit);
+    // كل طلب فعلي يخرج لمزوّد يُعدّ لحظتها (محاولة وإعادة واستكمال)،
+    // وسقف اليوم يُقرأ من العدّ نفسه قبل الإرسال.
+    callSink = (kind) => noteCallAttempt(kind);
+    usageToday = (kind) => usageFor(kind).day == todayKey()
+        ? usageFor(kind).calls
+        : 0;
   }
 
   Future<void> load() async {
@@ -216,17 +222,32 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> recordCall(ProviderKind k, {String? error}) async {
+  /// طلب واحد خرج فعلًا: يُعدّ فورًا، ولا يمحو ما أعلنه المزوّد عن
+  /// كم بقي (كان العدّ يصفّر «كم بقي» بعد كل نداء).
+  void noteCallAttempt(ProviderKind k) {
     final e = usageFor(k);
     final today = todayKey();
-    final updated = UsageEntry(
-      day: today,
-      calls: e.day == today ? e.calls + 1 : 1,
-      lastError: error ?? '',
-    );
-    usage[k] = updated;
+    usage[k] = e.day == today
+        ? e.copyWith(calls: e.calls + 1)
+        : UsageEntry(day: today, calls: 1);
+    store.saveUsage({for (final x in usage.entries) x.key.name: x.value});
+    notifyListeners();
+  }
+
+  /// نتيجة نداء قسم: آخر خطأ فقط، بلا عدّ ثانٍ — العدّ عند الإرسال.
+  Future<void> noteCallResult(ProviderKind k, {String? error}) async {
+    final e = usageFor(k);
+    final today = todayKey();
+    usage[k] = e.day == today
+        ? e.copyWith(lastError: error ?? '')
+        : UsageEntry(day: today, lastError: error ?? '');
     await store.saveUsage({for (final x in usage.entries) x.key.name: x.value});
     notifyListeners();
+  }
+
+  Future<void> recordCall(ProviderKind k, {String? error}) async {
+    noteCallAttempt(k);
+    if (error != null) await noteCallResult(k, error: error);
   }
 
   Future<void> markOnboarded() async {

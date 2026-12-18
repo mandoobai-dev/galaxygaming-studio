@@ -71,7 +71,7 @@ void main() {
     final archive = Archive()
       ..addFile(ArchiveFile.bytes('lib/main.dart', utf8.encode('void main()')))
       ..addFile(ArchiveFile.bytes('icon.png', [0, 1, 2, 3]));
-    final bytes = Uint8List.fromList(ZipEncoder().encode(archive)!);
+    final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
     final text = textFromZip(bytes);
     expect(text, contains('void main()'));
     expect(text, contains('lib/main.dart'));

@@ -72,7 +72,6 @@ class _ProjectPageState extends State<ProjectPage>
   late Project _p = widget.project;
   bool _running = false;
   bool _stopRequested = false;
-  int _callsThisRun = 0;
   String? _runningDept;
 
   /// سطر تقدّم المحاولات لكل قسم جارٍ: من ننتظر، وإلى من انتقلنا ولماذا.
@@ -178,6 +177,8 @@ class _ProjectPageState extends State<ProjectPage>
         zipName: '$slug-play.zip',
         textFiles: texts,
         assetUrls: wanted,
+        // أصول مستودع خاص تُنزَّل بتوكن المستخدم عبر API.
+        token: app.settings.github.token,
       );
       if (!mounted) return;
       setState(() {
@@ -207,8 +208,9 @@ class _ProjectPageState extends State<ProjectPage>
       _diagnosis = '';
     });
     try {
-      final text = await StudioEngine(IoTransport())
-          .analyseFailure(_buildLog, app.settings);
+      final text = await StudioEngine(IoTransport()).analyseFailure(
+          _buildLog, app.settings,
+          fallbackOn: _p.fallbackOn);
       if (!mounted) return;
       setState(() => _diagnosis = text);
     } catch (e) {
@@ -436,11 +438,12 @@ class _ProjectPageState extends State<ProjectPage>
         try {
           final fixed = await StudioEngine(IoTransport()).reviseWithNote(
               _p, app.settings, 'code', firstIssue,
-              onCall: (kind, error) => app.recordCall(kind, error: error));
+              onCall: (kind, error) => app.noteCallResult(kind, error: error));
           await app.upsertProject(fixed);
           if (!mounted) return;
           setState(() => _p = fixed);
-          return _runBuild(retry: true);
+          await _runBuild(retry: true);
+          return;
         } catch (e) {
           if (!mounted) return;
           setState(() {
@@ -480,11 +483,12 @@ class _ProjectPageState extends State<ProjectPage>
         try {
           final fixed = await StudioEngine(IoTransport()).reviseWithNote(
               _p, app.settings, 'code', note,
-              onCall: (kind, error) => app.recordCall(kind, error: error));
+              onCall: (kind, error) => app.noteCallResult(kind, error: error));
           await app.upsertProject(fixed);
           if (!mounted) return;
           setState(() => _p = fixed);
-          return _runBuild(retry: true);
+          await _runBuild(retry: true);
+          return;
         } catch (e) {
           if (!mounted) return;
           setState(() {
@@ -618,6 +622,14 @@ class _ProjectPageState extends State<ProjectPage>
         _buildPhase = 'queued';
         _buildMsg = tr('لم يظهر تشغيل للكوميت — أشغّل سير العمل $wfName يدويًّا…');
       });
+      // لقطة التشغيلات الموجودة قبل الإرسال: الجديد وحده من سير عمل
+      // هذا المشروع يُعرض، لا أول تشغيل في المستودع أيًّا كان مشروعه.
+      var knownIds = <int>{};
+      try {
+        knownIds = {
+          for (final r in await client.runs(repo, branch: 'main')) r.id
+        };
+      } catch (_) {}
       var dispatched = false;
       try {
         await client.dispatchWorkflow(repo, wfName);
@@ -629,7 +641,10 @@ class _ProjectPageState extends State<ProjectPage>
           if (!mounted) return;
           try {
             final list = await client.runs(repo, branch: 'main');
-            if (list.isNotEmpty) run = list.first;
+            run = selectDispatchedRun(list,
+                workflowPath: plan.workflowPath,
+                knownIds: knownIds,
+                sha: sha);
           } catch (_) {}
         }
       }
@@ -676,7 +691,7 @@ class _ProjectPageState extends State<ProjectPage>
           url = await client.releaseApkUrl(repo, plan.tagFor(cur.runNumber));
         } catch (_) {}
         var assets = <String, String>{};
-        final tag = plan.tagFor(cur!.runNumber);
+        final tag = plan.tagFor(cur.runNumber);
         try {
           assets = await client.releaseAssets(repo, tag);
         } catch (_) {
@@ -750,11 +765,12 @@ class _ProjectPageState extends State<ProjectPage>
         try {
           final fixed = await StudioEngine(IoTransport()).reviseWithNote(
               _p, app.settings, 'code', note,
-              onCall: (kind, error) => app.recordCall(kind, error: error));
+              onCall: (kind, error) => app.noteCallResult(kind, error: error));
           await app.upsertProject(fixed);
           if (!mounted) return;
           setState(() => _p = fixed);
-          return _runBuild(retry: true);
+          await _runBuild(retry: true);
+          return;
         } catch (e) {
           if (!mounted) return;
           setState(() {
@@ -884,7 +900,6 @@ class _ProjectPageState extends State<ProjectPage>
     setState(() {
       _running = true;
       _stopRequested = false;
-      _callsThisRun = 0;
       _runningDept = only;
       _stageProgress.clear();
       if (only == null) _changes = {};
@@ -910,8 +925,7 @@ class _ProjectPageState extends State<ProjectPage>
         setState(() => _p = p);
         WidgetsBinding.instance.addPostFrameCallback((_) => keepViewport());
       }, onCall: (kind, error) {
-        if (error == null) _callsThisRun++;
-        app.recordCall(kind, error: error);
+        app.noteCallResult(kind, error: error);
       }, onProgress: (deptId, message) {
         if (!mounted) return;
         setState(() => _stageProgress[deptId] = message);
@@ -1196,7 +1210,7 @@ class _ProjectPageState extends State<ProjectPage>
         out = p;
         if (mounted) setState(() => _p = p);
       }, onCall: (kind, error) {
-        app.recordCall(kind, error: error);
+        app.noteCallResult(kind, error: error);
       });
     } catch (e) {
       if (mounted) {
@@ -1445,7 +1459,6 @@ class _ProjectPageState extends State<ProjectPage>
     _syncControllers();
   }
 
-  @override
   /// مخرجات قسم البرمجة لتبويب الكود — قراءة فقط من حالة المشروع.
   String get _codeOutput {
     for (final stage in _p.stages) {

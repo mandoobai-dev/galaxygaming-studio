@@ -33,9 +33,9 @@ class _Gh implements Transport {
 
 /// نقل وهمي بيردّ حسب العنوان — لفحص اختيار مستودع العمل.
 class _GhMap implements Transport {
-  _GhMap(this.gets, {this.postStatus = 403});
+  _GhMap(this.gets);
   final Map<String, int> gets;
-  final int postStatus;
+  final int postStatus = 403;
   final List<String> posts = [];
   final List<String> urls = [];
 

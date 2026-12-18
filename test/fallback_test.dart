@@ -126,8 +126,15 @@ void main() {
     expect(usable, contains('OVH AI Endpoints'));
     expect(usable.contains('Cloudflare Workers AI'), isFalse);
     expect(usable.contains('Z.AI GLM'), isFalse);
+    // مفتاح وحده لا يكفي: العنوان ما زال فيه ACCOUNT_ID، فلا يبدو جاهزًا.
     expect(
-        FallbackProvider.cloudflare.withKey('cf-key').usable, isTrue);
+        FallbackProvider.cloudflare.withKey('cf-key').usable, isFalse);
+    expect(
+        FallbackProvider.cloudflare
+            .withKey('cf-key')
+            .withAccount('acc123')
+            .usable,
+        isTrue);
   });
 
   test('السلسلة تُحفظ مع المشروع وتعود', () {
