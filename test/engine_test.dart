@@ -96,7 +96,9 @@ void main() {
       expect(p.stages.first.error.contains('المفتاح غير صحيح'), isTrue);
       expect(p.stages.first.errorRaw.contains('bad key'), isTrue);
       expect(p.doneCount, 0);
-      expect(t.urls.length, 1, reason: 'ما بيكمّل بعد الفشل');
+      // 401 يجرّب الاحتياطي (الدفعة ٣) لكن لا قسم بعد الفاشل يبدأ.
+      expect(p.stages[1].status, StageStatus.pending,
+          reason: 'ما بيكمّل بعد الفشل');
     });
 
     test('القسم اللي بعده بياخذ مخرجات اللي قبله', () async {

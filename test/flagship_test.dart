@@ -222,7 +222,8 @@ void main() {
       expect(plan.ok, isTrue, reason: plan.error);
       final main = plan.files['games/${p.repoSlug}/lib/main.dart']!;
       expect(main, contains('const bool kArabicUi = false;'));
-      expect(main, contains('Star Leap'));
+      // العنوان العام Star Leap يُنقذ بعنوان المشروع (الدفعة ٣).
+      expect(main, contains('Star Runner'));
     });
 
     test('pubspec اللعبة المولّدة يحمل flutter_test لفحص القالب', () {

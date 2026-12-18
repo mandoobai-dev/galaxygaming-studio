@@ -518,8 +518,9 @@ String unconfiguredNote(FallbackProvider f) {
 bool isRateLimited(Object e) {
   // 429 أو انتظار طويل: المزوّد مشغول الآن، فننتقل إلى التالي.
   if (e is ProviderBusy) return true;
+  if (providerHttpStatus(e) == 429) return true;
   final m = e.toString().toLowerCase();
-  return m.contains('429') ||
+  return RegExp(r'\b429\b').hasMatch(m) ||
       m.contains('rate limit') ||
       m.contains('too many requests') ||
       m.contains('quota') ||
@@ -615,10 +616,17 @@ Future<Completion> completeWithChain(
     return await callOne(primary);
   } catch (e) {
     // 429 يعني «مضغوط الآن»، وانتهاء المهلة يعني «صامت الآن»، و410/5028/5035
-    // تعني «لا يستطيع خدمة هذا الطلب». الثلاثة تنتقل إلى المزوّد التالي؛
-    // أي خطأ آخر (مفتاح خاطئ مثلًا) يبقى خطأه ولا يُخفى بتبديل المزوّد.
+    // تعني «لا يستطيع خدمة هذا الطلب»، و500/401/404 تعني أن هذا المزوّد
+    // بعينه لا يخدم الآن (خدمته متوقفة أو مفتاحه أو موديله عنده مرفوض).
+    // كلها تنتقل إلى المزوّد التالي ما دام الاحتياطي مفعّلاً باختيار
+    // المستخدم؛ فإن أطفأه بقي الخطأ كما هو ولم يُجرَّب أحد.
     final timedOut = isProviderTimeout(e);
-    if (!timedOut && !isRateLimited(e) && !providerCannotServe(e)) rethrow;
+    if (!timedOut &&
+        !isRateLimited(e) &&
+        !providerCannotServe(e) &&
+        !providerFailedForFallback(e)) {
+      rethrow;
+    }
     // لا نعيد المزوّد نفسه الذي فشل للتوّ: لو كان المضبوط هو Groq فلا فائدة
     // من محاولته مرة ثانية كأول احتياطي.
     final ready = on
@@ -676,7 +684,11 @@ Future<Completion> completeWithChain(
     }
     final skippedLine =
         skipped.isEmpty ? '' : ' ' + tr('ولم يُجرَّب: ${skipped.join(' · ')}.');
-    throw ApiException(tr('لم ينجح أي مزوّد: ${tried.join(' ← ')}. آخر خطأ: $last ' 'والحل: أعد تشغيل القسم بعد قليل، أو أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح.') + skippedLine);
+    throw ApiException(
+        tr('لم ينجح أي مزوّد: ${tried.join(' ← ')}. آخر خطأ: $last ' 'والحل: أعد تشغيل القسم بعد قليل، أو أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح.') +
+            skippedLine,
+        // النص الخام لآخر خطأ يبقى معروضاً تحت الرسالة كما كان.
+        raw: last is ApiException ? last.raw : '');
   }
 }
 
@@ -996,6 +1008,14 @@ String codeRepairPrompt(Project p, String ownOutput, String notes) {
     final head = StringBuffer();
     // l10n:content — مطالبة مزوّد
     head.writeln('المشروع: ${_clip(p.title, 120)}');
+    // الإصلاح يرى الفكرة: بلا بها يصلح النموذج الهوية نحو مثال عام.
+    // l10n:content — مطالبة مزوّد
+    head.writeln('الفكرة: ${_clip(p.idea, 600)}');
+    final dir = p.directionFor('code').trim();
+    if (dir.isNotEmpty) {
+      // l10n:content — مطالبة مزوّد
+      head.writeln('توجيه صاحب المشروع: ${_clip(dir, 300)}');
+    }
     head.writeln(flagshipRepairNote([notes.trim()], arabic: p.arabicUi));
     head.writeln();
     head.writeln(flagshipCodeInstruction(arabicUi: p.arabicUi));
@@ -1012,6 +1032,8 @@ String codeRepairPrompt(Project p, String ownOutput, String notes) {
   final head = StringBuffer();
   // l10n:content — مطالبة مزوّد
   head.writeln('المشروع: ${_clip(p.title, 120)}');
+  // l10n:content — مطالبة مزوّد
+  head.writeln('الفكرة: ${_clip(p.idea, 600)}');
   // l10n:content
   head.writeln('أصلح النقطة التالية فقط في كودك، وأعد إخراج الملفات كاملة بنفس صيغة المسارات. لا تعلّق ولا تكتب مقدمة.');
   head.writeln(_clip(notes.trim(), 1500));
@@ -1544,6 +1566,10 @@ class StudioEngine {
           }
           text = res.text;
           passes = res.passes;
+        } else if (!existing.demo) {
+          // بلا مفتاح: التجريبي لا يستبدل مخرجاً حقيقياً قائماً أبداً.
+          text = existing.output;
+          passes = existing.passes;
         } else {
           text = demoOutput(dept, p);
         }
@@ -1558,8 +1584,10 @@ class StudioEngine {
           deptId: dept.id,
           status: StageStatus.done,
           output: text,
-          providerName: providerShort(cfg.kind),
-          demo: !cfg.usable,
+          providerName: cfg.usable
+              ? providerShort(cfg.kind)
+              : existing.providerName,
+          demo: cfg.usable ? false : existing.demo,
           ms: sw.elapsedMilliseconds,
           passes: passes,
         ));
@@ -1688,6 +1716,13 @@ class StudioEngine {
       }
 
       final cfg = settings.providerFor(dept.id);
+      // بلا مفتاح ومخرج حقيقي قائم: التجريبي لا يستبدله، يبقى كما هو.
+      if (!cfg.usable &&
+          !existing.demo &&
+          existing.status == StageStatus.done &&
+          existing.output.trim().isNotEmpty) {
+        continue;
+      }
       p = p.withStage(existing.copyWith(
         status: StageStatus.running,
         error: '',
@@ -1770,9 +1805,18 @@ class StudioEngine {
 /// مخرجات تجريبية بلا مفتاح — حتى يرى المستخدم الشكل ويمضي على الخمسة.
 /// النسخة التجريبية تحكي نوع المشروع أيضًا: أداة لا تُعطى وثيقة تصميم لعبة.
 String demoOutput(Department d, Project p) {
-  // بلا مفتاح، لعبة المنصات تأخذ محتوى قالب صالحاً جاهزاً لا مخرجاً عاماً.
+  // بلا مفتاح، لعبة المنصات تأخذ محتوى قالب صالحاً من فكرتها هي،
+  // لا هوية «قفزة النجم» الثابتة لكل فكرة.
   if (d.id == 'code' && flagshipForProject(p)) {
-    return flagshipDemoContent(arabicUi: p.arabicUi);
+    return flagshipDemoContent(
+      arabicUi: p.arabicUi,
+      title: p.title,
+      idea: p.idea,
+      ideaHint: [
+        for (final e in p.directions.entries) e.value,
+        p.styleSheet,
+      ].join(' '),
+    );
   }
   // النسخة التجريبية بلغة الطلب أيضًا: طلب إنجليزي لا يستلم مخرجًا عربيًّا.
   if (!requestIsArabic(p)) {

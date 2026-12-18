@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:game_studio/apk_to_phone.dart';
+import 'package:game_studio/blueprint.dart';
 import 'package:game_studio/l10n.dart';
 import 'package:game_studio/model.dart';
 import 'package:game_studio/net.dart';
@@ -248,7 +249,12 @@ Future<AppState> _state({StudioSettings? settings, Project? project}) async {
   final s = AppState(StudioStore());
   await s.load();
   await s.saveSettings(settings ?? _settings());
-  final p = project ?? Project.create('برج الأرقام', 'العب جولة، اجمع نقاط، ورقّي البرج.');
+  // مخطط معتمد: مركز التشغيل لا يبني دونه (الدفعة ٣).
+  final p = project ??
+      Project.create('برج الأرقام', 'العب جولة، اجمع نقاط، ورقّي البرج.')
+          .withBlueprint(
+              Blueprint.fallbackFor('برج الأرقام', 'لعبة', 'برج'),
+              approved: true);
   await s.upsertProject(p);
   return s;
 }

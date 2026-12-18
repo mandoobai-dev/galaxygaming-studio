@@ -14,6 +14,109 @@ import 'dart:convert';
 
 import 'flagship_engine.dart';
 
+/// مطابقة كلمات كاملة لا جزئية: «نقطة» ليست قطاً، و«بنية» ليست لوناً
+/// بنياً، وshop ليست hop. النص يُقطَّع كلمات، وكل كلمة تُجرَّد من سوابق
+/// عربية ملتصقة (ال/و/ب/ل) ولواحق خفيفة (ة/ات/ين، s/es/ing/ed) ثم
+/// تُقارن كاملة بكلمة الكشف — فلا يمرّ جزء من كلمة أخرى أبداً.
+String _normWord(String w) => w
+    .toLowerCase()
+    .replaceAll(RegExp(r'[ً-ٰٟ]'), '')
+    .replaceAll(RegExp(r'[أإآ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي');
+
+List<String> _wordsOf(String text) => [
+      for (final m
+          in RegExp(r'[0-9A-Za-zء-ي٠-٩]+').allMatches(text.toLowerCase()))
+        _normWord(m.group(0)!),
+    ];
+
+/// كلمات تبدو مشتقة من كلمة كشف وليست هي: تُستبعد قبل التجريد.
+const Set<String> _wordExclusions = {
+  'بنيه', // بنية = تركيب، لا لون بني
+  'اليه', // آلية = طريقة عمل، لا بطل آلي
+  'طائره', 'طائرات', // طائرة، لا طائر
+  'فارسيه', // فارسية، لا فارس
+  'نقطه', 'نقاط', // نقطة/نقاط، لا قط
+  'قطار', 'قطره', 'قطر',
+  'برتقال', // فاكهة؛ اللون برتقالي
+};
+
+Set<String> _stemsOf(String token) {
+  if (_wordExclusions.contains(token)) return {token};
+  final out = <String>{token};
+  var bases = <String>{token};
+  // سوابق ملتصقة: ال وال وبال وبالل... طبقة أو طبقتان على الأكثر.
+  for (var round = 0; round < 2; round++) {
+    final next = <String>{};
+    for (final b in bases) {
+      for (final p in const ['وال', 'بال', 'فال', 'كال', 'لل', 'ال', 'و', 'ف', 'ب', 'ل', 'ك']) {
+        if (b.length > p.length + 1 && b.startsWith(p)) {
+          final rest = b.substring(p.length);
+          if (!_wordExclusions.contains(rest)) next.add(rest);
+        }
+      }
+    }
+    if (next.isEmpty) break;
+    bases = next;
+    out.addAll(bases);
+  }
+  // لواحق خفيفة مرة واحدة على كل أساس.
+  for (final b in [...out]) {
+    for (final s in const ['ات', 'ين', 'ون', 'ان', 'ها', 'هم', 'ه', 'ي']) {
+      if (b.length > s.length + 1 && b.endsWith(s)) {
+        out.add(b.substring(0, b.length - s.length));
+      }
+    }
+    for (final s in const ['ing', 'ed', 'es', 'er', 's']) {
+      if (b.length > s.length + 2 && b.endsWith(s)) {
+        var stem = b.substring(0, b.length - s.length);
+        out.add(stem);
+        // running → runn → run، hopping → hop
+        if (stem.length > 2 &&
+            stem[stem.length - 1] == stem[stem.length - 2]) {
+          out.add(stem.substring(0, stem.length - 1));
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/// موضع أول كلمة كاملة تطابق إحدى كلمات الكشف، أو -1. الكلمة المفتاحية
+/// نفسها تمر بالتجريد نفسه، فتطابق «القط» و«قطة» وcats ولا تطابق «نقطة».
+int _wordAt(String text, List<String> hints) {
+  final wanted = <String>{for (final h in hints) _normWord(h)};
+  final words = _wordsOf(text);
+  for (var i = 0; i < words.length; i++) {
+    if (_wordExclusions.contains(words[i])) continue;
+    if (_stemsOf(words[i]).any(wanted.contains)) return i;
+  }
+  return -1;
+}
+
+bool _hasWord(String text, List<String> hints) => _wordAt(text, hints) >= 0;
+
+/// عبارة من كلمات متتابعة كاملة («لمسة واحدة»، «فوق المتوسطة»)،
+/// بسوابق ملتصقة مسموحة على كل كلمة («اللمسة الواحدة»).
+bool _hasPhrase(String text, String phrase) {
+  final words = _wordsOf(text);
+  final parts = _wordsOf(phrase);
+  if (parts.isEmpty || words.length < parts.length) return false;
+  final partStems = [for (final p in parts) {p}];
+  for (var i = 0; i + parts.length <= words.length; i++) {
+    var ok = true;
+    for (var j = 0; j < parts.length; j++) {
+      if (!_stemsOf(words[i + j]).any(partStems[j].contains)) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
 /// هل الفكرة لعبة منصات بلمسة واحدة؟ كشف نية واضح ومحافظ: لعبة فقط،
 /// وعبارة منصات/لمسة واحدة صريحة، أو قفز مع مراحل/بطل/جري. فكرة تطبيق
 /// أو أداة أو لعبة سباق/ألغاز/ذاكرة لا تفعّل القالب أبداً.
@@ -24,25 +127,24 @@ bool flagshipIntent({
   String blueprintText = '',
 }) {
   if (!isGame) return false;
-  final text = '$title $idea $blueprintText'.toLowerCase();
+  final text = '$title $idea $blueprintText';
   // l10n:content — كلمات كشف في فكرة المستخدم والمخطط المعتمد
-  const strong = [
-    'منصات', 'منصة', 'منصه', 'لمسة واحدة', 'لمسه واحده',
-    'لمسة وحده', // l10n:content
-    'بلمسة', 'platformer', 'platform game', 'one-touch',
-    'one touch', // l10n:content
+  const strongPhrases = [
+    'لمسة واحدة', 'لمسة وحده', 'platform game', 'one touch', // l10n:content
     'one tap', 'tap to jump',
   ];
-  if (strong.any(text.contains)) return true;
+  if (strongPhrases.any((p) => _hasPhrase(text, p))) return true;
   // l10n:content — كلمات كشف في فكرة المستخدم والمخطط المعتمد
-  const jump = ['قفز', 'يقفز', 'نطّ', 'jump', 'jumping', 'hop']; // l10n:content
+  const strong = ['منصات', 'منصة', 'بلمسة', 'platformer'];
+  if (_hasWord(text, strong)) return true;
+  // l10n:content — كلمات كشف في فكرة المستخدم والمخطط المعتمد
+  const jump = ['قفز', 'يقفز', 'تقفز', 'نط', 'jump', 'hop']; // l10n:content
   // l10n:content — كلمات كشف في فكرة المستخدم والمخطط المعتمد
   const runner = [
-    'مراحل', 'مرحلة', 'بطل', 'يجري', 'جري', 'levels', 'level',
-    'hero', // l10n:content
-    'run', 'runner', 'coins', 'عملات', // l10n:content
+    'مراحل', 'مرحلة', 'بطل', 'يجري', 'جري', 'level', 'hero', // l10n:content
+    'run', 'runner', 'coin', 'عملات', 'عملة', // l10n:content
   ];
-  return jump.any(text.contains) && runner.any(text.contains);
+  return _hasWord(text, jump) && _hasWord(text, runner);
 }
 
 /// نتيجة قراءة محتوى القالب من مخرج قسم البرمجة.
@@ -60,7 +162,12 @@ bool looksLikeFlagshipContent(String codeOutput) =>
 /// يقرأ JSON المحتوى من مخرج القسم (قد يحيط به كلام أو سياج كود) ويفحصه.
 /// أي نقص أو قيمة خارج المدى يرجع ملاحظات واضحة لإصلاحها، لا بناء مكسور.
 FlagshipParse parseFlagshipContent(String codeOutput,
-    {bool arabic = true, String ideaHint = ''}) {
+    {bool arabic = true,
+    String ideaHint = '',
+    String seedHint = '',
+    String projectTitle = '',
+    Map<String, String> deptColors = const {},
+    String? deptSoundPack}) {
   final start = codeOutput.indexOf('{');
   final end = codeOutput.lastIndexOf('}');
   if (start < 0 || end <= start) {
@@ -99,7 +206,13 @@ FlagshipParse parseFlagshipContent(String codeOutput,
           : 'The field "flagshipContent": true is missing.',
     ]);
   }
-  final materialized = materializeFlagshipContent(content, arabic: arabic, ideaHint: ideaHint);
+  final materialized = materializeFlagshipContent(content,
+      arabic: arabic,
+      ideaHint: ideaHint,
+      seedHint: seedHint,
+      projectTitle: projectTitle,
+      deptColors: deptColors,
+      deptSoundPack: deptSoundPack);
   return FlagshipParse(
       materialized, validateFlagshipContent(materialized, arabic: arabic));
 }
@@ -117,9 +230,21 @@ List<double>? _nums(Object? v, int min, int max) {
   return out;
 }
 
-/// بذرة ثابتة من هوية اللعبة: نفس الفكرة تعطي نفس المراحل، وفكرة مختلفة
-/// تعطي مراحل مختلفة — بلا عشوائية عند كل بناء.
-int flagshipSeed(Map<String, dynamic> c) {
+/// بذرة ثابتة من فكرة صاحب المشروع نفسها: الفكرة نفسها تعطي المراحل
+/// نفسها في كل بناء، وفكرة مختلفة تعطي مراحل مختلفة — لا من هوية
+/// النموذج المتقلبة، فلا تتطابق هندسة فكرتين نسخ النموذج هويتهما،
+/// ولا تتغير مراحل لعبة لأن النموذج غيّر اسم مرحلة. بلا فكرة (محتوى
+/// قديم) تعود البذرة من الهوية كما كانت.
+int flagshipSeed(Map<String, dynamic> c, {String seedHint = ''}) {
+  final hint = seedHint.trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (hint.isNotEmpty) {
+    var hash = 2166136261;
+    for (final unit in hint.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 16777619) & 0x7fffffff;
+    }
+    return hash == 0 ? 1 : hash;
+  }
   final explicit = _num(c['seed']);
   if (explicit != null && explicit.isFinite)
     return explicit.round() & 0x7fffffff;
@@ -199,32 +324,34 @@ const List<String> flagshipHeroKinds = [
 /// يستنتج نوع البطل من حقل صريح أو من كلمات اسم البطل والعنوان، حتى
 /// يخرج القط قطاً والروبوت روبوتاً ولو لم يكتب النموذج النوع.
 const Map<String, List<String>> _heroKindHints = {
-  'cat': ['قط', 'cat', 'kitten'],
+  'cat': ['قط', 'قطط', 'هر', 'cat', 'kitten'],
   'robot': ['روبوت', 'آلي', 'robot', 'android'],
-  'bird': ['طائر', 'عصفور', 'نورس', 'صقر', 'bird', 'owl', 'بومة'],
-  'knight': ['فارس', 'knight', 'محارب'],
+  'bird': ['طائر', 'طيور', 'عصفور', 'نورس', 'صقر', 'بومة', 'bird', 'owl'],
+  'knight': ['فارس', 'محارب', 'knight'],
   'fox': ['ثعلب', 'fox'],
   'rabbit': ['أرنب', 'rabbit', 'bunny'],
   'frog': ['ضفدع', 'frog'],
+  // النجم آخراً: ذكر النجوم في المشهد لا يجعل البطل نجماً إن ذُكر بطل آخر.
+  'star': ['نجم', 'star'],
 };
 
-/// نوع بطل مذكور صراحة في فكرة المستخدم: أول ذكر في الفكرة يفوز حتمياً
-/// على heroKind النموذج، فلا يخرج «روبوت» في الفكرة نجماً لأن النموذج
-/// كتب star (بذرة «ساعي البريد الفضائي» على هاتف إبراهيم).
+/// نوع بطل مذكور صراحة في فكرة المستخدم أو توجيهه أو ورقة أسلوبه: أول
+/// ذكر كامل الكلمة يفوز حتمياً على heroKind النموذج، فلا يخرج «روبوت»
+/// في الفكرة نجماً لأن النموذج كتب star (بذرة «ساعي البريد الفضائي»
+/// على هاتف إبراهيم)، ولا تصير «نقطة» قطاً.
 String? _ideaHeroKind(String ideaHint) {
-  final text = ideaHint.toLowerCase();
   String? best;
   var bestAt = 1 << 30;
   for (final e in _heroKindHints.entries) {
-    for (final word in e.value) {
-      final at = text.indexOf(word);
-      if (at >= 0 && at < bestAt) {
-        bestAt = at;
-        best = e.key;
-      }
+    if (e.key == 'star') continue;
+    final at = _wordAt(ideaHint, e.value);
+    if (at >= 0 && at < bestAt) {
+      bestAt = at;
+      best = e.key;
     }
   }
-  return best;
+  if (best != null) return best;
+  return _hasWord(ideaHint, _heroKindHints['star']!) ? 'star' : null;
 }
 
 String flagshipHeroKind(Map<String, dynamic> c, {String ideaHint = ''}) {
@@ -232,9 +359,9 @@ String flagshipHeroKind(Map<String, dynamic> c, {String ideaHint = ''}) {
   if (fromIdea != null) return fromIdea;
   final explicit = '${c['heroKind'] ?? ''}'.trim().toLowerCase();
   if (flagshipHeroKinds.contains(explicit)) return explicit;
-  final text = '${c['heroName']} ${c['title']}'.toLowerCase();
+  final text = '${c['heroName']} ${c['title']}';
   for (final e in _heroKindHints.entries) {
-    if (e.value.any(text.contains)) return e.key;
+    if (_hasWord(text, e.value)) return e.key;
   }
   return 'star';
 }
@@ -246,12 +373,15 @@ Map<String, String>? _ideaPalette(String ideaHint) {
   // [داكن، أساسي، فاتح] لكل لون مسمّى في الفكرة.
   const lexicon = <String, List<String>>{
     'بنفسج': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
-    'أرجوان': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
+    'بنفسجية': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
+    'أرجواني': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
+    'أرجوانية': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
     'purple': ['#2A0A4A', '#7C3AED', '#C4B5FD'],
     'سماوي': ['#06324A', '#00B4D8', '#90E0EF'],
     'سماوية': ['#06324A', '#00B4D8', '#90E0EF'],
     'cyan': ['#06324A', '#00B4D8', '#90E0EF'],
-    'فيروز': ['#053B3B', '#12B5A5', '#99F6E4'],
+    'فيروزي': ['#053B3B', '#12B5A5', '#99F6E4'],
+    'فيروزية': ['#053B3B', '#12B5A5', '#99F6E4'],
     'turquoise': ['#053B3B', '#12B5A5', '#99F6E4'],
     'كحلي': ['#0A1F44', '#1D4ED8', '#93C5FD'],
     'navy': ['#0A1F44', '#1D4ED8', '#93C5FD'],
@@ -261,7 +391,8 @@ Map<String, String>? _ideaPalette(String ideaHint) {
     'أخضر': ['#0B3D2E', '#22C55E', '#86EFAC'],
     'خضراء': ['#0B3D2E', '#22C55E', '#86EFAC'],
     'green': ['#0B3D2E', '#22C55E', '#86EFAC'],
-    'برتقال': ['#4A1E02', '#F97316', '#FDBA74'],
+    'برتقالي': ['#4A1E02', '#F97316', '#FDBA74'],
+    'برتقالية': ['#4A1E02', '#F97316', '#FDBA74'],
     'orange': ['#4A1E02', '#F97316', '#FDBA74'],
     'أحمر': ['#450A0A', '#DC2626', '#FCA5A5'],
     'حمراء': ['#450A0A', '#DC2626', '#FCA5A5'],
@@ -280,12 +411,20 @@ Map<String, String>? _ideaPalette(String ideaHint) {
     'gray': ['#1F2937', '#6B7280', '#D1D5DB'],
     'grey': ['#1F2937', '#6B7280', '#D1D5DB'],
   };
-  final text = ideaHint.toLowerCase();
+  // كلمات كاملة فقط: «بنية اللعبة» لا تصبغها بنية، و«عصير برتقال»
+  // لا يصبغها برتقالية. أول لون مذكور هو الأساسي والثاني هو الثانوي.
   final found = <(int, List<String>)>[];
   final seen = <String>{};
   for (final e in lexicon.entries) {
-    final at = text.indexOf(e.key);
+    final at = _wordAt(ideaHint, [e.key]);
     if (at >= 0 && seen.add(e.value[1])) found.add((at, e.value));
+  }
+  // «ألوان بنية» لون، و«بنية المراحل» تركيب: السياق وحده يفرّق.
+  if (_hasPhrase(ideaHint, 'ألوان بنية') || _hasPhrase(ideaHint, 'لون بني')) {
+    final brown = lexicon['بني']!;
+    if (seen.add(brown[1])) {
+      found.add((_wordAt(ideaHint, const ['ألوان', 'لون']), brown));
+    }
   }
   if (found.isEmpty) return null;
   found.sort((a, b) => a.$1.compareTo(b.$1));
@@ -332,51 +471,144 @@ const Set<String> _exampleLevelNames = {
 /// كتبها النموذج (محتوى قديم قبل هذا التطوير) تُستبدل بهندسة مضمونة،
 /// وتبقى أسماء مراحله وتلميحاته — فمشروع قائم يكمل دون إعادة أقسامه.
 
-/// عدد مراحل صريح في فكرة المستخدم (سبع مراحل / 7 مراحل) يفوز على
-/// تخمين النموذج، حتى لا تُحصر لعبة طلب صاحبها سبع مراحل في ست.
+/// لون أساسي مسمّى صراحة في الفكرة/التوجيه/الأسلوب، لإنقاذ هوية
+/// المشاريع غير القالب أيضاً. null إن لم يُسمَّ لون.
+String? ideaPrimaryColorHex(String hint) =>
+    _ideaPalette(hint)?['skyBottom'];
+
+/// اسم صريح في الفكرة/التوجيه: «اسم اللعبة X» أو «اسمها X» أو
+/// «اسم البطل Y». يُقطع عند أول فاصلة أو رابط، ولا يتجاوز أربع كلمات.
+String? _explicitName(String hint, List<String> markers,
+    {int maxWords = 4}) {
+  for (final marker in markers) {
+    // علامة كاملة: «اسمه» داخل «اسمها» ليست علامة اسم بطل.
+    var at = -1;
+    var from = 0;
+    while (true) {
+      final hit = hint.indexOf(marker, from);
+      if (hit < 0) break;
+      final after = hit + marker.length;
+      final boundedAfter = after >= hint.length ||
+          !RegExp(r'[ء-يA-Za-z]').hasMatch(hint[after]);
+      if (boundedAfter) {
+        at = hit;
+        break;
+      }
+      from = hit + 1;
+    }
+    if (at < 0) continue;
+    var rest = hint.substring(at + marker.length).trim();
+    rest = rest.replaceFirst(RegExp(r'^[:：\-–—]\s*'), '');
+    final quoted =
+        RegExp(r'^[«"“]([^»"”]{2,40})[»"”]').firstMatch(rest);
+    if (quoted != null) return quoted.group(1)!.trim();
+    rest = rest.split(RegExp(r'[،,؛;.:：\n]')).first.trim();
+    // اقطع عند روابط الجملة حتى لا يبتلع الاسمُ بقيةَ الفكرة.
+    for (final stop in const [
+      ' وهي ', ' وهو ', ' حيث ', ' يجري ', ' يقفز ', ' يجمع ', ' يحرس ',
+      ' يوصل ', ' يطير ', ' يسبح ', ' يعيش ', ' يسكن ', ' في ',
+      ' على ', ' مع ', ' من ', ' إلى ', ' and ', ' where ', ' who ',
+    ]) {
+      final cut = rest.indexOf(stop);
+      if (cut > 0) rest = rest.substring(0, cut).trim();
+    }
+    final words = rest.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final name = words.take(maxWords).join(' ').trim();
+    if (name.length >= 2) return name;
+  }
+  return null;
+}
+
+/// عنوان لعبة/تطبيق صرّح به صاحب الفكرة أو التوجيه.
+String? explicitIdeaTitle(String hint) => _explicitName(hint, const [
+      'اسم اللعبة', 'اسم التطبيق', 'عنوان اللعبة', 'عنوانها', 'اسمها',
+      'تسمى', 'تُسمى', 'called', 'titled',
+    ]);
+
+/// اسم بطل صرّح به صاحب الفكرة أو التوجيه.
+String? explicitIdeaHeroName(String hint) => _explicitName(
+      hint,
+      const [
+        'اسم البطل', 'البطل اسمه', 'بطلها اسمه', 'بطلها يدعى', 'اسمه',
+        'hero named', 'hero is named',
+      ],
+      maxWords: 2,
+    );
+
+/// عناوين عامة أو منسوخة من القالب لا هوية فيها.
+bool isGenericTitle(String title) {
+  final t = _wordsOf(title).join(' ');
+  if (t.length < 2) return true;
+  const generic = {
+    'قفزه النجم', 'star leap', 'لعبه', 'لعبه منصات', 'منصات', 'مغامره',
+    'لعبتي', 'لعبه جديده', 'مشروع جديد', 'تطبيق', 'my game', 'game',
+    'platformer', 'new game', 'untitled', 'بدون عنوان', 'flutter demo',
+    'my app', 'تطبيقي', 'demo',
+  };
+  return generic.contains(t);
+}
+
+bool _isGenericHeroName(String name) {
+  final t = _wordsOf(name).join(' ');
+  if (t.length < 2) return true;
+  const generic = {
+    'النجم الصغير', 'little star', 'البطل', 'بطل', 'hero', 'النجم',
+    'star', 'صديقي', 'my hero',
+  };
+  return generic.contains(t);
+}
+
+/// عدد مراحل صريح في فكرة المستخدم أو توجيهه (سبع مراحل / 7 مراحل)
+/// يفوز على تخمين النموذج، حتى لا تُحصر لعبة طلب صاحبها سبع مراحل في ست.
 int? _ideaLevelCount(String idea) {
   final t = idea.replaceAllMapped(
       RegExp(r'[٠-٩]'), (m) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(m.group(0)!)}');
-  final digit = RegExp(r'(\d+)\s*(?:مراحل|مرحلة|levels?)').firstMatch(t);
+  final digit =
+      RegExp(r'(\d+)\s*(?:مراحل|مرحلة|levels?|stages?)').firstMatch(t);
   if (digit != null) return int.parse(digit.group(1)!);
   const words = {
-    'ثلاث': 3, 'أربع': 4, 'اربع': 4, 'خمس': 5, 'ست': 6,
+    'ثلاث': 3, 'أربع': 4, 'خمس': 5, 'ست': 6,
     'سبع': 7, 'ثمان': 8, 'تسع': 9, 'عشر': 10,
-  };
-  for (final e in words.entries) {
-    if (t.contains('${e.key} مراحل') || t.contains('${e.key}ة مراحل')) {
-      return e.value;
-    }
-  }
-  const enWords = {
     'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7,
     'eight': 8, 'nine': 9, 'ten': 10,
   };
-  final lower = t.toLowerCase();
-  for (final e in enWords.entries) {
-    if (lower.contains('${e.key} levels') ||
-        lower.contains('${e.key} stages')) {
+  for (final e in words.entries) {
+    if (_hasPhrase(t, '${e.key} مراحل') ||
+        _hasPhrase(t, '${e.key} levels') ||
+        _hasPhrase(t, '${e.key} stages')) {
       return e.value;
     }
   }
   return null;
 }
 
-/// صعوبة صريحة في الفكرة تفوز على تخمين النموذج.
+/// صعوبة صريحة في الفكرة أو التوجيه تفوز على تخمين النموذج، بكلمات
+/// كاملة: hardly ليست hard، و«ليست صعبة» ليست صعبة.
 int? _ideaDifficulty(String idea) {
-  final lower = idea.toLowerCase();
-  if (lower.contains('above medium') || lower.contains('above-medium')) {
+  var t = idea;
+  // احذف النفي مع صفته حتى لا تُقرأ «ليست صعبة» صعبةً.
+  // نفي فصيح وعامي (العامي بمهربات يونيكود حتى لا يظهر في نصوص التطبيق).
+  t = t.replaceAll(
+      RegExp('(ليست|ليس|غير|\\u0645\\u0648|\\u0645\\u0634|لا)'
+          r'\s+(صعبة|صعب|سهلة|سهل|متوسطة|متوسط)'),
+      ' ');
+  t = t.replaceAll(
+      RegExp(r'\b(not|never)\s+(very\s+)?(hard|easy|medium)\b',
+          caseSensitive: false),
+      ' ');
+  if (_hasPhrase(t, 'فوق المتوسطة') ||
+      _hasPhrase(t, 'فوق المتوسط') ||
+      _hasPhrase(t, 'above medium')) {
     return 4;
   }
-  if (lower.contains('very hard')) return 5;
-  if (lower.contains('hard')) return 4;
-  if (lower.contains('medium')) return 3;
-  if (lower.contains('easy')) return 2;
-  if (idea.contains('فوق المتوسطة') || idea.contains('فوق المتوسط')) return 4;
-  if (idea.contains('صعبة جداً') || idea.contains('صعبة جدا')) return 5;
-  if (idea.contains('صعوبة صعبة') || idea.contains('صعب')) return 4;
-  if (idea.contains('متوسطة') || idea.contains('متوسط')) return 3;
-  if (idea.contains('سهلة') || idea.contains('سهل')) return 2;
+  if (_hasPhrase(t, 'صعبة جداً') ||
+      _hasPhrase(t, 'صعبة جدا') ||
+      _hasPhrase(t, 'very hard')) {
+    return 5;
+  }
+  if (_hasWord(t, const ['صعب', 'hard'])) return 4;
+  if (_hasWord(t, const ['متوسط', 'medium'])) return 3;
+  if (_hasWord(t, const ['سهل', 'easy'])) return 2;
   return null;
 }
 
@@ -404,12 +636,34 @@ List<String> _themedLevelNames(String title, int count, bool arabic) {
   ];
 }
 
+/// [ideaHint] فكرة صاحب المشروع وتوجيهه وورقة أسلوبه معاً — الإنقاذ
+/// يراها كلها لا الفكرة وحدها. [seedHint] العنوان والفكرة فقط، حتى لا
+/// تتغير هندسة المراحل بتغيّر توجيه. [deptColors]/[deptSoundPack] هوية
+/// قسمي الفن والصوت: البرمجة تكتب قبلها في الترتيب، فتُحدَّث هويتها
+/// منهما عند التركيب بدل أن تسبق هوية ناقصة بقية الأقسام.
 Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
-    {bool arabic = true, String ideaHint = ''}) {
+    {bool arabic = true,
+    String ideaHint = '',
+    String seedHint = '',
+    String projectTitle = '',
+    Map<String, String> deptColors = const {},
+    String? deptSoundPack}) {
   final difficultyRaw =
       (_ideaDifficulty(ideaHint) ?? _num(c['difficulty']) ?? 2).toDouble();
   final difficulty = difficultyRaw.round().clamp(1, 5);
   const sounds = {'none', 'soft', 'arcade'};
+  // العنوان: اسم صريح في الفكرة/التوجيه يفوز إن خالفه النموذج، وعنوان
+  // عام أو منسوخ يُستبدل بعنوان المشروع الذي كتبه صاحبه.
+  final modelTitle = '${c['title'] ?? ''}'.trim();
+  final namedTitle = explicitIdeaTitle(ideaHint);
+  final title = _clampText(
+      (namedTitle != null && namedTitle != modelTitle)
+          ? namedTitle
+          : isGenericTitle(modelTitle) && !isGenericTitle(projectTitle)
+              ? projectTitle
+              : modelTitle,
+      40,
+      arabic ? 'قفزة النجم' : 'Star Leap'); // l10n:content
   final colors = <String, dynamic>{};
   if (c['colors'] is Map) {
     for (final e in (c['colors'] as Map).entries) {
@@ -419,10 +673,17 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
       }
     }
   }
+  // ألوان قسم الفن تحدّث ألوان البرمجة: خانته هو، وكتبها بعدها.
+  for (final e in deptColors.entries) {
+    if (flagshipColorFields.contains(e.key) &&
+        RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(e.value)) {
+      colors[e.key] = e.value;
+    }
+  }
   var names = _levelNames(c);
   if (names.isNotEmpty &&
       names.every(_exampleLevelNames.contains) &&
-      !'${c['title']}'.contains('فنار')) {
+      !title.contains('فنار')) {
     names = const [];
   }
   final hints = _levelHints(c);
@@ -432,24 +693,19 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
       .toDouble();
   final count = countRaw.round().clamp(1, 12);
   if (names.isEmpty || names.every(_genericLevelName)) {
-    names = _themedLevelNames(
-        _clampText(c['title'], 40, arabic ? 'قفزة النجم' : 'Star Leap'),
-        count,
-        arabic);
+    names = _themedLevelNames(title, count, arabic);
   } else if (names.length < count) {
     // أسماء النموذج أقل من عدد مراحل الفكرة (٥ أسماء لسبع مراحل):
     // تُستكمل بأسماء من عالم العنوان، لا «المرحلة ٦» عامة.
-    final extra = _themedLevelNames(
-        _clampText(c['title'], 40, arabic ? 'قفزة النجم' : 'Star Leap'),
-        count,
-        arabic);
+    final extra = _themedLevelNames(title, count, arabic);
     names = [
       ...names,
       for (final n in extra)
         if (!names.contains(n)) n,
     ].take(count).toList();
   }
-  final seed = flagshipSeed(c);
+  final seed = flagshipSeed(c,
+      seedHint: seedHint.isNotEmpty ? seedHint : ideaHint);
   final ideaPalette = _ideaPalette(ideaHint);
   if (ideaPalette != null) {
     colors
@@ -466,8 +722,6 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
   }
   final heroKind = flagshipHeroKind(c, ideaHint: ideaHint);
   final explicitKind = '${c['heroKind'] ?? ''}'.trim().toLowerCase();
-  // إن فاز نوع بطل الفكرة على نوع النموذج، فاسم بطل النموذج من عالم آخر
-  // («نجم السريع» لبطل روبوت) ويُستبدل باسم من نوع البطل الفعلي.
   const kindNamesAr = {
     'cat': 'قط صغير', 'robot': 'روبوت صغير', 'bird': 'طائر صغير',
     'knight': 'فارس صغير', 'fox': 'ثعلب صغير', 'rabbit': 'أرنب صغير',
@@ -478,18 +732,33 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
     'knight': 'Little Knight', 'fox': 'Little Fox',
     'rabbit': 'Little Rabbit', 'frog': 'Little Frog', 'star': 'Little Star',
   };
-  final heroName = (explicitKind.isNotEmpty && explicitKind != heroKind)
-      ? (arabic ? kindNamesAr[heroKind]! : kindNamesEn[heroKind]!)
-      : _clampText(c['heroName'], 24,
-          arabic ? 'النجم الصغير' : 'Little Star'); // l10n:content
+  final kindName = arabic ? kindNamesAr[heroKind]! : kindNamesEn[heroKind]!;
+  // اسم البطل: الصريح في الفكرة/التوجيه يفوز إن خالفه النموذج؛ وإن فاز
+  // نوع بطل الفكرة على نوع النموذج فاسم النموذج من عالم آخر («نجم
+  // السريع» لبطل روبوت) ويُستبدل؛ والعام أو الفارغ يأخذ اسم نوعه.
+  final modelHero = '${c['heroName'] ?? ''}'.trim();
+  final namedHero = explicitIdeaHeroName(ideaHint);
+  final heroName = _clampText(
+      (namedHero != null && namedHero != modelHero)
+          ? namedHero
+          : (explicitKind.isNotEmpty && explicitKind != heroKind) ||
+                  _isGenericHeroName(modelHero)
+              ? kindName
+              : modelHero,
+      24,
+      kindName);
   return <String, dynamic>{
     'flagshipContent': true,
-    'title': _clampText(
-        c['title'], 40, arabic ? 'قفزة النجم' : 'Star Leap'), // l10n:content
+    'title': title,
     'heroName': heroName,
     'difficulty': difficulty,
     'heroKind': heroKind,
-    'soundPack': sounds.contains(c['soundPack']) ? c['soundPack'] : 'soft',
+    // حزمة صوت قسم الصوت تحدّث ما كتبته البرمجة قبله.
+    'soundPack': sounds.contains(deptSoundPack)
+        ? deptSoundPack
+        : sounds.contains(c['soundPack'])
+            ? c['soundPack']
+            : 'soft',
     if (colors.isNotEmpty) 'colors': colors,
     'seed': seed,
     'levels': generateFlagshipLevels(
@@ -1177,7 +1446,7 @@ String flagshipCodeInstruction({required bool arabicUi}) {
 هذه لعبة منصات بلمسة واحدة، والاستوديو يبنيها من محرك قالب مختبر جاهز: البطل يجري وحده ويرتدّ عن الجدران، واللمسة للقفز (الإمساك المطوّل قفزة أعلى)، والهدف بوابة في نهاية المرحلة، مع عملات وأشواك ومناشير وحرّاس ونوابض وحفظ تقدم وشاشات رئيسية ولعب وإيقاف وفوز. لا تكتب أي كود Dart ولا محركاً ولا شاشات ولا إحداثيات مراحل — هندسة المراحل يولّدها المحرك إجرائياً من بذرة وصعوبة مضمونة قابلة للإنهاء. مهمتك كتابة هوية اللعبة فقط، والاستوديو يركّب اللعبة ويفحصها قبل البناء.
 أخرج كائن JSON واحداً فقط، بلا مقدمة وبلا تعليق وبلا بلوكات كود، بهذا الشكل بالضبط:
 {"flagshipContent":true,"title":"<اسم من الفكرة>","heroName":"<بطل الفكرة>","heroKind":"cat|robot|bird|knight|fox|rabbit|frog|star","difficulty":<1-5>,"levelCount":<4-8>,"soundPack":"soft","colors":{"skyTop":"#RRGGBB","skyBottom":"#RRGGBB","ground":"#RRGGBB","grass":"#RRGGBB","hero":"#RRGGBB","scarf":"#RRGGBB","coin":"#RRGGBB","enemy":"#RRGGBB","gate":"#RRGGBB"},"levelNames":["<اسم مرحلة من عالم الفكرة>"],"levelHints":["<تلميح قصير>"]}
-ممنوع نسخ أي اسم أو لون من أمثلة سابقة: كل قيمة من عالم هذه الفكرة وحدها، فاللعبة يجب أن تختلف مظهراً ومراحل عن أي لعبة أخرى. heroKind نوع البطل الذي سيُرسم فعلاً. المدىات: title من محرفين إلى ٤٠، heroName من محرفين إلى ٢٤، difficulty عدد صحيح ١–٥، levelCount من ٤ إلى ٨، soundPack واحدة من none/soft/arcade فقط، الألوان #RRGGBB من الحقول المعروضة فقط، levelNames اسم لكل مرحلة بعدد levelCount نفسه وكل اسم حتى ٤٠ محرفاً، وlevelHints تلميح قصير اختياري لكل مرحلة حتى ٩٠ محرفاً. $lang خذ الاسم والألوان والصعوبة وحزمة الصوت من مخرجات الأقسام التي قبلك إن وجدت، واجعل أسماء المراحل من عالم الفكرة وقصتها متدرجة حتى النهاية.''';
+ممنوع نسخ أي اسم أو لون من أمثلة سابقة: كل قيمة من عالم هذه الفكرة وحدها، فاللعبة يجب أن تختلف مظهراً ومراحل عن أي لعبة أخرى. heroKind نوع البطل الذي سيُرسم فعلاً. المدىات: title من محرفين إلى ٤٠، heroName من محرفين إلى ٢٤، difficulty عدد صحيح ١–٥، levelCount من ٤ إلى ٨، soundPack واحدة من none/soft/arcade فقط، الألوان #RRGGBB من الحقول المعروضة فقط، levelNames اسم لكل مرحلة بعدد levelCount نفسه وكل اسم حتى ٤٠ محرفاً، وlevelHints تلميح قصير اختياري لكل مرحلة حتى ٩٠ محرفاً. $lang التزم بسمات الفكرة والتوجيه وورقة الأسلوب حرفياً (نوع البطل وعدده وصعوبته وألوانه واسمه)، وخذ الاسم والصعوبة من مخرجات الأقسام التي قبلك إن وجدت؛ ألوان قسم الفن وحزمة صوت قسم الصوت تُدمج عند التركيب بعدك، فاكتب قيماً من عالم الفكرة لا افتراضية. اجعل أسماء المراحل من عالم الفكرة وقصتها متدرجة حتى النهاية.''';
 }
 
 /// سطر القالب لبقية الأقسام: كل قسم يعبّئ خانته من المحتوى، لا يخترع
@@ -1216,156 +1485,45 @@ String flagshipRepairNote(List<String> issues, {bool arabic = true}) {
   return '$head\n- ${issues.first}\n$tail';
 }
 
-/// محتوى تجريبي صالح بلا مفتاح: ثلاث مراحل آمنة من نفس القالب، حتى يرى
-/// صاحب المشروع اللعبة الحقيقية لا مخرجاً عاماً. يمر بالمدقق والبوت.
-String flagshipDemoContent({required bool arabicUi}) {
-  final content = arabicUi
-      ? <String, dynamic>{
-          'flagshipContent': true,
-          'title': 'قفزة النجم', // l10n:content
-          'heroName': 'النجم الصغير', // l10n:content
-          'difficulty': 2,
-          'soundPack': 'soft',
-          'levels': [
-            {
-              'name': 'الخطوة الأولى', // l10n:content
-              'hint':
-                  'المس الشاشة للقفز — واضغط مطوّلاً لقفزة أعلى', // l10n:content
-              'width': 1500,
-              'start': [90, 430],
-              'goal': [1360, 368, 64, 92],
-              'platforms': [
-                [0, 460, 520, 80],
-                [620, 460, 380, 80],
-                [1120, 460, 380, 80],
-              ],
-              'coins': [
-                [300, 410],
-                [570, 380],
-                [1240, 410],
-              ],
-              'spikes': [
-                [880, 434, 90, 26],
-              ],
-            },
-            {
-              'name': 'درج النجوم', // l10n:content
-              'hint': 'النابض الأزرق يقذفك عالياً', // l10n:content
-              'width': 1700,
-              'start': [90, 430],
-              'goal': [1540, 148, 64, 92],
-              'platforms': [
-                [0, 460, 420, 80],
-                [480, 396, 170, 24],
-                [720, 332, 170, 24],
-                [960, 396, 170, 24],
-                [1200, 460, 220, 80],
-                [1470, 240, 230, 24],
-              ],
-              'coins': [
-                [560, 346],
-                [800, 282],
-                [1280, 410],
-                [1560, 190],
-              ],
-              'springs': [
-                [1380, 460],
-              ],
-            },
-            {
-              'name': 'دورية الحرّاس', // l10n:content
-              'hint': 'ادعس الحارس من فوق لترتدّ', // l10n:content
-              'width': 1900,
-              'start': [90, 430],
-              'goal': [1740, 368, 64, 92],
-              'platforms': [
-                [0, 460, 560, 80],
-                [660, 460, 520, 80],
-                [1280, 460, 620, 80],
-              ],
-              'coins': [
-                [610, 380],
-                [900, 410],
-                [1500, 410],
-              ],
-              'enemies': [
-                [900, 460, 720, 1120, 55],
-              ],
-            },
-          ],
-        }
-      : <String, dynamic>{
-          'flagshipContent': true,
-          'title': 'Star Leap',
-          'heroName': 'Little Star',
-          'difficulty': 2,
-          'soundPack': 'soft',
-          'levels': [
-            {
-              'name': 'First Step',
-              'hint': 'Tap to jump — hold for a higher jump',
-              'width': 1500,
-              'start': [90, 430],
-              'goal': [1360, 368, 64, 92],
-              'platforms': [
-                [0, 460, 520, 80],
-                [620, 460, 380, 80],
-                [1120, 460, 380, 80],
-              ],
-              'coins': [
-                [300, 410],
-                [570, 380],
-                [1240, 410],
-              ],
-              'spikes': [
-                [880, 434, 90, 26],
-              ],
-            },
-            {
-              'name': 'Star Stairs',
-              'hint': 'The blue spring launches you high',
-              'width': 1700,
-              'start': [90, 430],
-              'goal': [1540, 148, 64, 92],
-              'platforms': [
-                [0, 460, 420, 80],
-                [480, 396, 170, 24],
-                [720, 332, 170, 24],
-                [960, 396, 170, 24],
-                [1200, 460, 220, 80],
-                [1470, 240, 230, 24],
-              ],
-              'coins': [
-                [560, 346],
-                [800, 282],
-                [1280, 410],
-                [1560, 190],
-              ],
-              'springs': [
-                [1380, 460],
-              ],
-            },
-            {
-              'name': 'Guard Patrol',
-              'hint': 'Stomp the guard from above to bounce',
-              'width': 1900,
-              'start': [90, 430],
-              'goal': [1740, 368, 64, 92],
-              'platforms': [
-                [0, 460, 560, 80],
-                [660, 460, 520, 80],
-                [1280, 460, 620, 80],
-              ],
-              'coins': [
-                [610, 380],
-                [900, 410],
-                [1500, 410],
-              ],
-              'enemies': [
-                [900, 460, 720, 1120, 55],
-              ],
-            },
-          ],
-        };
+/// محتوى تجريبي صالح بلا مفتاح، من فكرة المشروع نفسه لا هوية ثابتة:
+/// عنوانه وبطله وألوانه ومراحله من الفكرة والتوجيه، حتى يرى صاحب
+/// المشروع لعبته هو لا «قفزة النجم» لكل فكرة. يمر بالمدقق والبوت،
+/// ولا يُستعمل إلا حيث لا مخرج حقيقي أصلاً.
+String flagshipDemoContent({
+  required bool arabicUi,
+  String title = '',
+  String idea = '',
+  String ideaHint = '',
+}) {
+  final hint = '$title $idea $ideaHint'.trim();
+  final kind = _ideaHeroKind(hint) ?? 'star';
+  const kindTitlesAr = {
+    'cat': 'مغامرة القط', 'robot': 'مغامرة الروبوت', 'bird': 'مغامرة الطائر',
+    'knight': 'مغامرة الفارس', 'fox': 'مغامرة الثعلب',
+    'rabbit': 'مغامرة الأرنب', 'frog': 'مغامرة الضفدع',
+    'star': 'قفزة النجم', // l10n:content
+  };
+  const kindTitlesEn = {
+    'cat': 'Cat Adventure', 'robot': 'Robot Adventure',
+    'bird': 'Bird Adventure', 'knight': 'Knight Adventure',
+    'fox': 'Fox Adventure', 'rabbit': 'Rabbit Adventure',
+    'frog': 'Frog Adventure', 'star': 'Star Leap',
+  };
+  final content = materializeFlagshipContent(
+    {
+      'flagshipContent': true,
+      'title': isGenericTitle(title)
+          ? (arabicUi ? kindTitlesAr[kind] : kindTitlesEn[kind])
+          : title,
+      'heroName': '',
+      'difficulty': 2,
+      'levelCount': 3,
+      'soundPack': 'soft',
+    },
+    arabic: arabicUi,
+    ideaHint: hint,
+    seedHint: '$title $idea',
+    projectTitle: title,
+  );
   return const JsonEncoder.withIndent('  ').convert(content);
 }

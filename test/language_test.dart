@@ -1,6 +1,6 @@
 // لغة واحدة للمشروع كله: إعداد محفوظ مع المشروع (`Project.lang`)،
-// يأتي من لغة الاستوديو وقت الإنشاء، ويقرأه كل قسم. لا استنتاج لكل قسم،
-// ولا مخرجات بلغتين.
+// يأتي من فكرة المشروع وقت الإنشاء (الدفعة ٣)، ويقرأه كل قسم.
+// لا استنتاج لكل قسم، ولا مخرجات بلغتين.
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -20,22 +20,21 @@ void main() {
   tearDown(() => appLanguage = 'ar');
 
   group('لغة واحدة محفوظة مع المشروع', () {
-    test('استوديو عربي: المشروع عربي حتى لو الفكرة إنجليزية', () {
+    test('فكرة إنجليزية في استوديو عربي: المشروع إنجليزي', () {
       appLanguage = 'ar';
       final p = Project.create('Calc', 'A calculator');
-      expect(p.lang, 'ar');
+      expect(p.lang, 'en');
       final prompt = _promptFor(p, 'design');
-      expect(prompt, contains('لغة هذا المشروع كلها عربية واحدة'));
-      expect(prompt.contains('Write every part of your output in English only'),
-          isFalse);
+      expect(prompt, contains('Write every part of your output in English only'));
+      expect(prompt.contains('لغة هذا المشروع كلها عربية واحدة'), isFalse);
     });
 
-    test('استوديو إنجليزي: المشروع إنجليزي حتى لو الفكرة عربية', () {
+    test('فكرة عربية في استوديو إنجليزي: المشروع عربي', () {
       appLanguage = 'en';
       final p = Project.create('آلة حاسبة', 'آلة حاسبة علمية');
-      expect(p.lang, 'en');
+      expect(p.lang, 'ar');
       expect(_promptFor(p, 'design'),
-          contains('Write every part of your output in English only'));
+          contains('لغة هذا المشروع كلها عربية واحدة'));
     });
 
     test('تبديل لغة المشروع يغيّر كل الأقسام مرة واحدة', () {
@@ -53,7 +52,8 @@ void main() {
 
     test('لا لغتين: النص ينهى عن الفقرة الثانية والقائمة بلغتين', () {
       appLanguage = 'ar';
-      final prompt = _promptFor(Project.create('Calc', 'A calculator'), 'quality');
+      final prompt =
+          _promptFor(Project.create('حاسبة', 'آلة حاسبة علمية'), 'quality');
       expect(prompt, contains('ولا فقرة بلغة ثانية'));
       expect(prompt, contains('ولا قائمة متجر بلغتين'));
       expect(prompt, contains('ولا عنوان إنجليزي مع وصف عربي'));
@@ -99,7 +99,8 @@ void main() {
 
     test('مطالبة مراجعة الجودة بلغة المشروع', () {
       appLanguage = 'ar';
-      final prompt = reviewNotesPrompt(Project.create('Calc', 'A calculator'));
+      final prompt =
+          reviewNotesPrompt(Project.create('حاسبة', 'آلة حاسبة علمية'));
       expect(prompt, contains('لغة هذا المشروع كلها عربية واحدة'));
     });
   });

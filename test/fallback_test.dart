@@ -178,14 +178,12 @@ void main() {
     expect(res.text, contains('ovh.net'));
   });
 
-  test('خطأ حقيقي (401) لا يبدّل المزوّد', () async {
+  test('401 عند المضبوط: يُجرَّب الاحتياطي (الدفعة ٣)', () async {
     final t = _Fake({'api.groq.com': 401});
-    expect(
-      () => completeWithFallback(t, _primary(), _project(), 'sys', 'user',
-          wait: (_) async {}),
-      throwsA(predicate((e) => e.toString().contains('المفتاح'))),
-    );
-    expect(t.urls.length, 1);
+    final res = await completeWithFallback(
+        t, _primary(), _project(), 'sys', 'user',
+        wait: (_) async {});
+    expect(res.text, contains('ovh.net'));
   });
 
   test('التوزيع الافتراضي: خمسة أقسام على ثلاثة موديلات مجانية', () {

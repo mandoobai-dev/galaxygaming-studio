@@ -276,6 +276,16 @@ class _RunCenterPageState extends State<RunCenterPage> {
       });
       return;
     }
+    // لا بناء دون اعتماد مخطط، كما في صفحة المشروع تماماً: مركز
+    // التشغيل لا يتجاوز بوابة الشكل والشاشات.
+    if (p.blueprint == null || !p.blueprintApproved) {
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = tr(
+            'قبل البناء: اقترح المخطط واعتمده من بطاقة «المخطط» في صفحة المشروع — بطاقة واحدة تحدّد الشكل والشاشات.');
+      });
+      return;
+    }
     var workRepo = gh.workRepoEffective;
     final plan = planRepoFiles(code.first.output, p.repoSlug,
         projectJson: p.encode(), project: p);

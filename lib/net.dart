@@ -214,16 +214,34 @@ String plainProviderError(int status) {
   return tr('لم ينجح الطلب عند المزوّد.');
 }
 
+/// رمز HTTP من خطأ مزوّد، من نصه الخام («HTTP 500 — ...») لا من أي رقم
+/// عابر في الرسالة. null إن لم يحمل الخطأ رمزاً.
+int? providerHttpStatus(Object e) {
+  final raw = e is ApiException ? e.raw : '';
+  final m = RegExp(r'HTTP\s+(\d{3})\b').firstMatch('$raw ${e.toString()}');
+  return m == null ? null : int.parse(m.group(1)!);
+}
+
 /// هل الرفض يعني «هذا المزوّد لا يستطيع خدمة هذا الطلب» لا «انقطاع مؤقت»؟
 /// 410 موديل مسحوب، و5028/5035 عند Cloudflare تعني موديلًا متقاعدًا أو محجوبًا
 /// على الحساب. هذه لا تُعاد، بل يُنتقل إلى المزوّد التالي مباشرة.
+/// المطابقة لرمز كامل: «1410 رمز» ليست 410.
 bool providerCannotServe(Object e) {
-  final msg = e.toString().toLowerCase();
-  final raw = e is ApiException ? e.raw.toLowerCase() : '';
-  final all = '$msg $raw';
-  return all.contains('410') ||
-      all.contains('5028') ||
-      all.contains('5035');
+  if (providerHttpStatus(e) == 410) return true;
+  final raw = e is ApiException ? e.raw : '';
+  final all = '$raw ${e.toString()}';
+  return RegExp(r'\b5028\b').hasMatch(all) ||
+      RegExp(r'\b5035\b').hasMatch(all);
+}
+
+/// هل فشل المزوّد فشلاً يستحق تجربة الاحتياطي: خدمته متوقفة (5xx)، أو
+/// مفتاحه مرفوض عنده (401)، أو موديله غير موجود عنده (404) — فمزود آخر
+/// بمفتاحه وموديله قد يخدم القسم بدل توقفه كله على خطأ إعداد واحد.
+/// إيقاف الاحتياطي الذي اختاره المستخدم يبقى حاكماً فوق هذا كله.
+bool providerFailedForFallback(Object e) {
+  final status = providerHttpStatus(e);
+  if (status == null) return false;
+  return status == 401 || status == 404 || status >= 500;
 }
 
 /// المزوّد مشغول الآن: 429، أو طلب انتظار أطول مما نقبله. ليست عطلًا،

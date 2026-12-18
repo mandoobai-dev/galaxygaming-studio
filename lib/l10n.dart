@@ -165,6 +165,7 @@ const Map<String, String> enStrings = {
   'عدّل': 'Edit',
   'أعد التوليد': 'Regenerate',
   'قبل البناء: اقترح المخطط واعتمده من بطاقة «المخطط» في هذه الصفحة — بطاقة واحدة تحدّد الشكل والشاشات.': 'Before building: suggest the blueprint and approve it from the Blueprint card on this page — one card that fixes the shape and the screens.',
+  'قبل البناء: اقترح المخطط واعتمده من بطاقة «المخطط» في صفحة المشروع — بطاقة واحدة تحدّد الشكل والشاشات.': 'Before building: suggest the blueprint and approve it from the Blueprint card on the project page — one card that fixes the shape and the screens.',
   'لن أنشر بناءً في وسطه صندوق فارغ.': 'I will not publish a build with an empty box in the middle of it.',
   'المزوّد سحب هذا الموديل (410) — لم يبقَ متاحًا، فلا فائدة من إعادة المحاولة. اختر موديلًا آخر.': 'The provider retired this model (410) — it is no longer available, so retrying is pointless. Pick another model.',
   'الافتراضي': 'Default',

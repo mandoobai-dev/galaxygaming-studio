@@ -1281,8 +1281,15 @@ class Project {
       createdAt: DateTime.now(),
       stages: [for (final d in departmentOrder) StageRun(deptId: d)],
       slug: uniqueSlug(title.trim(), id),
-      // لغة الاستوديو وقت الإنشاء هي لغة المشروع، وتُحفظ معه.
-      lang: lang ?? (isEnglish ? 'en' : 'ar'),
+      // لغة المشروع من فكرته وعنوانه أولاً، لا من لغة الاستوديو وحدها:
+      // فكرة عربية في استوديو إنجليزي تخرج عربية، والعكس. لغة الاستوديو
+      // احتياط فقط إن خلت الفكرة من حروف. وتُحفظ مع المشروع بعدها.
+      lang: lang ??
+          (hasArabicLetters('$title $idea')
+              ? 'ar'
+              : RegExp(r'[A-Za-z]').hasMatch('$title $idea')
+                  ? 'en'
+                  : (isEnglish ? 'en' : 'ar')),
     );
   }
 

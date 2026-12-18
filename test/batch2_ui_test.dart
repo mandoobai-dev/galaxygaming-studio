@@ -403,8 +403,12 @@ void main() {
         status: StageStatus.done,
         output: '```dart\n'
             "import 'package:flutter/material.dart';\n"
-            "void main() => runApp(const MaterialApp(home: Text('x')));\n"
+            "import 'theme/app_theme.dart';\n"
+            'void main() => runApp(MaterialApp('
+            "theme: AppTheme.theme(), home: const Text('الرئيسية')));\n"
             '```'));
+    // مخطط معتمد: مركز التشغيل لا يبني دونه (الدفعة ٣).
+    p = p.withBlueprint(_bp(), approved: true);
     final state = await _state(project: p);
     final fake = _Fake();
     await tester.pumpWidget(_app(

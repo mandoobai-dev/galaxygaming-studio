@@ -1434,6 +1434,100 @@ String safeProjectJson(String projectJson, Project? project) {
   }
 }
 
+/// كل ما كتبه صاحب المشروع عن هويته: العنوان والفكرة وتوجيه كل قسم
+/// وورقة الأسلوب — إنقاذ الهوية يراه كله، لا الفكرة وحدها.
+String identityHintFor(Project p) => [
+      p.title,
+      p.idea,
+      for (final e in p.directions.entries) e.value,
+      p.styleSheet,
+    ].where((s) => s.trim().isNotEmpty).join(' ');
+
+String _stageOutput(Project p, String deptId) {
+  for (final s in p.stages) {
+    if (s.deptId == deptId) return s.output;
+  }
+  return '';
+}
+
+/// ألوان لوحة قسم الفن كما كتبها بحقولها التسعة (#RRGGBB) — خانته هو،
+/// والبرمجة كتبت قبلها، فتُحدَّث هويتها منها عند التركيب.
+Map<String, String> artColorsFor(Project p) {
+  final out = <String, String>{};
+  final text = _stageOutput(p, 'art');
+  for (final field in flagshipColorFields) {
+    final m = RegExp('$field\\s*[:=]\\s*"?(#[0-9A-Fa-f]{6})')
+        .firstMatch(text);
+    if (m != null) out[field] = m.group(1)!.toUpperCase();
+  }
+  return out;
+}
+
+/// حزمة صوت قسم الصوت إن سمّاها صراحة (soundPack: arcade أو
+/// «حزمة الصوت: arcade») — لا تخمين من كلمة عابرة في نثره.
+String? audioSoundPackFor(Project p) {
+  final text = _stageOutput(p, 'audio');
+  final m = RegExp(
+          r'(?:soundPack|حزمة الصوت|حزمه الصوت)\s*[:=]?\s*`?(none|soft|arcade)\b',
+          caseSensitive: false)
+      .firstMatch(text);
+  return m?.group(1)?.toLowerCase();
+}
+
+/// إنقاذ هوية أساسي لمشروع غير قالب، حيث يثبت غيابها بلا مخاطرة:
+/// عنوان MaterialApp عام يُستبدل بعنوان المشروع، وlocale مخالفة للغة
+/// المشروع تُصحَّح، وseedColor/primaryColor يأخذان لوناً سمّاه صاحب
+/// الفكرة صراحة. لا يُحقن كود جديد ولا تُلمس ألوان غير مسمّاة.
+Map<String, String> rescueNonTemplateIdentity(
+    Map<String, String> files, Project p) {
+  final hint = identityHintFor(p);
+  final namedTitle = explicitIdeaTitle(hint);
+  final title = (namedTitle != null && !isGenericTitle(namedTitle))
+      ? namedTitle
+      : p.title.trim();
+  final colorHex = ideaPrimaryColorHex(hint);
+  final wantLocale = p.arabicUi ? 'ar' : 'en';
+  String dartString(String s) =>
+      jsonEncode(s).replaceAll(r'$', r'\$');
+  final out = <String, String>{};
+  for (final e in files.entries) {
+    var code = e.value;
+    if (e.key.endsWith('.dart')) {
+      // عنوان عام داخل MaterialApp وحده، لا عناوين الشاشات.
+      final appAt = code.indexOf('MaterialApp(');
+      if (appAt >= 0 && title.isNotEmpty && !isGenericTitle(title)) {
+        final windowEnd =
+            (appAt + 800).clamp(0, code.length);
+        final window = code.substring(appAt, windowEnd);
+        final m = RegExp(r'''title:\s*(['"])((?:(?!\1).)*)\1''')
+            .firstMatch(window);
+        if (m != null && isGenericTitle(m.group(2)!)) {
+          code = code.replaceRange(appAt + m.start, appAt + m.end,
+              'title: ${dartString(title)}');
+        }
+      }
+      // locale صريحة مخالفة للغة المشروع.
+      code = code.replaceAllMapped(
+        RegExp(r"""locale:\s*(?:const\s+)?Locale\(\s*(['"])([a-z]{2})(?:[_-][A-Z]{2})?\1\s*\)"""),
+        (m) => m.group(2) == wantLocale
+            ? m.group(0)!
+            : "locale: Locale('$wantLocale')",
+      );
+      // لون سمّاه صاحب الفكرة يفوز على بذرة لون عامة.
+      if (colorHex != null) {
+        final argb = '0xFF${colorHex.substring(1).toUpperCase()}';
+        code = code.replaceAllMapped(
+          RegExp(
+              r'(seedColor|primaryColor):\s*(?:Colors\.[A-Za-z]+|Color\(0x[0-9A-Fa-f]{8}\))'),
+          (m) => '${m.group(1)}: const Color($argb)',
+        );
+      }
+    }
+    out[e.key] = code;
+  }
+  return out;
+}
+
 BuildPlan planRepoFiles(String codeOutput, String slug,
     {String projectJson = '', Project? project}) {
   projectJson = safeProjectJson(projectJson, project);
@@ -1453,9 +1547,17 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
       );
   if (flagshipProject || looksLikeFlagshipContent(codeOutput)) {
     final arabicUi = project?.arabicUi ?? true;
+    // الإنقاذ يرى الفكرة والتوجيه وورقة الأسلوب، لا الفكرة وحدها؛
+    // والبذرة من العنوان والفكرة فقط حتى تثبت بتغيّر التوجيه.
+    // ألوان الفن وحزمة صوت الصوت تُدمج هنا لأن البرمجة كتبت قبلهما.
     final parsed = parseFlagshipContent(codeOutput,
         arabic: arabicUi,
-        ideaHint: project == null ? '' : '${project.title} ${project.idea}');
+        ideaHint: project == null ? '' : identityHintFor(project),
+        seedHint:
+            project == null ? '' : '${project.title} ${project.idea}',
+        projectTitle: project?.title ?? '',
+        deptColors: project == null ? const {} : artColorsFor(project),
+        deptSoundPack: project == null ? null : audioSoundPackFor(project));
     if (!parsed.ok) {
       return BuildPlan(
         files: const {},
@@ -1538,6 +1640,9 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
       );
     }
   }
+  // غير القالب: إنقاذ هوية أساسي (عنوان/لغة/لون مسمّى) قبل البناء.
+  final rescuedFiles =
+      project == null ? codeFiles : rescueNonTemplateIdentity(codeFiles, project);
   final yaml = extractBlock(codeOutput, ['yaml', 'yml']);
   final pubspec = ensureFlutterTestDependency(
       (yaml != null && yaml.contains('dependencies:')) ? yaml : _defaultPubspec);
@@ -1547,7 +1652,7 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
     files: {
       '$base/pubspec.yaml': pubspec,
       // إصلاح حتمي لواجهات مهجورة (primary: في styleFrom) قبل أي بناء.
-      for (final e in codeFiles.entries)
+      for (final e in rescuedFiles.entries)
         '$base/${e.key}': fixDeprecatedApis(e.value),
       '$base/README.md':
           // l10n:content
