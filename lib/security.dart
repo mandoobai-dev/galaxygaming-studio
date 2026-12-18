@@ -55,7 +55,7 @@ String redactSecrets(String text, {Iterable<String> secrets = const []}) {
       RegExp(r'\b(x-(?:api-key|goog-api-key)\s*[:=]\s*)\S+',
           caseSensitive: false),
       (m) => '${m.group(1)}•••');
-  // مفتاح داخل رابط: ?key=… أو &api_key=… أو &token=… إلخ.
+  // مفتاح داخل رابط أو أول النص: ?key=… أو &api_key=… أو &token=… إلخ.
   out = out.replaceAllMapped(
       RegExp(r'((?:^|[\s?&])(?:key|api[_-]?key|access[_-]?token|token|secret)=)[^&\s\x22\x27]+',
           caseSensitive: false),
