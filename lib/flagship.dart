@@ -1,8 +1,10 @@
 // دمج قالب «قفزة النجم»: لعبة منصات بلمسة واحدة لا تُولَّد من الصفر،
-// بل تبدأ من محرك القالب المختبر، والأقسام تعبّئ محتوى GameContent فقط
-// (اسم، بطل، صعوبة، ألوان، مراحل، صوت من قائمة مغلقة) ضمن مدىات آمنة.
-// المدقق هنا مرآة مدقق القالب نفسه: يرفض المحتوى المستحيل قبل البناء،
-// فلا يصل إلى GitHub إلا محتوى قابل للعب. الأفكار غير المنصات لا تمسّها
+// بل تبدأ من محرك القالب المختبر، والأقسام تكتب الهوية فقط (اسم، بطل،
+// ألوان، أسماء مراحل، صعوبة، عدد مراحل، صوت من قائمة مغلقة)، والمحرك
+// يولّد هندسة المراحل إجرائياً من بذرة وصعوبة بمنصات وحرّاس ونوابض
+// ومناشير مضمونة ضمن المدىات وقابلة للإنهاء — فلا يغلط النموذج في
+// إحداثيات لا يجيدها، ولا يُرفض محتوى بعد محاولات إصلاح. المدقق هنا
+// مرآة مدقق القالب نفسه ويفحص المراحل المولّدة قبل البناء. الأفكار غير المنصات لا تمسّها
 // هذه الوحدة إطلاقاً وتستمر بالتوليد الحالي كما هي.
 //
 // وحدة نقية بلا Flutter: تُختبر بسكربت Dart مستقل، وتستعملها المطالبات
@@ -25,8 +27,10 @@ bool flagshipIntent({
   final text = '$title $idea $blueprintText'.toLowerCase();
   // l10n:content — كلمات كشف في فكرة المستخدم والمخطط المعتمد
   const strong = [
-    'منصات', 'منصة', 'منصه', 'لمسة واحدة', 'لمسه واحده', 'لمسة وحده', // l10n:content
-    'بلمسة', 'platformer', 'platform game', 'one-touch', 'one touch', // l10n:content
+    'منصات', 'منصة', 'منصه', 'لمسة واحدة', 'لمسه واحده',
+    'لمسة وحده', // l10n:content
+    'بلمسة', 'platformer', 'platform game', 'one-touch',
+    'one touch', // l10n:content
     'one tap', 'tap to jump',
   ];
   if (strong.any(text.contains)) return true;
@@ -34,7 +38,8 @@ bool flagshipIntent({
   const jump = ['قفز', 'يقفز', 'نطّ', 'jump', 'jumping', 'hop']; // l10n:content
   // l10n:content — كلمات كشف في فكرة المستخدم والمخطط المعتمد
   const runner = [
-    'مراحل', 'مرحلة', 'بطل', 'يجري', 'جري', 'levels', 'level', 'hero', // l10n:content
+    'مراحل', 'مرحلة', 'بطل', 'يجري', 'جري', 'levels', 'level',
+    'hero', // l10n:content
     'run', 'runner', 'coins', 'عملات', // l10n:content
   ];
   return jump.any(text.contains) && runner.any(text.contains);
@@ -54,8 +59,7 @@ bool looksLikeFlagshipContent(String codeOutput) =>
 
 /// يقرأ JSON المحتوى من مخرج القسم (قد يحيط به كلام أو سياج كود) ويفحصه.
 /// أي نقص أو قيمة خارج المدى يرجع ملاحظات واضحة لإصلاحها، لا بناء مكسور.
-FlagshipParse parseFlagshipContent(String codeOutput,
-    {bool arabic = true}) {
+FlagshipParse parseFlagshipContent(String codeOutput, {bool arabic = true}) {
   final start = codeOutput.indexOf('{');
   final end = codeOutput.lastIndexOf('}');
   if (start < 0 || end <= start) {
@@ -80,7 +84,9 @@ FlagshipParse parseFlagshipContent(String codeOutput,
   if (decoded is! Map) {
     return FlagshipParse(null, [
       // l10n:content — ملاحظة إصلاح تصل قسم البرمجة
-      arabic ? 'محتوى القالب يجب أن يكون كائن JSON واحداً.' : 'Template content must be one JSON object.', // l10n:content
+      arabic
+          ? 'محتوى القالب يجب أن يكون كائن JSON واحداً.'
+          : 'Template content must be one JSON object.', // l10n:content
     ]);
   }
   final content = Map<String, dynamic>.from(decoded);
@@ -92,7 +98,9 @@ FlagshipParse parseFlagshipContent(String codeOutput,
           : 'The field "flagshipContent": true is missing.',
     ]);
   }
-  return FlagshipParse(content, validateFlagshipContent(content, arabic: arabic));
+  final materialized = materializeFlagshipContent(content, arabic: arabic);
+  return FlagshipParse(
+      materialized, validateFlagshipContent(materialized, arabic: arabic));
 }
 
 double? _num(Object? v) => v is num ? v.toDouble() : null;
@@ -108,6 +116,234 @@ List<double>? _nums(Object? v, int min, int max) {
   return out;
 }
 
+/// بذرة ثابتة من هوية اللعبة: نفس الفكرة تعطي نفس المراحل، وفكرة مختلفة
+/// تعطي مراحل مختلفة — بلا عشوائية عند كل بناء.
+int flagshipSeed(Map<String, dynamic> c) {
+  final explicit = _num(c['seed']);
+  if (explicit != null && explicit.isFinite)
+    return explicit.round() & 0x7fffffff;
+  final names = _levelNames(c).join('|');
+  final text = '${c['title']}|${c['heroName']}|$names|${c['difficulty']}';
+  var hash = 2166136261;
+  for (final unit in text.codeUnits) {
+    hash ^= unit;
+    hash = (hash * 16777619) & 0x7fffffff;
+  }
+  return hash == 0 ? 1 : hash;
+}
+
+List<String> _levelNames(Map<String, dynamic> c) {
+  final out = <String>[];
+  final rawNames = c['levelNames'];
+  if (rawNames is List) {
+    for (final n in rawNames) {
+      final name = '$n'.trim();
+      if (name.isNotEmpty) out.add(name);
+    }
+  }
+  if (out.isEmpty && c['levels'] is List) {
+    for (final raw in c['levels'] as List) {
+      if (raw is Map) {
+        final name = (raw['name'] ?? '').toString().trim();
+        if (name.isNotEmpty) out.add(name);
+      }
+    }
+  }
+  return out;
+}
+
+List<String> _levelHints(Map<String, dynamic> c) {
+  final out = <String>[];
+  final rawHints = c['levelHints'];
+  if (rawHints is List) {
+    for (final h in rawHints) {
+      out.add('$h'.trim());
+    }
+  }
+  if (out.isEmpty && c['levels'] is List) {
+    for (final raw in c['levels'] as List) {
+      if (raw is Map) out.add((raw['hint'] ?? '').toString().trim());
+    }
+  }
+  return out;
+}
+
+class _Rng {
+  int _s;
+  _Rng(int seed) : _s = seed & 0x7fffffff {
+    if (_s == 0) _s = 1;
+  }
+  int _next() {
+    _s = (_s * 1103515245 + 12345) & 0x7fffffff;
+    return _s;
+  }
+
+  int range(int lo, int hi) => lo + _next() % (hi - lo + 1);
+  bool chance(double p) => _next() / 0x7fffffff < p;
+}
+
+String _clampText(Object? v, int max, String fallback) {
+  var text = (v ?? '').toString().trim();
+  if (text.length < 2) text = fallback;
+  if (text.length > max) text = text.substring(0, max).trim();
+  return text;
+}
+
+/// يحوّل هوية الأقسام إلى محتوى كامل: ينقّي الهوية ضمن مدىاتها (تقييد
+/// لا رفض)، ويولّد هندسة المراحل إجرائياً من البذرة والصعوبة. أي هندسة
+/// كتبها النموذج (محتوى قديم قبل هذا التطوير) تُستبدل بهندسة مضمونة،
+/// وتبقى أسماء مراحله وتلميحاته — فمشروع قائم يكمل دون إعادة أقسامه.
+Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
+    {bool arabic = true}) {
+  final difficultyRaw = _num(c['difficulty']) ?? 2;
+  final difficulty = difficultyRaw.round().clamp(1, 5);
+  const sounds = {'none', 'soft', 'arcade'};
+  final colors = <String, dynamic>{};
+  if (c['colors'] is Map) {
+    for (final e in (c['colors'] as Map).entries) {
+      if (flagshipColorFields.contains(e.key) &&
+          RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch('${e.value}')) {
+        colors['${e.key}'] = '${e.value}';
+      }
+    }
+  }
+  final names = _levelNames(c);
+  final hints = _levelHints(c);
+  final countRaw =
+      _num(c['levelCount']) ?? (names.isNotEmpty ? names.length.toDouble() : 5);
+  final count = countRaw.round().clamp(1, 12);
+  final seed = flagshipSeed(c);
+  return <String, dynamic>{
+    'flagshipContent': true,
+    'title': _clampText(
+        c['title'], 40, arabic ? 'قفزة النجم' : 'Star Leap'), // l10n:content
+    'heroName': _clampText(c['heroName'], 24,
+        arabic ? 'النجم الصغير' : 'Little Star'), // l10n:content
+    'difficulty': difficulty,
+    'soundPack': sounds.contains(c['soundPack']) ? c['soundPack'] : 'soft',
+    if (colors.isNotEmpty) 'colors': colors,
+    'seed': seed,
+    'levels': generateFlagshipLevels(
+      seed: seed,
+      difficulty: difficulty,
+      count: count,
+      names: names,
+      hints: hints,
+      arabic: arabic,
+    ),
+  };
+}
+
+/// توليد مراحل مضمونة: مسار أرضي رئيسي بفجوات لا تتجاوز ١٤٠ (قدرة
+/// القفزة ١٧٠ بهامش أمان)، وأخطار داخل مقاطعها بمدىات المدقق نفسها،
+/// ومنصات عائمة ونوابض اختيارية فوق المسار لا تحجبه. الصعوبة وترتيب
+/// المرحلة يدرّجان الفجوات والأخطار وسرعات الحرّاس، والبذرة تنوّع
+/// الشكل بين فكرة وأخرى. كل مرحلة مولّدة تمر المدقق، والبوت في فحص
+/// القالب الحاجب يثبت إنهاءها قبل بناء APK.
+List<Map<String, dynamic>> generateFlagshipLevels({
+  required int seed,
+  required int difficulty,
+  required int count,
+  List<String> names = const [],
+  List<String> hints = const [],
+  bool arabic = true,
+}) {
+  final rng = _Rng(seed);
+  final levels = <Map<String, dynamic>>[];
+  for (var i = 0; i < count; i++) {
+    final diff = (difficulty + (i >= 3 ? 1 : 0)).clamp(1, 5);
+    final targetWidth = 1500 + i * 120 + rng.range(0, 200);
+    final platforms = <List<num>>[
+      [0, 460, 460, 80]
+    ];
+    final coins = <List<num>>[
+      [300, 410]
+    ];
+    final spikes = <List<num>>[];
+    final saws = <List<num>>[];
+    final enemies = <List<num>>[];
+    final springs = <List<num>>[];
+    var x = 460;
+    var segment = 0;
+    while (x < targetWidth - 460) {
+      final gap = 75 + rng.range(0, 15 + diff * 7); // حتى ١٢٥ كحد أقصى
+      final segX = x + gap;
+      final segW = 320 + rng.range(0, 200);
+      platforms.add([segX, 460, segW, 80]);
+      coins.add([x + gap ~/ 2, 380]);
+      coins.add([segX + segW ~/ 2, 410]);
+      // خطر واحد على الأكثر في المقطع، وبعيد عن حافتيه حتى تبقى القفزة
+      // فوقه ممكنة دائماً. المرحلة الأولى تعليمية بلا حرّاس ولا مناشير.
+      final roll = rng.range(0, 99);
+      if (segment >= 1 && roll < 18 + diff * 6) {
+        final spikeW = 65 + rng.range(0, 20);
+        spikes.add([segX + 110, 434, spikeW, 26]);
+      } else if (i >= 1 && segment >= 1 && roll < 34 + diff * 6) {
+        final minX = segX + 70;
+        final maxX = segX + segW - 70;
+        if (maxX - minX >= 120) {
+          enemies.add([
+            (minX + maxX) ~/ 2,
+            460,
+            minX,
+            maxX,
+            35 + diff * 8 + rng.range(0, 15),
+          ]);
+        }
+      } else if (i >= 2 && segment >= 2 && roll < 42 + diff * 5) {
+        saws.add([segX + segW ~/ 2, 404, 40 + rng.range(0, 20), 0.3, 0]);
+      }
+      // منصة عائمة اختيارية بعملات ونابض على الأرض قبلها: مكافأة فوق
+      // المسار الرئيسي، والأرض مستمرة تحتها فلا تحجب الطريق أبداً.
+      if (i >= 1 && segment == 1 && segW >= 440 && rng.chance(0.8)) {
+        // نابض على مسار الجري وقوس عملات فوقه: القذفة تهبط على نفس
+        // المقطع الطويل، فلا فجوة ولا خطر في منطقة الهبوط.
+        springs.add([segX + 70, 460]);
+        coins.add([segX + 150, 300]);
+        coins.add([segX + 230, 240]);
+        coins.add([segX + 310, 300]);
+      }
+      x = segX + segW;
+      segment++;
+    }
+    // المقطع الأخير آمن دائماً: لا خطر عند بوابة الهدف.
+    final lastSegX = platforms
+        .where((p) => p[1] == 460)
+        .map((p) => p[0])
+        .reduce((a, b) => a > b ? a : b);
+    spikes.removeWhere((r) => r[0] >= lastSegX);
+    saws.removeWhere((r) => r[0] >= lastSegX);
+    enemies.removeWhere((r) => r[2] >= lastSegX);
+    springs.removeWhere((r) => r[0] >= lastSegX);
+    final width = x + 40;
+    final name = i < names.length
+        ? _clampText(names[i], 40,
+            arabic ? 'المرحلة ${i + 1}' : 'Level ${i + 1}') // l10n:content
+        : (arabic ? 'المرحلة ${i + 1}' : 'Level ${i + 1}'); // l10n:content
+    final hint = i < hints.length && hints[i].isNotEmpty
+        ? _clampText(hints[i], 90, '')
+        : (i == 0
+            ? (arabic
+                ? 'المس الشاشة للقفز — واضغط مطوّلاً لقفزة أعلى' // l10n:content
+                : 'Tap to jump — hold for a higher jump')
+            : '');
+    levels.add(<String, dynamic>{
+      'name': name,
+      'hint': hint,
+      'width': width,
+      'start': [90, 430],
+      'goal': [width - 140, 368, 64, 92],
+      'platforms': platforms,
+      'coins': coins,
+      if (spikes.isNotEmpty) 'spikes': spikes,
+      if (saws.isNotEmpty) 'saws': saws,
+      if (enemies.isNotEmpty) 'enemies': enemies,
+      if (springs.isNotEmpty) 'springs': springs,
+    });
+  }
+  return levels;
+}
+
 /// مدقق عقد المحتوى — مرآة ContentValidator في القالب، على JSON القسم.
 /// حدود القفز من فيزياء القالب: أقصى ارتفاع آمن ١٤٠، أقصى فجوة ١٧٠،
 /// والنابض يرفع الارتفاع المسموح إلى ٣٣٠. بوابة لا يصلها رسم المنصات
@@ -119,12 +355,14 @@ List<String> validateFlagshipContent(Map<String, dynamic> c,
 
   final title = (c['title'] ?? '').toString().trim();
   if (title.length < 2 || title.length > 40) {
-    issues.add(t('اسم اللعبة (title) يجب أن يكون بين محرفين و٤٠ محرفاً.', // l10n:content
+    issues.add(t(
+        'اسم اللعبة (title) يجب أن يكون بين محرفين و٤٠ محرفاً.', // l10n:content
         'The game title must be 2-40 characters.'));
   }
   final hero = (c['heroName'] ?? '').toString().trim();
   if (hero.length < 2 || hero.length > 24) {
-    issues.add(t('اسم البطل (heroName) يجب أن يكون بين محرفين و٢٤ محرفاً.', // l10n:content
+    issues.add(t(
+        'اسم البطل (heroName) يجب أن يكون بين محرفين و٢٤ محرفاً.', // l10n:content
         'The hero name must be 2-24 characters.'));
   }
   final difficulty = _num(c['difficulty']);
@@ -132,7 +370,8 @@ List<String> validateFlagshipContent(Map<String, dynamic> c,
       difficulty != difficulty.roundToDouble() ||
       difficulty < 1 ||
       difficulty > 5) {
-    issues.add(t('الصعوبة (difficulty) عدد صحيح بين ١ و٥.', // l10n:content
+    issues.add(t(
+        'الصعوبة (difficulty) عدد صحيح بين ١ و٥.', // l10n:content
         'Difficulty must be a whole number between 1 and 5.'));
   }
   const sounds = {'none', 'soft', 'arcade'};
@@ -144,7 +383,8 @@ List<String> validateFlagshipContent(Map<String, dynamic> c,
   final colors = c['colors'];
   if (colors != null) {
     if (colors is! Map) {
-      issues.add(t('الألوان (colors) كائن بقيم #RRGGBB.', // l10n:content
+      issues.add(t(
+          'الألوان (colors) كائن بقيم #RRGGBB.', // l10n:content
           'colors must be an object of #RRGGBB values.'));
     } else {
       for (final e in colors.entries) {
@@ -159,26 +399,35 @@ List<String> validateFlagshipContent(Map<String, dynamic> c,
   }
   final levels = c['levels'];
   if (levels is! List || levels.isEmpty || levels.length > 12) {
-    issues.add(t('عدد المراحل (levels) بين ١ و١٢.', // l10n:content
+    issues.add(t(
+        'عدد المراحل (levels) بين ١ و١٢.', // l10n:content
         'Levels must be between 1 and 12.'));
     return issues;
   }
   for (var i = 0; i < levels.length; i++) {
     final raw = levels[i];
     if (raw is! Map) {
-      issues.add(t('المرحلة ${i + 1} ليست كائناً.', 'Level ${i + 1} is not an object.')); // l10n:content
+      issues.add(t('المرحلة ${i + 1} ليست كائناً.',
+          'Level ${i + 1} is not an object.')); // l10n:content
       continue;
     }
-    issues.addAll(_validateLevel(
-        Map<String, dynamic>.from(raw), i, arabic: arabic));
+    issues.addAll(
+        _validateLevel(Map<String, dynamic>.from(raw), i, arabic: arabic));
   }
   return issues;
 }
 
 /// حقول الألوان التي يقبلها عقد المحتوى (تُكتب في لوحة القالب).
 const List<String> flagshipColorFields = [
-  'skyTop', 'skyBottom', 'ground', 'grass', 'hero', 'scarf', 'coin',
-  'enemy', 'gate',
+  'skyTop',
+  'skyBottom',
+  'ground',
+  'grass',
+  'hero',
+  'scarf',
+  'coin',
+  'enemy',
+  'gate',
 ];
 
 List<String> _validateLevel(Map<String, dynamic> level, int index,
@@ -186,39 +435,46 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
   final issues = <String>[];
   String t(String ar, String en) => arabic ? ar : en;
   final name = (level['name'] ?? '').toString().trim();
-  final at = t('المرحلة ${index + 1} «$name»', 'Level ${index + 1} "$name"'); // l10n:content
+  final at = t('المرحلة ${index + 1} «$name»',
+      'Level ${index + 1} "$name"'); // l10n:content
   void add(String ar, String en) => issues.add('$at: ${t(ar, en)}');
 
   if (name.isEmpty || name.length > 40) {
-    add('اسم المرحلة فارغ أو أطول من ٤٠ محرفاً', // l10n:content
+    add(
+        'اسم المرحلة فارغ أو أطول من ٤٠ محرفاً', // l10n:content
         'level name is empty or over 40 characters');
   }
   final hint = (level['hint'] ?? '').toString();
   if (hint.length > 90) {
-    add('التلميح أطول من ٩٠ محرفاً', 'hint is over 90 characters'); // l10n:content
+    add('التلميح أطول من ٩٠ محرفاً',
+        'hint is over 90 characters'); // l10n:content
   }
   final width = _num(level['width']);
   if (width == null || width < 900 || width > 3200) {
-    add('عرض المرحلة (width) خارج المدى ٩٠٠–٣٢٠٠', // l10n:content
+    add(
+        'عرض المرحلة (width) خارج المدى ٩٠٠–٣٢٠٠', // l10n:content
         'level width is outside 900-3200');
     return issues;
   }
   final start = _nums(level['start'], 2, 2);
   final goal = _nums(level['goal'], 4, 4);
-  if (start == null) add('نقطة البداية (start) [x, y]', 'start must be [x, y]'); // l10n:content
+  if (start == null)
+    add('نقطة البداية (start) [x, y]', 'start must be [x, y]'); // l10n:content
   if (goal == null || goal[2] < 40 || goal[3] < 60) {
-    add('البوابة (goal) [x, y, w, h] بعرض لا يقل عن ٤٠ وارتفاع لا يقل عن ٦٠', // l10n:content
+    add(
+        'البوابة (goal) [x, y, w, h] بعرض لا يقل عن ٤٠ وارتفاع لا يقل عن ٦٠', // l10n:content
         'goal must be [x, y, w, h] with w at least 40 and h at least 60');
   }
-  bool inside(double x, double y) =>
-      x >= 0 && x <= width && y >= 0 && y <= 540;
+  bool inside(double x, double y) => x >= 0 && x <= width && y >= 0 && y <= 540;
   if (start != null && !inside(start[0], start[1])) {
-    add('نقطة البداية خارج المرحلة', 'start point is outside the level'); // l10n:content
+    add('نقطة البداية خارج المرحلة',
+        'start point is outside the level'); // l10n:content
   }
   if (goal != null &&
       (!inside(goal[0] + goal[2] / 2, goal[1] + goal[3] / 2) ||
           goal[0] + goal[2] > width)) {
-    add('بوابة النجم خارج المرحلة', 'star gate is outside the level'); // l10n:content
+    add('بوابة النجم خارج المرحلة',
+        'star gate is outside the level'); // l10n:content
   }
 
   final platforms = <List<double>>[];
@@ -226,13 +482,15 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
   if (rawPlatforms is! List ||
       rawPlatforms.length < 2 ||
       rawPlatforms.length > 40) {
-    add('عدد المنصات خارج المدى ٢–٤٠', 'platform count is outside 2-40'); // l10n:content
+    add('عدد المنصات خارج المدى ٢–٤٠',
+        'platform count is outside 2-40'); // l10n:content
     return issues;
   }
   for (final raw in rawPlatforms) {
     final p = _nums(raw, 4, 7);
     if (p == null) {
-      add('منصة بصيغة خاطئة: [x, y, w, h] أو [x, y, w, h, moveRange, moveSpeed, vertical]', // l10n:content
+      add(
+          'منصة بصيغة خاطئة: [x, y, w, h] أو [x, y, w, h, moveRange, moveSpeed, vertical]', // l10n:content
           'a platform has the wrong format: [x, y, w, h] or [x, y, w, h, moveRange, moveSpeed, vertical]');
       continue;
     }
@@ -241,18 +499,22 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
     }
     platforms.add(p);
     if ((p[2] < 40 && p[3] < 100) || p[2] < 24 || p[3] < 12) {
-      add('منصة أصغر من الحد الآمن عند (${p[0]}, ${p[1]})', // l10n:content
+      add(
+          'منصة أصغر من الحد الآمن عند (${p[0]}, ${p[1]})', // l10n:content
           'a platform is smaller than the safe minimum at (${p[0]}, ${p[1]})');
     }
     if (p[4] < 0 || p[4] > 220) {
-      add('مدى حركة منصة خارج ٠–٢٢٠', 'platform move range is outside 0-220'); // l10n:content
+      add('مدى حركة منصة خارج ٠–٢٢٠',
+          'platform move range is outside 0-220'); // l10n:content
     }
     if (p[5] < 0 || p[5] > 0.8) {
-      add('سرعة منصة خارج ٠–٠٫٨ دورة/ثانية', // l10n:content
+      add(
+          'سرعة منصة خارج ٠–٠٫٨ دورة/ثانية', // l10n:content
           'platform speed is outside 0-0.8 cycles/second');
     }
     if (p[6] != 0 && p[6] != 1) {
-      add('عمودية المنصة (vertical) صفر أو واحد', // l10n:content
+      add(
+          'عمودية المنصة (vertical) صفر أو واحد', // l10n:content
           'platform vertical flag must be 0 or 1');
     }
   }
@@ -260,12 +522,14 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
   final coins = level['coins'];
   if (coins != null) {
     if (coins is! List || coins.length > 30) {
-      add('عملات أكثر من ٣٠ أو بصيغة خاطئة', 'coins must be a list of at most 30'); // l10n:content
+      add('عملات أكثر من ٣٠ أو بصيغة خاطئة',
+          'coins must be a list of at most 30'); // l10n:content
     } else {
       for (final raw in coins) {
         final coin = _nums(raw, 2, 2);
         if (coin == null || !inside(coin[0], coin[1])) {
-          add('عملة خارج حدود المرحلة أو بصيغة خاطئة', // l10n:content
+          add(
+              'عملة خارج حدود المرحلة أو بصيغة خاطئة', // l10n:content
               'a coin is outside the level or malformed');
         }
       }
@@ -286,19 +550,23 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
     }
   }
 
-  rects('spikes', 'أشواك بصيغة خاطئة: [x, y, w, h] وارتفاع لا يتجاوز ٨٠', // l10n:content
+  rects(
+      'spikes',
+      'أشواك بصيغة خاطئة: [x, y, w, h] وارتفاع لا يتجاوز ٨٠', // l10n:content
       'spikes must be [x, y, w, h] with height at most 80');
 
   final springs = <List<double>>[];
   final rawSprings = level['springs'];
   if (rawSprings != null) {
     if (rawSprings is! List || rawSprings.length > 10) {
-      add('نوابض بصيغة خاطئة أو أكثر من ١٠', 'springs must be a list of at most 10'); // l10n:content
+      add('نوابض بصيغة خاطئة أو أكثر من ١٠',
+          'springs must be a list of at most 10'); // l10n:content
     } else {
       for (final raw in rawSprings) {
         final spring = _nums(raw, 2, 2);
         if (spring == null || !inside(spring[0], spring[1])) {
-          add('نابض خارج حدود المرحلة أو بصيغة خاطئة', // l10n:content
+          add(
+              'نابض خارج حدود المرحلة أو بصيغة خاطئة', // l10n:content
               'a spring is outside the level or malformed');
         } else {
           springs.add(spring);
@@ -309,25 +577,30 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
   final rawEnemies = level['enemies'];
   if (rawEnemies != null) {
     if (rawEnemies is! List || rawEnemies.length > 10) {
-      add('حرّاس بصيغة خاطئة أو أكثر من ١٠', 'enemies must be a list of at most 10'); // l10n:content
+      add('حرّاس بصيغة خاطئة أو أكثر من ١٠',
+          'enemies must be a list of at most 10'); // l10n:content
     } else {
       for (final raw in rawEnemies) {
         final e = _nums(raw, 4, 5);
         if (e == null) {
-          add('حارس بصيغة خاطئة: [x, y, minX, maxX, speed]', // l10n:content
+          add(
+              'حارس بصيغة خاطئة: [x, y, minX, maxX, speed]', // l10n:content
               'an enemy has the wrong format: [x, y, minX, maxX, speed]');
           continue;
         }
         final speed = e.length > 4 ? e[4] : 55;
         if (speed < 20 || speed > 130) {
-          add('سرعة حارس خارج ٢٠–١٣٠', 'enemy speed is outside 20-130'); // l10n:content
+          add('سرعة حارس خارج ٢٠–١٣٠',
+              'enemy speed is outside 20-130'); // l10n:content
         }
         if (e[3] - e[2] < 60) {
-          add('مسار دورية حارس أقصر من ٦٠', // l10n:content
+          add(
+              'مسار دورية حارس أقصر من ٦٠', // l10n:content
               'an enemy patrol is shorter than 60');
         }
         if (e[0] < e[2] || e[0] > e[3]) {
-          add('حارس يبدأ خارج مسار دوريته', // l10n:content
+          add(
+              'حارس يبدأ خارج مسار دوريته', // l10n:content
               'an enemy starts outside its patrol');
         }
       }
@@ -336,12 +609,14 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
   final rawSaws = level['saws'];
   if (rawSaws != null) {
     if (rawSaws is! List || rawSaws.length > 10) {
-      add('مناشير بصيغة خاطئة أو أكثر من ١٠', 'saws must be a list of at most 10'); // l10n:content
+      add('مناشير بصيغة خاطئة أو أكثر من ١٠',
+          'saws must be a list of at most 10'); // l10n:content
     } else {
       for (final raw in rawSaws) {
         final saw = _nums(raw, 2, 5);
         if (saw == null) {
-          add('منشار بصيغة خاطئة: [x, y, moveRange, moveSpeed, vertical]', // l10n:content
+          add(
+              'منشار بصيغة خاطئة: [x, y, moveRange, moveSpeed, vertical]', // l10n:content
               'a saw has the wrong format: [x, y, moveRange, moveSpeed, vertical]');
           continue;
         }
@@ -349,14 +624,17 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
           saw.add(0);
         }
         if (saw[2] < 0 || saw[2] > 220) {
-          add('مدى حركة منشار خارج ٠–٢٢٠', 'saw move range is outside 0-220'); // l10n:content
+          add('مدى حركة منشار خارج ٠–٢٢٠',
+              'saw move range is outside 0-220'); // l10n:content
         }
         if (saw[3] < 0 || saw[3] > 0.9) {
-          add('سرعة منشار خارج ٠–٠٫٩ دورة/ثانية', // l10n:content
+          add(
+              'سرعة منشار خارج ٠–٠٫٩ دورة/ثانية', // l10n:content
               'saw speed is outside 0-0.9 cycles/second');
         }
         if (!inside(saw[0], saw[1])) {
-          add('منشار خارج حدود المرحلة', 'a saw is outside the level'); // l10n:content
+          add('منشار خارج حدود المرحلة',
+              'a saw is outside the level'); // l10n:content
         }
       }
     }
@@ -406,11 +684,13 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
   final startPlat = platformUnder(start[0], start[1], 160);
   final goalPlat = platformUnder(goal[0] + goal[2] / 2, goal[1] + goal[3], 30);
   if (startPlat == null) {
-    add('لا منصة تحت نقطة البداية', 'no platform under the start point'); // l10n:content
+    add('لا منصة تحت نقطة البداية',
+        'no platform under the start point'); // l10n:content
     return issues;
   }
   if (goalPlat == null) {
-    add('لا منصة تحت بوابة النجم', 'no platform under the star gate'); // l10n:content
+    add('لا منصة تحت بوابة النجم',
+        'no platform under the star gate'); // l10n:content
     return issues;
   }
   final seen = <int>{startPlat};
@@ -425,14 +705,14 @@ List<String> _validateLevel(Map<String, dynamic> level, int index,
     }
   }
   if (!seen.contains(goalPlat)) {
-    add('بوابة النجم غير قابلة للوصول: فجوة أكبر من ١٧٠ أو ارتفاع أكبر من ١٤٠ بلا نابض قريب. قرّب المنصات أو أضف منصة وسيطة أو نابضاً على مسار الجري', // l10n:content
+    add(
+        'بوابة النجم غير قابلة للوصول: فجوة أكبر من ١٧٠ أو ارتفاع أكبر من ١٤٠ بلا نابض قريب. قرّب المنصات أو أضف منصة وسيطة أو نابضاً على مسار الجري', // l10n:content
         'the star gate is unreachable: a gap over 170 or a rise over 140 without a nearby spring. Move platforms closer, add a stepping platform, or add a spring on the running path');
   }
   return issues;
 }
 
-String _n(double v) =>
-    v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+String _n(double v) => v == v.roundToDouble() ? '${v.toInt()}' : '$v';
 
 String _levelDart(Map<String, dynamic> level) {
   List<List<double>> list(String key, int min, int max) {
@@ -452,8 +732,7 @@ String _levelDart(Map<String, dynamic> level) {
   final start = _nums(level['start'], 2, 2) ?? [90, 430];
   final goal = _nums(level['goal'], 4, 4) ?? [1300, 368, 64, 92];
   b.writeln('      start: Offset(${_n(start[0])}, ${_n(start[1])}),');
-  b.writeln(
-      '      goal: Rect.fromLTWH(${goal.map(_n).join(', ')}),');
+  b.writeln('      goal: Rect.fromLTWH(${goal.map(_n).join(', ')}),');
   b.writeln('      platforms: <Plat>[');
   for (final p in list('platforms', 4, 7)) {
     while (p.length < 7) {
@@ -537,8 +816,7 @@ Map<String, String> renderFlagshipFiles(
       'heroName: ${jsonEncode((content['heroName'] ?? '').toString().trim())},');
   main = field('difficulty',
       'difficulty: ${(_num(content['difficulty']) ?? 2).round()},');
-  main = field(
-      'soundPack', 'soundPack: SoundPack.${content['soundPack']},');
+  main = field('soundPack', 'soundPack: SoundPack.${content['soundPack']},');
   final levels = [
     for (final raw in (content['levels'] as List? ?? const []))
       if (raw is Map) _levelDart(Map<String, dynamic>.from(raw)),
@@ -566,7 +844,9 @@ Map<String, String> renderFlagshipFiles(
       "import 'storage/app_store.dart';\nimport 'theme/app_theme.dart';",
     );
     main = main.replaceFirst(
-      RegExp(r'      theme: ThemeData\(.*?        scaffoldBackgroundColor: Palette\.skyTop,\n      \),\n', dotAll: true),
+      RegExp(
+          r'      theme: ThemeData\(.*?        scaffoldBackgroundColor: Palette\.skyTop,\n      \),\n',
+          dotAll: true),
       '      theme: AppTheme.theme().copyWith(\n'
       '        scaffoldBackgroundColor: Palette.skyTop,\n'
       '      ),\n',
@@ -586,18 +866,16 @@ Map<String, String> renderFlagshipFiles(
 String flagshipCodeInstruction({required bool arabicUi}) {
   final lang = arabicUi
       // l10n:content — مطالبة مزوّد
-      ? 'كل نص يراه اللاعب (اسم اللعبة والبطل والمراحل والتلميحات) بالعربية الفصحى.' // l10n:content
+      ? 'كل نص يراه اللاعب (اسم اللعبة والبطل وأسماء المراحل والتلميحات) بالعربية الفصحى.' // l10n:content
       // l10n:content — مطالبة مزوّد
-      : 'كل نص يراه اللاعب (اسم اللعبة والبطل والمراحل والتلميحات) بالإنجليزية الأمريكية.'; // l10n:content
+      : 'كل نص يراه اللاعب (اسم اللعبة والبطل وأسماء المراحل والتلميحات) بالإنجليزية الأمريكية.'; // l10n:content
   // l10n:content — مطالبة مزوّد، ليست نص واجهة
   return '''
 قالب «قفزة النجم» مفعَّل لهذا المشروع — قاعدة صارمة:
-هذه لعبة منصات بلمسة واحدة، والاستوديو يبنيها من محرك قالب مختبر جاهز: البطل يجري وحده ويرتدّ عن الجدران، واللمسة للقفز (الإمساك المطوّل قفزة أعلى)، والهدف بوابة في نهاية المرحلة، مع عملات وأشواك ومناشير وحرّاس ونوابض وحفظ تقدم وشاشات رئيسية ولعب وإيقاف وفوز. لا تكتب أي كود Dart ولا محركاً ولا شاشات — مهمتك تعبئة المحتوى فقط، والاستوديو يركّب اللعبة ويفحصها قبل البناء.
+هذه لعبة منصات بلمسة واحدة، والاستوديو يبنيها من محرك قالب مختبر جاهز: البطل يجري وحده ويرتدّ عن الجدران، واللمسة للقفز (الإمساك المطوّل قفزة أعلى)، والهدف بوابة في نهاية المرحلة، مع عملات وأشواك ومناشير وحرّاس ونوابض وحفظ تقدم وشاشات رئيسية ولعب وإيقاف وفوز. لا تكتب أي كود Dart ولا محركاً ولا شاشات ولا إحداثيات مراحل — هندسة المراحل يولّدها المحرك إجرائياً من بذرة وصعوبة مضمونة قابلة للإنهاء. مهمتك كتابة هوية اللعبة فقط، والاستوديو يركّب اللعبة ويفحصها قبل البناء.
 أخرج كائن JSON واحداً فقط، بلا مقدمة وبلا تعليق وبلا بلوكات كود، بهذا الشكل بالضبط:
-{"flagshipContent":true,"title":"اسم اللعبة","heroName":"اسم البطل","difficulty":2,"soundPack":"soft","colors":{"skyTop":"#1B2A5E","skyBottom":"#4A3A8C","ground":"#3D2C63","grass":"#37C978","hero":"#FFC94D","scarf":"#E5484D","coin":"#FFD93B","enemy":"#7C5CD6","gate":"#FFE9A8"},"levels":[{"name":"الخطوة الأولى","hint":"المس الشاشة للقفز","width":1500,"start":[90,430],"goal":[1360,368,64,92],"platforms":[[0,460,520,80],[620,460,380,80],[1120,460,380,80]],"coins":[[300,410],[570,380],[1240,410]],"spikes":[[880,434,90,26]],"saws":[],"enemies":[],"springs":[]}]}
-معاني المصفوفات: المنصة [x,y,w,h] أو [x,y,w,h,moveRange,moveSpeed,vertical] حيث vertical صفر أفقي وواحد عمودي؛ العملة والنابض [x,y]؛ الأشواك [x,y,w,h]؛ المنشار [x,y,moveRange,moveSpeed,vertical]؛ الحارس [x,y,minX,maxX,speed] حيث y سطح الأرض الذي يمشي عليه. الإحداثيات: x من اليسار، y من الأعلى، ارتفاع العالم ٥٤٠ والأرض المعتادة سطحها y=460 وارتفاعها ٨٠.
-المدىات الآمنة — المدقق يرفض ما خرج عنها قبل البناء: title من محرفين إلى ٤٠، heroName من محرفين إلى ٢٤، difficulty عدد صحيح ١–٥، soundPack واحدة من none/soft/arcade فقط، الألوان #RRGGBB من الحقول المعروضة فقط، المراحل ٤–٦ (الحد الأقصى ١٢)، عرض المرحلة ٩٠٠–٣٢٠٠، المنصات ٢–٤٠، العملات حتى ٣٠، سرعة الحارس ٢٠–١٣٠ ومسار دوريته لا يقل عن ٦٠، سرعة المنصة المتحركة حتى ٠٫٨ ومداها حتى ٢٢٠، سرعة المنشار حتى ٠٫٩.
-قواعد تصميم المراحل من فيزياء القالب: الفجوة بين منصتين لا تتجاوز ١٤٠ أبداً، والصعود لدرجة أعلى لا يتجاوز ١١٠، ولا صعود أكبر إلا بنابض على مسار الجري قبل المنصة العالية مباشرة (النابض يقذف حتى ٣٣٠). البوابة فوق منصة أخيرة وملاصقة لنهاية المرحلة تقريباً. المرحلة الأولى تعليمية سهلة بلا حرّاس ولا مناشير، ثم عنصر جديد واحد في كل مرحلة. الطريق الرئيسي يجب أن يُنهى بالجري والقفز دون انتظار: المنصات المتحركة فوق فجوات قصيرة فقط، والنابض على الأرض في طريق البطل لا في مكان جانبي. $lang خذ الاسم والألوان والصعوبة وحزمة الصوت من مخرجات الأقسام التي قبلك إن وجدت، واجعل كل مرحلة مختلفة الشكل لا نسخة مكررة.''';
+{"flagshipContent":true,"title":"اسم اللعبة","heroName":"اسم البطل","difficulty":2,"levelCount":5,"soundPack":"soft","colors":{"skyTop":"#1B2A5E","skyBottom":"#4A3A8C","ground":"#3D2C63","grass":"#37C978","hero":"#FFC94D","scarf":"#E5484D","coin":"#FFD93B","enemy":"#7C5CD6","gate":"#FFE9A8"},"levelNames":["الخطوة الأولى","الساحل","سلم الفنار","الغرفة المظلمة","القمة"],"levelHints":["المس الشاشة للقفز","انتبه للحرّاس"]}
+المدىات: title من محرفين إلى ٤٠، heroName من محرفين إلى ٢٤، difficulty عدد صحيح ١–٥، levelCount من ٤ إلى ٦، soundPack واحدة من none/soft/arcade فقط، الألوان #RRGGBB من الحقول المعروضة فقط، levelNames اسم لكل مرحلة بعدد levelCount نفسه وكل اسم حتى ٤٠ محرفاً، وlevelHints تلميح قصير اختياري لكل مرحلة حتى ٩٠ محرفاً. $lang خذ الاسم والألوان والصعوبة وحزمة الصوت من مخرجات الأقسام التي قبلك إن وجدت، واجعل أسماء المراحل من عالم الفكرة وقصتها متدرجة حتى النهاية.''';
 }
 
 /// سطر القالب لبقية الأقسام: كل قسم يعبّئ خانته من المحتوى، لا يخترع
@@ -615,7 +893,7 @@ String flagshipDeptNote(String deptId) {
     'audio' =>
       'خانتك: حزمة صوت واحدة من القائمة المغلقة none/soft/arcade ومزاجها بجملة واحدة. لا تقترح ملفات صوت أو موسيقى خارجية؛ المحرك بلا حزم صوت.', // l10n:content
     'quality' =>
-      'خانتك: فحص أن المراحل قابلة للإنهاء (فجوات لا تتجاوز ١٤٠، صعود لا يتجاوز ١١٠ إلا بنابض) وأن المحتوى ضمن المدىات، ونص المتجر.', // l10n:content
+      'خانتك: فحص هوية اللعبة وأسماء مراحلها وصعوبتها ضمن المدىات، ونص المتجر. هندسة المراحل يولّدها المحرك إجرائياً مضمونة قابلة للإنهاء، فلا تفحص إحداثيات.', // l10n:content
     _ => '',
   };
   return own.isEmpty ? base : '$base $own';
@@ -649,7 +927,8 @@ String flagshipDemoContent({required bool arabicUi}) {
           'levels': [
             {
               'name': 'الخطوة الأولى', // l10n:content
-              'hint': 'المس الشاشة للقفز — واضغط مطوّلاً لقفزة أعلى', // l10n:content
+              'hint':
+                  'المس الشاشة للقفز — واضغط مطوّلاً لقفزة أعلى', // l10n:content
               'width': 1500,
               'start': [90, 430],
               'goal': [1360, 368, 64, 92],
@@ -659,7 +938,9 @@ String flagshipDemoContent({required bool arabicUi}) {
                 [1120, 460, 380, 80],
               ],
               'coins': [
-                [300, 410], [570, 380], [1240, 410],
+                [300, 410],
+                [570, 380],
+                [1240, 410],
               ],
               'spikes': [
                 [880, 434, 90, 26],
@@ -680,7 +961,10 @@ String flagshipDemoContent({required bool arabicUi}) {
                 [1470, 240, 230, 24],
               ],
               'coins': [
-                [560, 346], [800, 282], [1280, 410], [1560, 190],
+                [560, 346],
+                [800, 282],
+                [1280, 410],
+                [1560, 190],
               ],
               'springs': [
                 [1380, 460],
@@ -698,7 +982,9 @@ String flagshipDemoContent({required bool arabicUi}) {
                 [1280, 460, 620, 80],
               ],
               'coins': [
-                [610, 380], [900, 410], [1500, 410],
+                [610, 380],
+                [900, 410],
+                [1500, 410],
               ],
               'enemies': [
                 [900, 460, 720, 1120, 55],
@@ -725,7 +1011,9 @@ String flagshipDemoContent({required bool arabicUi}) {
                 [1120, 460, 380, 80],
               ],
               'coins': [
-                [300, 410], [570, 380], [1240, 410],
+                [300, 410],
+                [570, 380],
+                [1240, 410],
               ],
               'spikes': [
                 [880, 434, 90, 26],
@@ -746,7 +1034,10 @@ String flagshipDemoContent({required bool arabicUi}) {
                 [1470, 240, 230, 24],
               ],
               'coins': [
-                [560, 346], [800, 282], [1280, 410], [1560, 190],
+                [560, 346],
+                [800, 282],
+                [1280, 410],
+                [1560, 190],
               ],
               'springs': [
                 [1380, 460],
@@ -764,7 +1055,9 @@ String flagshipDemoContent({required bool arabicUi}) {
                 [1280, 460, 620, 80],
               ],
               'coins': [
-                [610, 380], [900, 410], [1500, 410],
+                [610, 380],
+                [900, 410],
+                [1500, 410],
               ],
               'enemies': [
                 [900, 460, 720, 1120, 55],

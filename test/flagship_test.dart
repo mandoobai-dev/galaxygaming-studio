@@ -1,5 +1,6 @@
 // دمج قالب «قفزة النجم»: كشف نية المنصات يفعّل القالب، وغير المنصات
-// لا يفعّله، والمحتوى المستحيل يُرفض ويُصلح، والمحتوى الصالح ينتج
+// لا يفعّله، والهوية من الأقسام وهندسة المراحل توليد إجرائي مضمون،
+// والمحتوى الصالح ينتج
 // ملفات مشروع كاملة تمر بوابة الجودة.
 import 'dart:convert';
 
@@ -16,7 +17,8 @@ Project _project(String idea, {ProjectType type = ProjectType.game}) =>
 void main() {
   group('كشف نية المنصات', () {
     test('فكرة منصات بلمسة واحدة تفعّل القالب', () {
-      final p = _project('لعبة منصات بلمسة واحدة: بطل يجري ويقفز فوق الأشواك ويجمع العملات');
+      final p = _project(
+          'لعبة منصات بلمسة واحدة: بطل يجري ويقفز فوق الأشواك ويجمع العملات');
       expect(flagshipForProject(p), isTrue);
       final prompt = buildUserPrompt(departmentById('code')!, p, const []);
       expect(prompt, contains('flagshipContent'));
@@ -53,48 +55,137 @@ void main() {
     });
   });
 
-  group('مدقق المحتوى', () {
-    test('محتوى مستحيل يُرفض قبل البناء ويُصلح', () {
-      final content =
-          jsonDecode(flagshipDemoContent(arabicUi: true)) as Map<String, dynamic>;
-      final level = (content['levels'] as List).first as Map<String, dynamic>;
-      level['platforms'] = [
-        [0, 460, 300, 80],
-        [1100, 460, 400, 80], // فجوة ٨٠٠ > قدرة القفزة
-      ];
-      final rejected = parseFlagshipContent(jsonEncode(content));
-      expect(rejected.ok, isFalse);
-      expect(rejected.issues.join(' '), contains('غير قابلة للوصول'));
-
-      // خطة البناء نفسها ترفض: لا ملفات تصل GitHub.
-      final p = _project('لعبة منصات بلمسة واحدة');
+  group('توليد المراحل الإجرائي', () {
+    test('هندسة مستحيلة من النموذج تُستبدل بمراحل مضمونة', () {
+      // بذرة «حارس الفنار» على هاتف إبراهيم: حرّاس خارج مسار دوريتهم،
+      // نابض خارج الحدود، سرعة منشار خارج المدى — رُفضت بعد ٤ محاولات.
+      // الآن الأقسام تكتب الهوية والمحرك يولّد الهندسة، فلا رفض أصلاً.
+      final content = <String, dynamic>{
+        'flagshipContent': true,
+        'title': 'حارس الفنار',
+        'heroName': 'القط الصغير',
+        'difficulty': 3,
+        'soundPack': 'soft',
+        'levels': [
+          {
+            'name': 'الخطوة الأولى',
+            'width': 1500,
+            'start': [90, 430],
+            'goal': [1360, 368, 64, 92],
+            'platforms': [
+              [0, 460, 300, 80],
+              [1100, 460, 400, 80],
+            ],
+            'enemies': [
+              [200, 460, 600, 700, 55],
+            ],
+          },
+          {
+            'name': 'الساحل',
+            'width': 1500,
+            'start': [90, 430],
+            'goal': [1360, 368, 64, 92],
+            'platforms': [
+              [0, 460, 1500, 80],
+            ],
+            'springs': [
+              [9999, 9999],
+            ],
+            'saws': [
+              [700, 404, 80, 2.5, 0],
+            ],
+          },
+        ],
+      };
+      final parsed = parseFlagshipContent(jsonEncode(content));
+      expect(parsed.ok, isTrue, reason: parsed.issues.join('\n'));
+      final levels = parsed.content!['levels'] as List;
+      expect(
+          levels.map((l) => (l as Map)['name']), ['الخطوة الأولى', 'الساحل']);
+      // خطة البناء نفسها تمر: مشروع قائم يكمل دون إعادة أقسامه.
+      final p = _project('لعبة منصات بلمسة واحدة: قط يحرس فناراً');
       final plan = planRepoFiles(jsonEncode(content), p.repoSlug, project: p);
-      expect(plan.ok, isFalse);
-      expect(plan.files, isEmpty);
-      expect(plan.error, contains('غير قابلة للوصول'));
-
-      // ملاحظة الإصلاح نقطة واحدة وتطلب JSON كاملاً.
-      final note = flagshipRepairNote(rejected.issues);
-      expect(note, contains('flagshipContent'));
-
-      // بعد الإصلاح يمر المحتوى نفسه.
-      level['platforms'] = [
-        [0, 460, 520, 80],
-        [620, 460, 380, 80],
-        [1120, 460, 380, 80],
-      ];
-      expect(parseFlagshipContent(jsonEncode(content)).ok, isTrue);
+      expect(plan.ok, isTrue, reason: plan.error);
     });
 
-    test('مدىات الحقول والصوت والألوان تُفرض', () {
-      final content =
-          jsonDecode(flagshipDemoContent(arabicUi: true)) as Map<String, dynamic>;
-      content['difficulty'] = 9;
-      content['soundPack'] = 'loud';
-      content['colors'] = {'skyTop': 'blue', 'bogus': '#112233'};
-      final parsed = parseFlagshipContent(jsonEncode(content));
-      expect(parsed.ok, isFalse);
-      expect(parsed.issues.length, greaterThanOrEqualTo(3));
+    test('بذور وصعوبات متعددة كلها تمر المدقق', () {
+      for (var seed = 1; seed <= 30; seed++) {
+        for (var difficulty = 1; difficulty <= 5; difficulty++) {
+          final content = materializeFlagshipContent({
+            'flagshipContent': true,
+            'title': 'لعبة $seed',
+            'heroName': 'بطل',
+            'difficulty': difficulty,
+            'levelCount': 6,
+            'seed': seed * 7919,
+            'levelNames': ['أ', 'ب', 'ج', 'د', 'هـ', 'و'],
+          });
+          expect(validateFlagshipContent(content), isEmpty,
+              reason: 'seed=$seed difficulty=$difficulty');
+        }
+      }
+    });
+
+    test('هوية عربية وإنجليزية، وقيم خارج المدى تُقيَّد لا تُرفض', () {
+      final ar = parseFlagshipContent(jsonEncode({
+        'flagshipContent': true,
+        'title': 'حارس الفنار',
+        'heroName': 'القط الصغير',
+        'difficulty': 3,
+        'levelCount': 5,
+        'soundPack': 'arcade',
+        'levelNames': [
+          'الخطوة الأولى',
+          'الساحل',
+          'سلم الفنار',
+          'الغرفة المظلمة',
+          'القمة'
+        ],
+      }));
+      expect(ar.ok, isTrue, reason: ar.issues.join('\n'));
+      expect((ar.content!['levels'] as List).length, 5);
+
+      final en = parseFlagshipContent(
+          jsonEncode({
+            'flagshipContent': true,
+            'title': 'Lighthouse Cat',
+            'heroName': 'Pip',
+            'difficulty': 9,
+            'soundPack': 'loud',
+            'levelCount': 5,
+            'colors': {'skyTop': '#112244', 'bogus': '#000000'},
+            'levelNames': [
+              'First Step',
+              'The Shore',
+              'Ladder',
+              'Dark Room',
+              'The Top'
+            ],
+          }),
+          arabic: false);
+      expect(en.ok, isTrue, reason: en.issues.join('\n'));
+      expect(en.content!['difficulty'], 5);
+      expect(en.content!['soundPack'], 'soft');
+      expect((en.content!['colors'] as Map).keys, ['skyTop']);
+    });
+
+    test('فكرة مختلفة مراحل مختلفة، ونفس الهوية نفس المراحل', () {
+      Map<String, dynamic> identity(String title) => {
+            'flagshipContent': true,
+            'title': title,
+            'heroName': 'بطل',
+            'difficulty': 2,
+            'levelCount': 5,
+            'levelNames': ['أ', 'ب', 'ج', 'د', 'هـ'],
+          };
+      final a = jsonEncode(
+          materializeFlagshipContent(identity('حارس الفنار'))['levels']);
+      final b = jsonEncode(
+          materializeFlagshipContent(identity('نجم الغيوم'))['levels']);
+      final a2 = jsonEncode(
+          materializeFlagshipContent(identity('حارس الفنار'))['levels']);
+      expect(a, isNot(b));
+      expect(a, a2);
     });
   });
 
@@ -109,14 +200,16 @@ void main() {
       expect(plan.files.keys, contains('$base/lib/main.dart'));
       expect(plan.files.keys, contains('$base/lib/storage/app_store.dart'));
       expect(plan.files.keys, contains('$base/lib/storage/app_store_io.dart'));
-      expect(plan.files.keys, contains('$base/lib/storage/app_store_stub.dart'));
+      expect(
+          plan.files.keys, contains('$base/lib/storage/app_store_stub.dart'));
       expect(plan.files.keys, contains('$base/test/flagship_test.dart'));
       expect(plan.files['$base/lib/main.dart'], contains('GameContent'));
       expect(plan.files['$base/lib/main.dart'], contains('TextDirection.rtl'));
       final issues = checkCompleteness(plan.files,
           arabicUi: true, persistenceRequired: true);
       expect(issues, isEmpty,
-          reason: issues.map((i) => '${i.kind} ${i.where} ${i.detail}').join('\n'));
+          reason:
+              issues.map((i) => '${i.kind} ${i.where} ${i.detail}').join('\n'));
     });
 
     test('محتوى إنجليزي ينتج واجهة LTR', () {
