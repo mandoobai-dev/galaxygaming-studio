@@ -132,6 +132,29 @@ void main() {
       expect(main, contains('Star Leap'));
     });
 
+    test('pubspec اللعبة المولّدة يحمل flutter_test لفحص القالب', () {
+      // بذرة خطأ studio-78 على هاتف إبراهيم: flutter test رفض العمل
+      // لأن pubspec اللعبة المولّدة بلا اعتماد flutter_test.
+      final p = _project('لعبة منصات بلمسة واحدة: نجم يقفز بين الغيوم');
+      final plan = planRepoFiles(
+          flagshipDemoContent(arabicUi: true), p.repoSlug,
+          project: p);
+      final pubspec = plan.files['games/${p.repoSlug}/pubspec.yaml']!;
+      expect(pubspec, contains('dev_dependencies:'));
+      expect(pubspec, contains('flutter_test:'));
+      expect(pubspec, contains('sdk: flutter'));
+      // pubspec كتبه النموذج بلا الاعتماد يُستكمل، والموجود لا يتكرر.
+      const modelPubspec = 'name: x\n'
+          'dependencies:\n  flutter:\n    sdk: flutter\n'
+          'flutter:\n  uses-material-design: true\n';
+      final fixed = ensureFlutterTestDependency(modelPubspec);
+      expect(fixed, contains('dev_dependencies:\n  flutter_test:'));
+      expect(ensureFlutterTestDependency(fixed), fixed);
+      const withDev = 'name: x\ndev_dependencies:\n  test: ^1.0.0\n';
+      expect(ensureFlutterTestDependency(withDev),
+          contains('dev_dependencies:\n  flutter_test:'));
+    });
+
     test('سير عمل اللعبة يشغّل فحص القالب حاجباً قبل البناء', () {
       final wf = gameWorkflow('star-runner');
       expect(wf, contains('flutter test test/flagship_test.dart'));

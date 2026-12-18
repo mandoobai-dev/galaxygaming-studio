@@ -1276,9 +1276,34 @@ dependencies:
   flutter:
     sdk: flutter
 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
 flutter:
   uses-material-design: true
 ''';
+
+/// فحص القالب الحاجب يشغّل `flutter test` داخل مشروع اللعبة المولّدة،
+/// وflutter test يرفض العمل بلا اعتماد flutter_test في pubspec المشروع
+/// نفسه (خطأ ظهر على هاتف إبراهيم في studio-78). نضمن الاعتماد حتمياً
+/// في أي pubspec مولّد، سواء كتبه النموذج أم الافتراضي، دون تكراره إن وُجد.
+String ensureFlutterTestDependency(String pubspec) {
+  if (pubspec.contains('flutter_test:')) return pubspec;
+  const entry = '  flutter_test:\n    sdk: flutter\n';
+  final dev = RegExp(r'^dev_dependencies:[^\n]*\n', multiLine: true)
+      .firstMatch(pubspec);
+  if (dev != null) {
+    return pubspec.replaceRange(dev.end, dev.end, entry);
+  }
+  final section = '\ndev_dependencies:\n$entry';
+  final flutterAt = pubspec.indexOf('\nflutter:');
+  if (flutterAt >= 0) {
+    return pubspec.replaceRange(flutterAt, flutterAt, section);
+  }
+  final trimmed = pubspec.endsWith('\n') ? pubspec : '$pubspec\n';
+  return '$trimmed$section';
+}
 
 class BuildPlan {
   final Map<String, String> files;
@@ -1498,8 +1523,8 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
     }
   }
   final yaml = extractBlock(codeOutput, ['yaml', 'yml']);
-  final pubspec =
-      (yaml != null && yaml.contains('dependencies:')) ? yaml : _defaultPubspec;
+  final pubspec = ensureFlutterTestDependency(
+      (yaml != null && yaml.contains('dependencies:')) ? yaml : _defaultPubspec);
   final base = 'games/$slug';
   final workflowPath = '.github/workflows/build-game-$slug.yml';
   return BuildPlan(
