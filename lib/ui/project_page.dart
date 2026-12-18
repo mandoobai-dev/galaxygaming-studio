@@ -440,7 +440,7 @@ class _ProjectPageState extends State<ProjectPage>
           setState(() {
             _buildBusy = false;
             _buildPhase = 'failed';
-            _buildMsg = tr('توقّف إصلاح محتوى اللعبة: $e');
+            _buildMsg = tr('توقّف إصلاح محتوى اللعبة: ${redactSecrets('$e')}');
           });
           return;
         }
@@ -509,7 +509,7 @@ class _ProjectPageState extends State<ProjectPage>
       if (!mounted) return;
       setState(() {
         _buildPhase = 'failed';
-        _buildMsg = '$e';
+        _buildMsg = redactSecrets('$e');
         _buildBusy = false;
       });
       return;
@@ -551,7 +551,7 @@ class _ProjectPageState extends State<ProjectPage>
       setState(() {
         _buildBusy = false;
         _buildPhase = 'failed';
-        _buildMsg = tr('توقّفت الكتابة على GitHub: $e');
+        _buildMsg = tr('توقّفت الكتابة على GitHub: ${redactSecrets('$e')}');
       });
       return;
     }
@@ -712,7 +712,7 @@ class _ProjectPageState extends State<ProjectPage>
         final job = failed.isNotEmpty ? failed.first : (jobs.isNotEmpty ? jobs.first : null);
         if (job != null) log = await client.jobLog(repo, job.id);
       } catch (e) {
-        log = tr('تعذّر قراءة السجل: $e');
+        log = tr('تعذّر قراءة السجل: ${redactSecrets('$e')}');
       }
       // dart analyze رفض الكود قبل البناء: الأخطاء ترجع ملاحظة إصلاح لقسم
       // البرمجة، ونعيد البناء مرة واحدة — «حلّل الفشل» لكن قبل الفشل.
@@ -727,7 +727,7 @@ class _ProjectPageState extends State<ProjectPage>
           _buildBusy = false;
           _buildPhase = 'failed';
           _buildMsg = repeatedFailureMessage(note);
-          _buildLog = buildLogForDisplay(log);
+          _buildLog = buildLogForDisplay(log, secrets: app.settings.allSecrets);
         });
         return;
       }
@@ -739,7 +739,7 @@ class _ProjectPageState extends State<ProjectPage>
           _buildPhase = 'analyzing';
           _buildMsg = tr(
               'dart analyze رفض الكود (المحاولة $_autoFixPasses من $autoFixMaxPasses) — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.');
-          _buildLog = buildLogForDisplay(log);
+          _buildLog = buildLogForDisplay(log, secrets: app.settings.allSecrets);
         });
         try {
           final fixed = await StudioEngine(IoTransport()).reviseWithNote(
@@ -754,8 +754,8 @@ class _ProjectPageState extends State<ProjectPage>
           setState(() {
             _buildBusy = false;
             _buildPhase = 'failed';
-            _buildMsg = tr('تعذّر الإصلاح التلقائي: $e');
-            _buildLog = buildLogForDisplay(log);
+            _buildMsg = tr('تعذّر الإصلاح التلقائي: ${redactSecrets('$e')}');
+            _buildLog = buildLogForDisplay(log, secrets: app.settings.allSecrets);
           });
           return;
         }
@@ -767,7 +767,7 @@ class _ProjectPageState extends State<ProjectPage>
         _buildMsg = note.isNotEmpty
             ? autoFixExhaustedMessage(note)
             : tr('التشغيل رقم ${cur!.runNumber} فشل (${cur.conclusion.isEmpty ? tr('بدون نتيجة') : cur.conclusion}).');
-        _buildLog = buildLogForDisplay(log);
+        _buildLog = buildLogForDisplay(log, secrets: app.settings.allSecrets);
       });
       return;
     }
@@ -898,7 +898,7 @@ class _ProjectPageState extends State<ProjectPage>
     try {
       picked = await FilePicker.pickFiles();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(tr('تعذّر فتح الملفات: $e'))));
+      messenger.showSnackBar(SnackBar(content: Text(tr('تعذّر فتح الملفات: ${redactSecrets('$e')}'))));
       return;
     }
     if (picked.isEmpty) return;
@@ -1171,16 +1171,23 @@ class _ProjectPageState extends State<ProjectPage>
     final slug = _p.repoSlug;
     try {
       final client = GitHubClient(IoTransport(), gh.token);
+      // فحص الخصوصية قبل أي كتابة، كما في مسار البناء: مستودع عام = رفض
+      // واضح ولا يُكتب شيء، وغير الموجود يُنشأ خاصًا أو يُصحَّح اسمه.
+      final check = await client.resolveWorkRepo(gh.workRepoEffective,
+          fallback: gh.derivedWorkRepo);
       await client.commitFiles(
-        gh.workRepoEffective,
+        check.repo,
         {'projects/$slug.json': _p.encode()},
         message: 'project: $slug',
       );
-      messenger.showSnackBar(
-          SnackBar(content: Text(tr('تم الحفظ على GitHub: projects/$slug.json'))));
+      messenger.showSnackBar(SnackBar(
+          content: Text(check.notice.isEmpty
+              ? tr('تم الحفظ على GitHub: projects/$slug.json')
+              : '${check.notice}\n${tr('تم الحفظ على GitHub: projects/$slug.json')}')));
     } catch (e) {
-      messenger.showSnackBar(
-          SnackBar(content: Text(tr('تعذّر الحفظ على GitHub: $e'))));
+      messenger.showSnackBar(SnackBar(
+          content: Text(tr(
+              'تعذّر الحفظ على GitHub: ${redactSecrets('$e', secrets: app.settings.allSecrets)}'))));
     }
   }
 
@@ -2105,13 +2112,8 @@ class _StageCardState extends State<_StageCard> {
                   children: [
                     SelectableText(
                         redactSecrets(stage.errorRaw,
-                            secrets: [
-                              for (final c in AppScope.of(context)
-                                  .settings
-                                  .providers
-                                  .values)
-                                c.apiKey
-                            ]),
+                            secrets:
+                                AppScope.of(context).settings.allSecrets),
                         style: const TextStyle(
                             fontSize: 11.5,
                             color: Color(0xFF8A96A3),

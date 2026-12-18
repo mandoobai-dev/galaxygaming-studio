@@ -35,11 +35,12 @@ void main() {
       expect(body['max_tokens'], greaterThan(0));
     });
 
-    test('Gemini: الموديل بالمسبار والمفتاح بالرابط', () {
+    test('Gemini: الموديل بالمسبار والمفتاح بالترويسة لا بالرابط', () {
       final cfg = ProviderConfig(kind: ProviderKind.gemini, apiKey: 'AIza-x', model: 'gemini-2.5-flash');
       final r = buildChatRequest(cfg, 'نظام', 'سؤال');
       expect(r.url, contains('models/gemini-2.5-flash:generateContent'));
-      expect(r.url, contains('key=AIza-x'));
+      expect(r.url, isNot(contains('key=')));
+      expect(r.headers['x-goog-api-key'], 'AIza-x');
       final body = jsonDecode(r.body) as Map;
       expect(body['system_instruction'], isNotNull);
       expect(body['contents'], isNotNull);

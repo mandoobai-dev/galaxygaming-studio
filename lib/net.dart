@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'model.dart';
 import 'l10n.dart';
+import 'security.dart';
 
 class HttpResult {
   final int status;
@@ -59,10 +60,6 @@ class IoTransport implements Transport {
   Future<HttpResult> post(
       String url, Map<String, String> headers, String body) async {
     _requireSecure(url);
-    _requireSecure(url);
-    _requireSecure(url);
-    _requireSecure(url);
-    _requireSecure(url);
     final client = _open();
     try {
       final req = await client.postUrl(Uri.parse(url)).timeout(timeout);
@@ -80,6 +77,7 @@ class IoTransport implements Transport {
 
   @override
   Future<HttpResult> getOnce(String url, Map<String, String> headers) async {
+    _requireSecure(url);
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 25);
     try {
@@ -99,6 +97,7 @@ class IoTransport implements Transport {
   @override
   Future<HttpResult> patch(
       String url, Map<String, String> headers, String body) async {
+    _requireSecure(url);
     final client = _open();
     try {
       final req = await client.patchUrl(Uri.parse(url)).timeout(timeout);
@@ -115,9 +114,9 @@ class IoTransport implements Transport {
   }
 
   @override
-  @override
   Future<HttpResult> put(
       String url, Map<String, String> headers, String body) async {
+    _requireSecure(url);
     final client = _open();
     try {
       final req = await client.putUrl(Uri.parse(url)).timeout(timeout);
@@ -135,6 +134,7 @@ class IoTransport implements Transport {
 
   @override
   Future<HttpResult> get(String url, Map<String, String> headers) async {
+    _requireSecure(url);
     final client = _open();
     try {
       final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
@@ -255,7 +255,9 @@ bool isProviderTimeout(Object e) {
 
 class ApiException implements Exception {
   final String message;
-  ApiException(this.message, {this.raw = ''});
+  ApiException(String message, {String raw = ''})
+      : message = redactSecrets(message),
+        raw = redactSecrets(raw);
 
   /// النص الأصلي من المزوّد — بينعرض تحت الرسالة العربية لما يحتاجه.
   final String raw;
@@ -339,9 +341,11 @@ ApiRequest buildChatRequest(ProviderConfig cfg, String system, String user,
         }),
       );
     case ProviderKind.gemini:
+      // المفتاح في ترويسة x-goog-api-key، لا في رابط الطلب: الروابط
+      // تُسجَّل وتُنسخ، والترويسة لا تظهر في أيٍّ منهما.
       return ApiRequest(
-        '$base/models/$model:generateContent?key=${Uri.encodeQueryComponent(key)}',
-        {'content-type': 'application/json'},
+        '$base/models/$model:generateContent',
+        {'content-type': 'application/json', 'x-goog-api-key': key},
         jsonEncode({
           'system_instruction': {
             'parts': [
@@ -415,8 +419,8 @@ ApiRequest buildModelsRequest(ProviderConfig cfg) {
       }, '');
     case ProviderKind.gemini:
       return ApiRequest(
-        '$base/models?key=${Uri.encodeQueryComponent(key)}',
-        const {},
+        '$base/models',
+        {'x-goog-api-key': key},
         '',
       );
     case ProviderKind.openai:

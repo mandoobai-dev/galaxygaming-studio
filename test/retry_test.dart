@@ -248,19 +248,15 @@ void main() {
   });
 
   group('طبقة الشبكة والوقت الحقيقي', () {
-    test('رد فعلي من خادم محلي: هيدر retry-after بيوصل ويُقرأ', () async {
-      final srv = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      srv.listen((req) {
-        req.response.statusCode = 429;
-        req.response.headers.set('retry-after', '3');
-        req.response.write(
-            '{"error":{"message":"Rate limit reached. Please try again in 2s."}}');
-        req.response.close();
-      });
-      final res = await IoTransport()
-          .get('http://127.0.0.1:${srv.port}/x', const {});
-      await srv.close(force: true);
-      expect(res.status, 429);
+    test('HTTPS مفروض: http المحلي نفسه مرفوض قبل الاتصال', () async {
+      // الدفعة ١: لا طلب على http إطلاقًا، ولو لخادم محلي — المفتاح
+      // لا يسافر غير مشفّر. قراءة retry-after مختبرة عبر HttpResult.
+      await expectLater(
+          IoTransport().get('http://127.0.0.1:9/x', const {}),
+          throwsA(isA<ApiException>()));
+      const res = HttpResult(429,
+          '{"error":{"message":"Rate limit reached. Please try again in 2s."}}',
+          headers: {'retry-after': '3'});
       expect(providerWait(res), const Duration(seconds: 3),
           reason: 'الهيدر بيغلب نص الرسالة');
     });

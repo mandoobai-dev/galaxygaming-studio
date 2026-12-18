@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../security.dart';
 import '../l10n.dart';
 
 import '../main.dart';
@@ -68,7 +69,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('تعذّر إنشاء المشروع: $e'))));
+          SnackBar(content: Text(tr('تعذّر إنشاء المشروع: ${redactSecrets('$e')}'))));
     }
   }
 

@@ -158,11 +158,13 @@ class FallbackProvider {
         keyless: keyless,
       );
 
-  Map<String, dynamic> toJson() => {
+  /// [includeKey] خطأ عند خروج المشروع من الهاتف (GitHub/تصدير/حافظة):
+  /// مفتاح الاحتياطي سرٌّ مكانه الإعدادات، ولا يسافر داخل ملف المشروع أبدًا.
+  Map<String, dynamic> toJson({bool includeKey = true}) => {
         'name': name,
         'baseUrl': baseUrl,
         'model': model,
-        'key': apiKey,
+        'key': includeKey ? apiKey : '',
         'keyless': keyless,
       };
 
@@ -571,6 +573,16 @@ class StudioSettings {
             .withAccount(cloudflareAccount),
         FallbackProvider.ovh,
         FallbackProvider.zai.withKey(zaiKey.trim()),
+      ];
+
+  /// كل سرٍّ مضبوط عند المستخدم، لإخفائه من أي رسالة خطأ أو سجل معروض:
+  /// مفاتيح المزوّدين والمخصصات والاحتياطي (Cloudflare/Z.AI) وتوكن GitHub.
+  List<String> get allSecrets => [
+        for (final c in providers.values) c.apiKey,
+        for (final c in customs) c.apiKey,
+        cfToken,
+        zaiKey,
+        github.token,
       ];
 
   factory StudioSettings.defaults() => StudioSettings(
@@ -1583,7 +1595,9 @@ class Project {
       manifest: manifest,
       );
 
-  Map<String, dynamic> toJson() => {
+  /// [includeSecrets] خطأ لأي نسخة تخرج من الهاتف: مفاتيح الاحتياطي
+  /// تُصفَّر، فلا تصل GitHub ولا الحافظة ولا ملف التصدير.
+  Map<String, dynamic> toJson({bool includeSecrets = true}) => {
         'id': id,
         'title': title,
         'idea': idea,
@@ -1599,7 +1613,9 @@ class Project {
         'slug': slug,
         'lang': lang,
         'uiLang': uiLang,
-        'fallbacks': [for (final f in fallbacks) f.toJson()],
+        'fallbacks': [
+          for (final f in fallbacks) f.toJson(includeKey: includeSecrets)
+        ],
         'fallbackOn': fallbackOn,
         'blueprint': blueprint?.toJson(),
         'blueprintApproved': blueprintApproved,
@@ -1656,8 +1672,16 @@ class Project {
         blueprintApproved: (j['blueprintApproved'] ?? false) as bool,
       );
 
-  String encode() => jsonEncode(toJson());
+  /// الصيغة الخارجية الوحيدة للمشروع (GitHub/تصدير/حافظة): بلا أسرار.
+  /// الحفظ المحلي وحده يستعمل toJson الكاملة داخل الهاتف.
+  String encode() => jsonEncode(toJson(includeSecrets: false));
 
-  factory Project.decode(String s) =>
-      Project.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));
+  /// الاستيراد/الاسترجاع: أي مفتاح احتياطي داخل ملف وارد (تصدير قديم مثلًا)
+  /// يُصفَّر ولا يُحيا محليًا؛ مفاتيح الاحتياطي مصدرها الإعدادات وحدها.
+  factory Project.decode(String s) {
+    final p =
+        Project.fromJson(Map<String, dynamic>.from(jsonDecode(s) as Map));
+    if (p.fallbacks.every((f) => f.apiKey.isEmpty)) return p;
+    return Project.fromJson(p.toJson(includeSecrets: false));
+  }
 }

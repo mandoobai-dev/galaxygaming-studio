@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'l10n.dart';
 import 'model.dart';
 import 'net.dart';
 
@@ -11,6 +14,29 @@ class StudioStore {
   static const _kProjects = 'studio.projects.v1';
   static const _kUsage = 'studio.usage.v1';
   static const _kOnboarded = 'studio.seenOnboarding';
+
+  /// نسخة معزولة من بيانات تالفة: الأصل لا يُمحى بصمت ولا يثبّت أولُ حفظٍ
+  /// ضياعَه — يبقى هنا للاسترداد اليدوي حتى يمسح المستخدم كل شيء.
+  static String backupKey(String key) => '$key.corrupt-backup';
+
+  /// رسالة واضحة للمستخدم إن وُجدت بيانات تالفة عند التحميل ('' = سليم).
+  String loadNotice = '';
+
+  void _note(String msg) {
+    if (!loadNotice.contains(msg)) {
+      loadNotice = loadNotice.isEmpty ? msg : '$loadNotice\n$msg';
+    }
+  }
+
+  /// يعزل النص التالف في نسخة احتياطية قبل أي حفظ لاحق يطغى عليه.
+  /// أول نسخة معزولة تبقى؛ لا تُستبدل بتلف أحدث.
+  Future<void> _quarantine(
+      SharedPreferences sp, String key, String raw) async {
+    final bk = backupKey(key);
+    if ((sp.getString(bk) ?? '').isEmpty) {
+      await sp.setString(bk, raw);
+    }
+  }
 
   Future<bool> loadOnboarded() async {
     final sp = await SharedPreferences.getInstance();
@@ -30,6 +56,23 @@ class StudioStore {
       return StudioSettings.fromJson(
           Map<String, dynamic>.from(jsonDecode(raw) as Map));
     } catch (_) {
+      // تالف: نعزل الأصل أولًا، ثم نحاول إنقاذ ما يصلح حقلًا حقلًا بدل
+      // إسقاط كل المفاتيح بصمت. أول حفظ لاحق لا يمحو النسخة المعزولة.
+      await _quarantine(sp, _kSettings, raw);
+      _note(tr(
+          'وُجدت إعدادات تالفة فعُزلت نسخة منها على الهاتف ولم تُمحَ. راجع مفاتيحك في «المفاتيح» وأعد إدخال ما نقص.'));
+      try {
+        final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        for (final drop in [null, ...map.keys]) {
+          try {
+            final m = Map<String, dynamic>.from(map);
+            if (drop != null) m.remove(drop);
+            return StudioSettings.fromJson(m);
+          } catch (_) {
+            continue;
+          }
+        }
+      } catch (_) {}
       return StudioSettings.defaults();
     }
   }
@@ -45,11 +88,29 @@ class StudioStore {
     if (raw == null || raw.isEmpty) return [];
     try {
       final list = jsonDecode(raw) as List;
-      return [
-        for (final item in list)
-          if (item is Map) Project.fromJson(Map<String, dynamic>.from(item)),
-      ];
+      final out = <Project>[];
+      var skipped = 0;
+      for (final item in list) {
+        if (item is! Map) {
+          skipped++;
+          continue;
+        }
+        try {
+          out.add(Project.fromJson(Map<String, dynamic>.from(item)));
+        } catch (_) {
+          skipped++;
+        }
+      }
+      if (skipped > 0) {
+        await _quarantine(sp, _kProjects, raw);
+        _note(tr(
+            'تعذّرت قراءة بعض المشاريع المحفوظة فعُزلت نسخة من البيانات الأصلية على الهاتف ولم تُمحَ. المشاريع السليمة ظاهرة كما هي.'));
+      }
+      return out;
     } catch (_) {
+      await _quarantine(sp, _kProjects, raw);
+      _note(tr(
+          'وُجدت بيانات مشاريع تالفة فعُزلت نسخة منها على الهاتف ولم تُمحَ، وبدأت القائمة فارغة. ما حُفظ على GitHub يمكن استرجاعه من «المفاتيح».'));
       return [];
     }
   }
@@ -66,6 +127,7 @@ class StudioStore {
             e.key: UsageEntry.fromJson(Map<String, dynamic>.from(e.value as Map)),
       };
     } catch (_) {
+      await _quarantine(sp, _kUsage, raw);
       return {};
     }
   }
@@ -90,6 +152,13 @@ class AppState extends ChangeNotifier {
   Map<ProviderKind, UsageEntry> usage = {};
   bool ready = false;
   bool onboarded = false;
+
+  /// تنبيه بيانات تالفة عُزلت عند التحميل — يُعرض للمستخدم مرة واحدة.
+  String get dataNotice => store.loadNotice;
+  void acknowledgeDataNotice() {
+    store.loadNotice = '';
+    notifyListeners();
+  }
 
   AppState(this.store) {
     // كل رد من مزوّد يمرّ هنا: نأخذ منه كم بقي، ولا نحسبه من عندنا.
@@ -160,19 +229,28 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// مسح كل شي: المشاريع وملفاتها، المفاتيح، الإعدادات، سجل الاستخدام.
   Future<void> markOnboarded() async {
     onboarded = true;
     await store.saveOnboarded(true);
     notifyListeners();
   }
 
-  Future<void> deleteAll() async {
+  /// مسح كل شيء فعلًا: كل التفضيلات (المشاريع والمفاتيح والإعدادات
+  /// والقفل والبلاغات وسجل الاستخدام والنسخ المعزولة) وملفات المشاريع
+  /// المرفوعة وحزم Play على القرص. [docsDir] للاختبار فقط.
+  Future<void> deleteAll({Directory? docsDir}) async {
     final sp = await SharedPreferences.getInstance();
-    await sp.remove('studio.projects.v1');
-    await sp.remove('studio.settings.v1');
-    await sp.remove('studio.usage.v1');
-    await sp.remove('studio.seenOnboarding');
+    await sp.clear();
+    store.loadNotice = '';
+    try {
+      final docs = docsDir ?? await getApplicationDocumentsDirectory();
+      for (final name in ['files', 'play']) {
+        final dir = Directory('${docs.path}/$name');
+        if (await dir.exists()) await dir.delete(recursive: true);
+      }
+    } catch (_) {
+      // غياب مجلد المستندات (اختبار/منصة) لا يمنع مسح التفضيلات.
+    }
     projects = [];
     onboarded = false;
     settings = StudioSettings.defaults();

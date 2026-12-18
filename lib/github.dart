@@ -1421,8 +1421,22 @@ List<CodeFile> parseCodeFiles(String text) {
   return [for (final e in out.entries) CodeFile(e.key, e.value)];
 }
 
+/// ملف المشروع الذي يُكتب على GitHub: يُعاد ترميزه دائمًا بلا أسرار،
+/// ولو مرّره المستدعي نصًا جاهزًا فيه مفاتيح احتياطي من نسخة قديمة.
+/// نص لا يُقرأ مشروعًا يُحذف بدل أن يُكتب كما هو.
+String safeProjectJson(String projectJson, Project? project) {
+  if (project != null) return project.encode();
+  if (projectJson.trim().isEmpty) return '';
+  try {
+    return Project.decode(projectJson).encode();
+  } catch (_) {
+    return '';
+  }
+}
+
 BuildPlan planRepoFiles(String codeOutput, String slug,
     {String projectJson = '', Project? project}) {
+  projectJson = safeProjectJson(projectJson, project);
   // لعبة منصات بلمسة واحدة: المحرك من قالب «قفزة النجم» المختبر، ومخرج
   // قسم البرمجة محتوى GameContent فقط. المدقق يرفض المستحيل هنا، قبل
   // أي كتابة على GitHub، فلا يصل بناء مكسور إلى مرحلة الرفع أصلاً.

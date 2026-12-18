@@ -9,6 +9,7 @@ import 'manifest.dart';
 import 'media.dart';
 import 'model.dart';
 import 'net.dart';
+import 'security.dart';
 
 enum Capability { works, partial, yours }
 
@@ -1272,7 +1273,10 @@ String autoFixExhaustedMessage(String note) {
 
 /// سجل البناء كما يُعرض للمستخدم عند الفشل: أخطاء المحلّل نفسها أولًا،
 /// لا ذيل السجل (تنظيف ما بعد المهمة) الذي لا يقول شيئًا عن السبب.
-String buildLogForDisplay(String log) {
+/// سجل البناء كما يُعرض ويُنسخ: أسرار المستخدم المضبوطة وأي نمط مفتاح
+/// معروف تُخفى قبل العرض، فلا تتسرب في صورة أو نسخ.
+String buildLogForDisplay(String log, {Iterable<String> secrets = const []}) {
+  log = redactSecrets(log, secrets: secrets);
   final note = analyzeNoteFromLog(log);
   if (note.isNotEmpty) return note.trim();
   final hits = <String>[];

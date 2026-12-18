@@ -80,6 +80,7 @@ const int maxDownloadBytes = 300 * 1024 * 1024;
 
 /// تنزيل بسيط يتابع التحويلات. يعيد null بدل أن يرمي.
 Future<Uint8List?> downloadBytes(String url) async {
+  if (Uri.tryParse(url)?.scheme != 'https') return null;
   HttpClient? client;
   try {
     client = HttpClient()..connectionTimeout = const Duration(seconds: 20);

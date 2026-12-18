@@ -78,6 +78,12 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'بيانات محفوظة تحتاج انتباهك': 'Saved data needs your attention',
+  'فهمت': 'Got it',
+  'وُجدت إعدادات تالفة فعُزلت نسخة منها على الهاتف ولم تُمحَ. راجع مفاتيحك في «المفاتيح» وأعد إدخال ما نقص.': 'Damaged settings were found, so a copy was set aside on this phone instead of being erased. Check your keys under Keys and re-enter anything missing.',
+  'تعذّرت قراءة بعض المشاريع المحفوظة فعُزلت نسخة من البيانات الأصلية على الهاتف ولم تُمحَ. المشاريع السليمة ظاهرة كما هي.': 'Some saved projects could not be read, so a copy of the original data was set aside on this phone instead of being erased. The healthy projects are shown as they are.',
+  'وُجدت بيانات مشاريع تالفة فعُزلت نسخة منها على الهاتف ولم تُمحَ، وبدأت القائمة فارغة. ما حُفظ على GitHub يمكن استرجاعه من «المفاتيح».': 'Damaged project data was found, so a copy was set aside on this phone instead of being erased, and the list starts empty. Anything saved on GitHub can be restored from Keys.',
+  'يُمحى كل شيء من هذا الهاتف:\n• كل المشاريع ومخرجاتها ونسخها وملفاتها المرفوعة\n• مفاتيح المزوّدين وإعداداتها وتوكن GitHub\n• قفل التطبيق ورمزه والبلاغات\n• سجل الاستخدام اليومي\n\nلا توجد نسخة احتياطية عندنا، ولا يُستعاد شيء بعد المسح.': 'Everything is erased from this phone:\n• Every project, its outputs, versions and uploaded files\n• Provider keys, their settings and the GitHub token\n• The app lock, its PIN and the reports\n• The daily usage log\n\nWe hold no backup, and nothing can be restored after erasing.',
   'البناء جارٍ — انتظر حتى ينتهي حتى لا تضيع حالة البناء.': 'Build in progress — please wait until it finishes so the build state is not lost.',
   'البناء جارٍ الآن': 'Build in progress',
   'ابحث في مشاريعك': 'Search your projects',

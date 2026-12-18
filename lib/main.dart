@@ -91,6 +91,31 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int _tab = 0;
+  bool _noticeShown = false;
+
+  void _maybeShowDataNotice(AppState app) {
+    if (_noticeShown || app.dataNotice.isEmpty) return;
+    _noticeShown = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('بيانات محفوظة تحتاج انتباهك')),
+          content: Text(app.dataNotice),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                app.acknowledgeDataNotice();
+                Navigator.pop(ctx);
+              },
+              child: Text(tr('فهمت')),
+            ),
+          ],
+        ),
+      );
+    });
+  }
 
   // الصفحات ليست const عمدًا: اللغة تُقرأ من متغيّر عام (tr)، ولو كانت
   // الصفحة const لما أُعيد بناؤها عند تبديل اللغة وبقيت «عن الاستوديو»
@@ -102,6 +127,7 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
+    _maybeShowDataNotice(app);
     if (!app.onboarded && app.projects.isEmpty) {
       return const OnboardingPage();
     }

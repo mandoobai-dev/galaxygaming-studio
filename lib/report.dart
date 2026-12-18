@@ -73,6 +73,9 @@ class ReportStore {
           ReportRecord.fromJson(Map<String, dynamic>.from(e as Map))
       ];
     } catch (_) {
+      // بلاغات تالفة: تُعزل نسخة منها بدل أن يمحوها أول بلاغ لاحق بصمت.
+      const bk = '$_key.corrupt-backup';
+      if ((sp.getString(bk) ?? '').isEmpty) await sp.setString(bk, raw);
       return [];
     }
   }

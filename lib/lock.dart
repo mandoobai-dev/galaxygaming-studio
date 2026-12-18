@@ -16,15 +16,23 @@ class LockStore {
 
   /// هل القفل مفعّل؟ لا يكون مفعّلًا إلا إذا كان هناك رمز محفوظ.
   Future<bool> isEnabled() async {
-    final sp = await SharedPreferences.getInstance();
-    final on = sp.getBool(_kEnabled) ?? false;
-    final hash = sp.getString(_kHash) ?? '';
-    return on && hash.isNotEmpty;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final on = sp.getBool(_kEnabled) ?? false;
+      final hash = sp.getString(_kHash) ?? '';
+      return on && hash.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> biometricEnabled() async {
-    final sp = await SharedPreferences.getInstance();
-    return (sp.getBool(_kBiometric) ?? false);
+    try {
+      final sp = await SharedPreferences.getInstance();
+      return (sp.getBool(_kBiometric) ?? false);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// يضبط رمزًا جديدًا ويشغّل القفل.
@@ -44,11 +52,15 @@ class LockStore {
 
   /// يتحقق من الرمز. يعيد false إذا لم يكن هناك رمز محفوظ.
   Future<bool> verifyPin(String pin) async {
-    final sp = await SharedPreferences.getInstance();
-    final salt = sp.getString(_kSalt) ?? '';
-    final hash = sp.getString(_kHash) ?? '';
-    if (salt.isEmpty || hash.isEmpty) return false;
-    return hashPin(pin, salt) == hash;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      final salt = sp.getString(_kSalt) ?? '';
+      final hash = sp.getString(_kHash) ?? '';
+      if (salt.isEmpty || hash.isEmpty) return false;
+      return hashPin(pin, salt) == hash;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// يطفئ القفل ويمسح الرمز. لا يمسّ المفاتيح ولا المشاريع.

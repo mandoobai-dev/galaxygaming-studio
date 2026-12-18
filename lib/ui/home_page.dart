@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../security.dart';
 import '../l10n.dart';
 
 import '../engine.dart';
@@ -168,7 +169,7 @@ class _HomePageState extends State<HomePage> {
     } catch (e) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('تعذّر إنشاء المشروع: $e'))));
+          SnackBar(content: Text(tr('تعذّر إنشاء المشروع: ${redactSecrets('$e')}'))));
     }
   }
 }

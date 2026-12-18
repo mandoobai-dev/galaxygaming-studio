@@ -349,7 +349,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (!mounted) return;
       setState(() => _checking.remove(k));
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(tr('فشل: $e')),
+        content: Text(tr('فشل: ${redactSecrets('$e', secrets: [cfg.apiKey])}')),
         duration: const Duration(seconds: 7),
       ));
     }
@@ -380,7 +380,7 @@ class _SettingsPageState extends State<SettingsPage> {
       if (!mounted) return;
       setState(() {
         _ghChecking = false;
-        _ghStatus = tr('فشل: $e');
+        _ghStatus = tr('فشل: ${redactSecrets('$e', secrets: [gh.token])}');
       });
     }
   }
@@ -475,7 +475,7 @@ class _SettingsPageState extends State<SettingsPage> {
               : tr('استُعيد $added مشروع.'))));
     } catch (e) {
       messenger.showSnackBar(
-          SnackBar(content: Text(tr('تعذّر القراءة من GitHub: $e'))));
+          SnackBar(content: Text(tr('تعذّر القراءة من GitHub: ${redactSecrets('$e', secrets: app.settings.allSecrets)}'))));
     }
   }
 
@@ -488,7 +488,7 @@ class _SettingsPageState extends State<SettingsPage> {
         backgroundColor: kCard,
         title: Text(tr('هل تريد مسح كل البيانات؟')),
         content: Text(
-          tr('يُمحى كل شيء من هذا الهاتف:\n• كل المشاريع ومخرجاتها ونسخها\n• توجيهاتك وملفاتك المرفوعة\n• مفاتيح المزوّدين وإعداداتها\n• سجل الاستخدام اليومي\n\nلا توجد نسخة احتياطية عندنا، ولا يُستعاد شيء بعد المسح.'),
+          tr('يُمحى كل شيء من هذا الهاتف:\n• كل المشاريع ومخرجاتها ونسخها وملفاتها المرفوعة\n• مفاتيح المزوّدين وإعداداتها وتوكن GitHub\n• قفل التطبيق ورمزه والبلاغات\n• سجل الاستخدام اليومي\n\nلا توجد نسخة احتياطية عندنا، ولا يُستعاد شيء بعد المسح.'),
           style: TextStyle(fontSize: 12.5, height: 1.7),
         ),
         actions: [
@@ -505,6 +505,16 @@ class _SettingsPageState extends State<SettingsPage> {
     );
     if (ok != true) return;
     await app.deleteAll();
+    if (!mounted) return;
+    // الصفحة الحيّة تحمل المفاتيح في حقولها: نعيد تحميلها من الحالة
+    // الممسوحة فورًا، فلا يُحيي حفظٌ لاحق ما مُسح.
+    _discard();
+    setState(() {
+      _ghStatus = '';
+      _reveal.clear();
+      _ghReveal = false;
+    });
+    await _loadLock();
     messenger.showSnackBar(SnackBar(content: Text(tr('تم مسح كل شيء.'))));
   }
 

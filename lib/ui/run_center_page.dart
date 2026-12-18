@@ -295,7 +295,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
       if (!mounted) return;
       setState(() {
         _buildPhase = 'failed';
-        _buildMsg = tr('توقّفت الكتابة على GitHub: $e');
+        _buildMsg = tr('توقّفت الكتابة على GitHub: ${redactSecrets('$e')}');
       });
       return;
     }
@@ -412,14 +412,15 @@ class _RunCenterPageState extends State<RunCenterPage> {
           failed.isNotEmpty ? failed.first : (jobs.isNotEmpty ? jobs.first : null);
       if (job != null) log = await client.jobLog(workRepo, job.id);
     } catch (e) {
-      log = tr('تعذّر قراءة السجل: $e');
+      log = tr('تعذّر قراءة السجل: ${redactSecrets('$e')}');
     }
     if (!mounted) return;
     setState(() {
       _buildPhase = 'failed';
       _buildMsg = tr(
           'التشغيل رقم ${cur.runNumber} فشل (${cur.conclusion.isEmpty ? tr('بدون نتيجة') : cur.conclusion}).');
-      _buildLog = buildLogForDisplay(log);
+      _buildLog = buildLogForDisplay(log,
+          secrets: AppScope.of(context).settings.allSecrets);
     });
   }
 
@@ -445,7 +446,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(tr('تعذّر فتح الرابط: $e'))));
+          .showSnackBar(SnackBar(content: Text(tr('تعذّر فتح الرابط: ${redactSecrets('$e')}'))));
     }
   }
 
@@ -477,7 +478,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _savingApk = false);
-      _toast(tr('تعذّر حفظ ملف الـAPK: $e'));
+      _toast(tr('تعذّر حفظ ملف الـAPK: ${redactSecrets('$e')}'));
     }
   }
 
@@ -614,10 +615,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
                       '${demoReasonText(app.settings.demoReasonFor(s.deptId))}'
             ],
             qualityNote: _qualityNote(),
-            secrets: [
-              for (final c in AppScope.of(context).settings.providers.values)
-                c.apiKey
-            ],
+            secrets: AppScope.of(context).settings.allSecrets,
           ),
         ],
       ),
