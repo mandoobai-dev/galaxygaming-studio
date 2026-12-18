@@ -452,7 +452,6 @@ class CustomProvider {
         'model': model,
         'cap': dailyCap,
         'vision': vision,
-        'label': label,
       };
 
   factory CustomProvider.fromJson(Map<String, dynamic> j) => CustomProvider(
@@ -463,7 +462,6 @@ class CustomProvider {
         model: (j['model'] ?? '').toString(),
         dailyCap: (j['cap'] is int) ? j['cap'] as int : 0,
         vision: j['vision'] == true,
-        label: (j['label'] ?? '') as String,
       );
 }
 
