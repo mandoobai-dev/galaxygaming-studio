@@ -274,6 +274,7 @@ class ProviderConfig {
         'base': baseUrl,
         'cap': dailyCap,
         'vision': vision,
+        'label': label,
       };
 
   factory ProviderConfig.fromJson(ProviderKind kind, Map<String, dynamic> j) =>
@@ -284,6 +285,7 @@ class ProviderConfig {
         baseUrl: (j['base'] ?? '') as String,
         dailyCap: (j['cap'] ?? 0) as int,
         vision: j['vision'] == true,
+        label: (j['label'] ?? '') as String,
       );
 }
 
@@ -450,6 +452,7 @@ class CustomProvider {
         'model': model,
         'cap': dailyCap,
         'vision': vision,
+        'label': label,
       };
 
   factory CustomProvider.fromJson(Map<String, dynamic> j) => CustomProvider(
@@ -460,6 +463,7 @@ class CustomProvider {
         model: (j['model'] ?? '').toString(),
         dailyCap: (j['cap'] is int) ? j['cap'] as int : 0,
         vision: j['vision'] == true,
+        label: (j['label'] ?? '') as String,
       );
 }
 
@@ -693,6 +697,12 @@ class StudioSettings {
         'lang': language,
         'customs': [for (final c in customs) c.toJson()],
         'customAssign': customAssignment,
+        // مفاتيح الاحتياطي ونماذج الأقسام: كانت تُقرأ عند التحميل ولا
+        // تُكتب عند الحفظ، فتضيع Cloudflare وZ.AI عند كل إعادة فتح.
+        'cfToken': cfToken,
+        'cfAccount': cfAccount,
+        'zaiKey': zaiKey,
+        'deptModel': deptModel,
       };
 
   factory StudioSettings.fromJson(Map<String, dynamic> j) {
