@@ -155,7 +155,8 @@ const Map<String, String> enStrings = {
   'مفتاح Z.AI': 'Z.AI key',
   'OVH يعمل بلا مفتاح ولا يحتاج أي شيء منك. اضغط «حفظ» بعد اللصق.': 'OVH works with no key and needs nothing from you. Press Save after pasting.',
   'ناقص مفتاح': 'Key missing',
-  'الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته': 'Fallback runs after a 429 from your provider, and does not change its settings',
+  'الاحتياط يعمل بعد 429 أو انتهاء مهلة مزوّدك، ولا يغيّر إعداداته': 'Fallback runs after a 429 or a timeout from your provider, and does not change its settings',
+  'أعد تشغيل هذا القسم': 'Run this department again',
   'احتياط': 'Fallback',
   'تغيير نوع المشروع': 'Change the project type',
   'نوع المشروع': 'Project type',
@@ -809,6 +810,12 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'انتهت مهلة المزوّد بعد «» ثانية دون رد — قد يكون مضغوطًا الآن.': 'The provider timed out after «1» seconds with no reply — it may be overloaded right now.',
+  'المحاولة 1: ننتظر رد «» (مهلة «» ثانية)…': 'Attempt 1: waiting for «1» to reply (timeout «2» seconds)…',
+  'انتهت مهلة «»، فانتقلنا إلى «» (المحاولة «»)…': '«1» timed out, so we switched to «2» (attempt «3»)…',
+  'لم ينجح «»، فانتقلنا إلى «» (المحاولة «»)…': '«1» did not succeed, so we switched to «2» (attempt «3»)…',
+  'انتهت مهلة «» دون رد، ولا يوجد مزوّد احتياطي جاهز للانتقال إليه. أعد تشغيل القسم بعد قليل، أو أضف مفتاح مزوّد آخر من شاشة المفاتيح.': '«1» timed out with no reply, and no fallback provider is ready to switch to. Run the department again shortly, or add another provider key from the Keys screen.',
+  'لم ينجح أي مزوّد: «». آخر خطأ: «» والحل: أعد تشغيل القسم بعد قليل، أو أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح.': 'No provider succeeded: «1». Last error: «2» What to do: run the department again shortly, or add a Cloudflare or Z.AI key from the Keys screen.',
   'محتوى اللعبة فيه نقطة مستحيلة، وأرسلتها إلى قسم البرمجة ليصلحها (المحاولة «» من «»): «»': 'The game content has an impossible point — I sent it to the code department to fix (attempt «1» of «2»): «3»',
   'توقّف إصلاح محتوى اللعبة: «»': 'Fixing the game content stopped: «1»',
   'محتوى اللعبة مرفوض قبل البناء ولم يُصلح بعد «» محاولات: «» — أعد تشغيل قسم البرمجة أو عدّل الفكرة.': 'The game content was rejected before building and was not fixed after «1» attempts: «2» — Run the code department again or adjust the idea.',
@@ -827,7 +834,6 @@ const Map<String, String> enPatterns = {
   'وجدت مكانًا فارغًا في الشاشات، وأرسلته إلى قسم البرمجة ليصلحه (المحاولة «» من «»).': 'I found an empty spot in the screens — I sent it to the code department to fix (attempt «1» of «2»).',
   'تعذّر إصلاح المكان الفارغ: «»': 'Could not fix the empty spot: «1»',
   'المزوّد طلب الانتظار «» ثانية قبل إعادة المحاولة — أطول من الحد الذي نقبله، فلا ننتظر.': 'The provider asked to wait «1» seconds before retrying — longer than we accept, so we do not wait.',
-  'كل المزوّدين رفضوا الطلب: «». آخر خطأ: «» والحل: أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح، أو أعد المحاولة بعد قليل.': 'Every provider refused the request: «1». Last error: «2» What to do: add a Cloudflare or Z.AI key from the Keys screen, or try again shortly.',
   'أُخفيت «» موديلات لا يعمل بها مفتاح مجاني (Enterprise).': '«1» models that a free key cannot call (Enterprise) were hidden.',
   'الموديل المكتوب حاليًّا («») لا يعمل بمفتاح مجاني — اختر من القائمة.': 'The model you typed («1») does not work with a free key — pick one from the list.',
   'الموديل: «»': 'Model: «1»',
@@ -930,7 +936,6 @@ const Map<String, String> enPatterns = {
   'dart analyze رفض الكود (المحاولة «» من «») — أرسلت الأخطاء إلى قسم البرمجة ليصلحها، ثم أعيد البناء.': 'dart analyze rejected the code (attempt «1» of «2») — I sent the errors to the code department to fix, then I rebuild.',
   'dart analyze ما زال يرفض الكود بعد «» محاولات إصلاح تلقائي. افتح قسم البرمجة وعدّل الكود يدويًّا، أو اضغط «حلّل الفشل» أسفل هذه الرسالة. أخطاء المحلّل:\n«»': 'dart analyze still rejects the code after «1» automatic repair attempts. Open the code department and fix it by hand, or press "Analyze the failure" below this message. Analyzer errors:\n«2»',
   'لم يظهر تشغيل للكوميت — أشغّل سير العمل «» يدويًّا…': 'No run appeared for the commit — starting the workflow «1» manually…',
-  'كل المزوّدين رفضوا الطلب: «». آخر خطأ: «»': 'Every provider refused the request: «1». Last error: «2»',
   'لم يظهر أي تشغيل ولم أقدر أشغّل «» يدويًّا. تأكّد من تفعيل Actions على المستودع، ومن وجود الملف «» على الفرع main.': 'No run appeared and I could not start «1» manually. Check that Actions is enabled on the repository, and that the file «2» exists on the main branch.',
   'تعذّر تشغيل سير العمل «» يدويًّا (HTTP «»).': 'Could not start the workflow «1» manually (HTTP «2»).',
   'المستودع «» غير موجود على GitHub. كتبت على «»، وهو مستودع عملك الخاص الفعلي. صحّح الاسم في «المفاتيح» ليتوقف هذا التنبيه.': 'The repository «1» does not exist on GitHub. I wrote to «2», which is your real private work repository. Fix the name in Keys to stop this notice.',

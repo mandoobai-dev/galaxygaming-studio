@@ -234,6 +234,25 @@ class ProviderBusy extends ApiException {
   ProviderBusy(super.message, {super.raw, this.asked});
 }
 
+/// انتهت مهلة المزوّد دون رد — ليست رفضًا ولا خطأ إعداد، بل «لا يخدمنا
+/// الآن»: تُعامل كالمشغول، فينتقل القسم إلى المزوّد الاحتياطي التالي بدل
+/// أن يتوقف المشروع كله على TimeoutException خام لا يفهمه المستخدم.
+class ProviderTimeout extends ApiException {
+  /// المهلة التي انتهت.
+  final Duration limit;
+  ProviderTimeout(this.limit, {super.raw})
+      : super(tr(
+            'انتهت مهلة المزوّد بعد ${(limit.inMilliseconds / 1000).ceil()} ثانية دون رد — قد يكون مضغوطًا الآن.'));
+}
+
+/// هل هذا الفشل انتهاء مهلة؟ من نقلنا (ProviderTimeout) أو من أي طبقة
+/// تحتنا رمت TimeoutException خامًا قبل أن نحوّلها.
+bool isProviderTimeout(Object e) {
+  if (e is ProviderTimeout || e is TimeoutException) return true;
+  final m = e.toString().toLowerCase();
+  return m.contains('timeoutexception') || m.contains('timed out');
+}
+
 class ApiException implements Exception {
   final String message;
   ApiException(this.message, {this.raw = ''});
@@ -612,14 +631,29 @@ class RetryPolicy {
   /// هامش فوق مدة المزوّد — الحدود بالثانية، والطلب بيرجع قبلها بلحظة.
   final Duration grace;
 
+  /// مهلة طلب واحد كاملًا (لا لكل مرحلة اتصال): إن لم يردّ المزوّد خلالها
+  /// نعتبره مضغوطًا وننتقل للاحتياطي، بدل تعليق القسم دقيقتين لكل مرحلة.
+  final Duration attemptTimeout;
+
   const RetryPolicy({
     this.attempts = 4,
     this.maxWait = const Duration(seconds: 120),
     this.fallbackWait = const Duration(seconds: 20),
     this.grace = const Duration(milliseconds: 500),
+    this.attemptTimeout = const Duration(seconds: 90),
   });
 
   static const RetryPolicy standard = RetryPolicy();
+
+  /// نفس السياسة بسقوف لا تتجاوز ما بقي من ميزانية القسم الكلية.
+  RetryPolicy capped(Duration remaining) => RetryPolicy(
+        attempts: attempts,
+        maxWait: maxWait > remaining ? remaining : maxWait,
+        fallbackWait: fallbackWait,
+        grace: grace,
+        attemptTimeout:
+            attemptTimeout > remaining ? remaining : attemptTimeout,
+      );
 }
 
 Future<void> _waitReal(Duration d) => Future<void>.delayed(d);
@@ -772,7 +806,16 @@ Future<String> complete(
   final req = buildChatRequest(cfg, system, user, media: media);
   final waits = <Duration>[];
   for (var attempt = 1;; attempt++) {
-    final res = await t.post(req.url, req.headers, req.body);
+    final HttpResult res;
+    try {
+      // مهلة الطلب كله: النقل وحده كان يمهل كل مرحلة ١٢٠ ثانية، فطلب واحد
+      // صامت يعلّق القسم دقائق. هنا سقف واحد واضح، وبعده احتياطي لا توقف.
+      res = await t
+          .post(req.url, req.headers, req.body)
+          .timeout(policy.attemptTimeout);
+    } on TimeoutException catch (e) {
+      throw ProviderTimeout(policy.attemptTimeout, raw: '$e');
+    }
     // المزوّد هو من يعرف كم بقي — نأخذ رقمه من هيدرز رده، نجاحًا كان أو رفضًا.
     final announced = RateLimit.fromHeaders(res.headers);
     if (announced != null) rateLimitSink?.call(cfg.kind, announced);

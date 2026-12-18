@@ -112,7 +112,7 @@ const List<EndpointPreset> endpointPresets = [
 ];
 
 /// إعداد مزوّد واحد: المفتاح والموديل والعنوان.
-/// مزوّد احتياطي بصيغة OpenAI: يُجرَّب بعد 429 من المزوّد المضبوط فقط،
+/// مزوّد احتياطي بصيغة OpenAI: يُجرَّب بعد 429 أو انتهاء مهلة المضبوط،
 /// ولا يلمس أي مزوّد أو موديل مضبوط عند المستخدم.
 class FallbackProvider {
   final String name;
@@ -849,6 +849,7 @@ class StageRun {
     bool? demo,
     int? ms,
     int? passes,
+    String? fallbackBy,
   }) =>
       StageRun(
         deptId: deptId,
@@ -860,6 +861,7 @@ class StageRun {
         demo: demo ?? this.demo,
         ms: ms ?? this.ms,
         passes: passes ?? this.passes,
+        fallbackBy: fallbackBy ?? this.fallbackBy,
       );
 
   Map<String, dynamic> toJson() => {
@@ -872,6 +874,7 @@ class StageRun {
         'demo': demo,
         'ms': ms,
         'passes': passes,
+        'fallbackBy': fallbackBy,
       };
 
   factory StageRun.fromJson(Map<String, dynamic> j) => StageRun(
@@ -887,6 +890,7 @@ class StageRun {
         demo: (j['demo'] ?? false) as bool,
         passes: (j['passes'] ?? 1) as int,
         ms: (j['ms'] ?? 0) as int,
+        fallbackBy: (j['fallbackBy'] ?? '') as String,
       );
 }
 

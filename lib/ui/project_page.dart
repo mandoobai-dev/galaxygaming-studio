@@ -74,6 +74,9 @@ class _ProjectPageState extends State<ProjectPage>
   bool _stopRequested = false;
   int _callsThisRun = 0;
   String? _runningDept;
+
+  /// سطر تقدّم المحاولات لكل قسم جارٍ: من ننتظر، وإلى من انتقلنا ولماذا.
+  final Map<String, String> _stageProgress = {};
   Map<String, ChangeKind> _changes = {};
   final Map<String, TextEditingController> _dirCtrls = {};
   late final TextEditingController _styleCtrl =
@@ -844,6 +847,7 @@ class _ProjectPageState extends State<ProjectPage>
       _stopRequested = false;
       _callsThisRun = 0;
       _runningDept = only;
+      _stageProgress.clear();
       if (only == null) _changes = {};
     });
     // نثبّت مكان القسم الذي بدأ التشغيل: أثناء الجولة يتغيّر ارتفاع البطاقة
@@ -866,6 +870,9 @@ class _ProjectPageState extends State<ProjectPage>
     }, onCall: (kind, error) {
       if (error == null) _callsThisRun++;
       app.recordCall(kind, error: error);
+    }, onProgress: (deptId, message) {
+      if (!mounted) return;
+      setState(() => _stageProgress[deptId] = message);
     });
     await app.upsertProject(out);
     if (!mounted) return;
@@ -874,6 +881,7 @@ class _ProjectPageState extends State<ProjectPage>
       _p = out;
       _running = false;
       _runningDept = null;
+      _stageProgress.clear();
       _changes = {
         for (final s in out.stages)
           if (only == null || s.deptId == only)
@@ -1139,6 +1147,7 @@ class _ProjectPageState extends State<ProjectPage>
       _p = out;
       _running = false;
       _runningDept = null;
+      _stageProgress.clear();
       if (round != null) {
         _changes = {
           for (final e in round.before.entries)
@@ -1375,10 +1384,10 @@ class _ProjectPageState extends State<ProjectPage>
             ),
             const SizedBox(width: 6),
             Tooltip(
-              message: tr('الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته'),
+              message: tr('الاحتياط يعمل بعد 429 أو انتهاء مهلة مزوّدك، ولا يغيّر إعداداته'),
               child: Semantics(
                 button: true,
-                label: tr('الاحتياط يعمل بعد 429 من مزوّدك، ولا يغيّر إعداداته'),
+                label: tr('الاحتياط يعمل بعد 429 أو انتهاء مهلة مزوّدك، ولا يغيّر إعداداته'),
                 child: InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: _buildLocked ? null : _toggleFallback,
@@ -1624,6 +1633,7 @@ class _ProjectPageState extends State<ProjectPage>
                   ? providerShort(app.settings.providerFor(stage.deptId).kind)
                   : stage.providerName,
               change: _changes[stage.deptId],
+              progress: _stageProgress[stage.deptId] ?? '',
               directionCtrl: _dirCtrl(stage.deptId),
               busy: _running,
               onDirection: (t) {
@@ -1840,6 +1850,9 @@ class _StageCard extends StatefulWidget {
   final Department? dept;
   final String providerName;
   final ChangeKind? change;
+
+  /// سطر تقدّم المحاولات أثناء التشغيل — فارغ إذا لا شيء يُقال.
+  final String progress;
   final TextEditingController directionCtrl;
   final bool busy;
   final ValueChanged<String> onDirection;
@@ -1857,6 +1870,7 @@ class _StageCard extends StatefulWidget {
     required this.dept,
     required this.providerName,
     required this.change,
+    this.progress = '',
     required this.directionCtrl,
     required this.busy,
     required this.onDirection,
@@ -1886,6 +1900,7 @@ class _StageCardState extends State<_StageCard> {
   Department? get dept => widget.dept;
   String get providerName => widget.providerName;
   ChangeKind? get change => widget.change;
+  String get progress => widget.progress;
   TextEditingController get directionCtrl => widget.directionCtrl;
   bool get busy => widget.busy;
   ValueChanged<String> get onDirection => widget.onDirection;
@@ -2056,6 +2071,24 @@ class _StageCardState extends State<_StageCard> {
               ],
             ),
           ],
+          if (stage.status == StageStatus.running &&
+              progress.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: kAccent),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(progress,
+                    style: const TextStyle(
+                        fontSize: 12.5, color: kAccent, height: 1.6)),
+              ),
+            ]),
+          ],
           if (stage.status == StageStatus.failed) ...[
             const SizedBox(height: 10),
             Text(stage.error,
@@ -2101,7 +2134,10 @@ class _StageCardState extends State<_StageCard> {
                 child: OutlinedButton.icon(
                   onPressed: busy ? null : onRunAlone,
                   icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                  label: Text(tr('شغّل هذا القسم بمفرده'),
+                  label: Text(
+                      stage.status == StageStatus.failed
+                          ? tr('أعد تشغيل هذا القسم')
+                          : tr('شغّل هذا القسم بمفرده'),
                       style: TextStyle(fontSize: 12)),
                 ),
               ),

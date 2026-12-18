@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'flagship.dart';
 import 'kind.dart';
@@ -525,8 +526,13 @@ bool isRateLimited(Object e) {
       m.contains('بالدقيقة'); // l10n:content — مطابقة رسالة مزوّد
 }
 
-/// نداء قسم واحد مع سلسلة الاحتياط: المزوّد المضبوط أولًا، وبعد 429 فقط
-/// يُجرَّب كل مزوّد احتياطي جاهز بالترتيب. لا يتغيّر أي إعداد عند المستخدم.
+/// اسم المزوّد كما يراه المستخدم: اسمه الذي اختاره، وإلا نوعه.
+String providerDisplayName(ProviderConfig cfg) =>
+    cfg.label.trim().isNotEmpty ? cfg.label.trim() : providerLabel(cfg.kind);
+
+/// نداء قسم واحد مع سلسلة الاحتياط: المزوّد المضبوط أولًا، وعند 429 أو
+/// انتهاء المهلة أو موديل لا يُخدَم يُجرَّب كل مزوّد احتياطي جاهز بالترتيب
+/// (Groq أولًا إن كان مضبوطًا). لا يتغيّر أي إعداد عند المستخدم.
 Future<Completion> completeWithFallback(
   Transport transport,
   ProviderConfig primary,
@@ -537,6 +543,10 @@ Future<Completion> completeWithFallback(
   bool arabicContinue = true,
   Future<void> Function(Duration)? wait,
   void Function(ProviderKind kind, String? error)? onCall,
+
+  /// تقدّم المحاولات كما يظهر للمستخدم: من ننتظر، وإلى من انتقلنا ولماذا.
+  void Function(String message)? onProgress,
+
   /// سلسلة الاحتياط الجاهزة (من إعدادات التطبيق) — تُستعمل بدل سلسلة المشروع.
   List<FallbackProvider>? chain,
 }) =>
@@ -545,12 +555,15 @@ Future<Completion> completeWithFallback(
         arabicContinue: arabicContinue,
         wait: wait,
         onCall: onCall,
+        onProgress: onProgress,
         chain: chain ?? p.fallbackChain,
         on: p.fallbackOn);
 
 /// نفس المسار بلا مشروع: كل نداء موديل في التطبيق يمرّ من هنا — قسم، إصلاح
 /// مكان فارغ، ملاحظات مراجعة، تحليل فشل، مخطط — بسلسلة واحدة مرتّبة.
-/// 429 عند مزوّد واحد لا يوقف شيئًا ما دام في السلسلة مزوّد جاهز.
+/// 429 أو صمتٌ حتى انتهاء المهلة عند مزوّد واحد لا يوقف شيئًا ما دام في
+/// السلسلة مزوّد جاهز، والكل محكوم بميزانية زمنية: طلب واحد ٩٠ ثانية،
+/// والمزوّد الواحد (مع انتظاراته واستكمالاته) ١٥٠، والقسم كله ٣٠٠ كحد أقصى.
 Future<Completion> completeWithChain(
   Transport transport,
   ProviderConfig primary,
@@ -560,16 +573,51 @@ Future<Completion> completeWithChain(
   bool arabicContinue = true,
   Future<void> Function(Duration)? wait,
   void Function(ProviderKind kind, String? error)? onCall,
+  void Function(String message)? onProgress,
   required List<FallbackProvider> chain,
   bool on = true,
+  RetryPolicy policy = RetryPolicy.standard,
+
+  /// أطول ما يأخذه مزوّد واحد قبل الانتقال للتالي.
+  Duration providerTimeout = const Duration(seconds: 150),
+
+  /// أطول ما يأخذه النداء كله عبر السلسلة — بعده خطأ عربي واضح لا تعليق.
+  Duration totalTimeout = const Duration(seconds: 300),
 }) async {
+  final clock = Stopwatch()..start();
+  Duration remaining() => totalTimeout - clock.elapsed;
+
+  /// نداء مزوّد واحد داخل ميزانيته: ما بقي من الكل، وبسقف المزوّد الواحد.
+  Future<Completion> callOne(ProviderConfig cfg) async {
+    final left = remaining();
+    final budget = left < providerTimeout ? left : providerTimeout;
+    if (budget <= Duration.zero) {
+      throw ProviderTimeout(totalTimeout);
+    }
+    try {
+      return await completeLong(transport, cfg, system, user,
+              media: media,
+              arabicContinue: arabicContinue,
+              wait: wait,
+              policy: policy.capped(budget))
+          .timeout(budget);
+    } on TimeoutException catch (e) {
+      // انتهت ميزانية هذا المزوّد (انتظارات 429 أو استكمالات طويلة).
+      throw ProviderTimeout(budget, raw: '$e');
+    }
+  }
+
+  final primaryName = providerDisplayName(primary);
+  onProgress?.call(tr(
+      'المحاولة 1: ننتظر رد $primaryName (مهلة ${policy.attemptTimeout.inSeconds} ثانية)…'));
   try {
-    return await completeLong(transport, primary, system, user,
-        media: media, arabicContinue: arabicContinue, wait: wait);
+    return await callOne(primary);
   } catch (e) {
-    // 429 يعني «مضغوط الآن»، و410/5028/5035 تعني «لا يستطيع خدمة هذا الطلب».
-    // الاثنان ينتقلان إلى المزوّد التالي؛ أي خطأ آخر يبقى خطأه.
-    if (!isRateLimited(e) && !providerCannotServe(e)) rethrow;
+    // 429 يعني «مضغوط الآن»، وانتهاء المهلة يعني «صامت الآن»، و410/5028/5035
+    // تعني «لا يستطيع خدمة هذا الطلب». الثلاثة تنتقل إلى المزوّد التالي؛
+    // أي خطأ آخر (مفتاح خاطئ مثلًا) يبقى خطأه ولا يُخفى بتبديل المزوّد.
+    final timedOut = isProviderTimeout(e);
+    if (!timedOut && !isRateLimited(e) && !providerCannotServe(e)) rethrow;
     // لا نعيد المزوّد نفسه الذي فشل للتوّ: لو كان المضبوط هو Groq فلا فائدة
     // من محاولته مرة ثانية كأول احتياطي.
     final ready = on
@@ -584,29 +632,50 @@ Future<Completion> completeWithChain(
     final skipped = on
         ? chain.where((f) => !f.usable).map(unconfiguredNote).toList()
         : const <String>[];
-    // لا احتياط جاهز: إن كان السبب نقص مفتاح نقوله بالاسم، وإلا نُبقي الخطأ.
+    // لا احتياط جاهز: رسالة عربية تقول ما حدث والحل، لا خطأ خام.
     if (ready.isEmpty) {
+      final skippedLine = skipped.isEmpty
+          ? ''
+          : ' ' + tr('ولم يُجرَّب: ${skipped.join(' · ')}.');
+      if (timedOut) {
+        throw ApiException(tr(
+                'انتهت مهلة $primaryName دون رد، ولا يوجد مزوّد احتياطي جاهز للانتقال إليه. أعد تشغيل القسم بعد قليل، أو أضف مفتاح مزوّد آخر من شاشة المفاتيح.') +
+            skippedLine);
+      }
       if (skipped.isEmpty) rethrow;
       throw ApiException(tr(
               'لا يوجد مزوّد احتياطي جاهز: ${skipped.join(' · ')}. آخر خطأ من المزوّد المضبوط: $e'));
     }
-    final tried = <String>[providerLabel(primary.kind)];
+    final tried = <String>[primaryName];
     Object? last = e;
+    var prevName = primaryName;
+    var prevTimedOut = timedOut;
     for (final f in ready) {
+      // نفدت ميزانية القسم: نتوقف برسالة واضحة بدل بدء محاولة لا وقت لها.
+      if (remaining() <=
+          (totalTimeout > const Duration(seconds: 30)
+              ? const Duration(seconds: 5)
+              : Duration.zero)) break;
       tried.add(f.name);
+      onProgress?.call(prevTimedOut
+          ? tr('انتهت مهلة $prevName، فانتقلنا إلى ${f.name} (المحاولة ${tried.length})…')
+          : tr('لم ينجح $prevName، فانتقلنا إلى ${f.name} (المحاولة ${tried.length})…'));
       try {
-        final res = await completeLong(transport, f.toConfig(), system, user,
-            media: media, arabicContinue: arabicContinue, wait: wait);
+        final res = await callOne(f.toConfig());
         onCall?.call(ProviderKind.custom, null);
         return Completion(res.text, res.passes, res.complete,
             servedBy: f.name);
       } catch (e2) {
         last = e2;
+        prevName = f.name;
+        prevTimedOut = isProviderTimeout(e2);
+        // خطأ إعداد عند احتياطي (مفتاحه خاطئ) لا يمنع تجربة الذي بعده:
+        // السلسلة وُجدت لتنقذ القسم، وآخر خطأ يُسمّى في الرسالة النهائية.
       }
     }
     final skippedLine =
         skipped.isEmpty ? '' : ' ' + tr('ولم يُجرَّب: ${skipped.join(' · ')}.');
-    throw ApiException(tr('كل المزوّدين رفضوا الطلب: ${tried.join(' ← ')}. آخر خطأ: $last ' 'والحل: أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح، أو أعد المحاولة بعد قليل.') + skippedLine);
+    throw ApiException(tr('لم ينجح أي مزوّد: ${tried.join(' ← ')}. آخر خطأ: $last ' 'والحل: أعد تشغيل القسم بعد قليل، أو أضف مفتاح Cloudflare أو Z.AI من شاشة المفاتيح.') + skippedLine);
   }
 }
 
@@ -1573,6 +1642,10 @@ class StudioEngine {
     bool force = false,
     void Function(Project)? onUpdate,
     void Function(ProviderKind kind, String? error)? onCall,
+
+    /// تقدّم محاولات القسم الجاري (من ننتظر، وإلى من انتقلنا) للواجهة.
+    void Function(String deptId, String message)? onProgress,
+
     /// يُسأل قبل كل قسم: إذا رجّع true نتوقف قبل ما ينصرف أي طلب جديد.
     bool Function()? shouldStop,
   }) async {
@@ -1628,6 +1701,9 @@ class StudioEngine {
               media: media,
               wait: wait,
               arabicContinue: requestIsArabic(p),
+              onProgress: onProgress == null
+                  ? null
+                  : (m) => onProgress(dept.id, m),
               chain: settings.fallbackChain);
           if (!res.complete) {
             throw ApiException(tr(
