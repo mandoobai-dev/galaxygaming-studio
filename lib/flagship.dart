@@ -59,7 +59,8 @@ bool looksLikeFlagshipContent(String codeOutput) =>
 
 /// يقرأ JSON المحتوى من مخرج القسم (قد يحيط به كلام أو سياج كود) ويفحصه.
 /// أي نقص أو قيمة خارج المدى يرجع ملاحظات واضحة لإصلاحها، لا بناء مكسور.
-FlagshipParse parseFlagshipContent(String codeOutput, {bool arabic = true}) {
+FlagshipParse parseFlagshipContent(String codeOutput,
+    {bool arabic = true, String ideaHint = ''}) {
   final start = codeOutput.indexOf('{');
   final end = codeOutput.lastIndexOf('}');
   if (start < 0 || end <= start) {
@@ -98,7 +99,7 @@ FlagshipParse parseFlagshipContent(String codeOutput, {bool arabic = true}) {
           : 'The field "flagshipContent": true is missing.',
     ]);
   }
-  final materialized = materializeFlagshipContent(content, arabic: arabic);
+  final materialized = materializeFlagshipContent(content, arabic: arabic, ideaHint: ideaHint);
   return FlagshipParse(
       materialized, validateFlagshipContent(materialized, arabic: arabic));
 }
@@ -197,10 +198,10 @@ const List<String> flagshipHeroKinds = [
 
 /// يستنتج نوع البطل من حقل صريح أو من كلمات اسم البطل والعنوان، حتى
 /// يخرج القط قطاً والروبوت روبوتاً ولو لم يكتب النموذج النوع.
-String flagshipHeroKind(Map<String, dynamic> c) {
+String flagshipHeroKind(Map<String, dynamic> c, {String ideaHint = ''}) {
   final explicit = '${c['heroKind'] ?? ''}'.trim().toLowerCase();
   if (flagshipHeroKinds.contains(explicit)) return explicit;
-  final text = '${c['heroName']} ${c['title']}'.toLowerCase();
+  final text = '${c['heroName']} ${c['title']} $ideaHint'.toLowerCase();
   const hints = <String, List<String>>{
     'cat': ['قط', 'cat', 'kitten'],
     'robot': ['روبوت', 'آلي', 'robot', 'android'],
@@ -243,9 +244,64 @@ const Set<String> _exampleLevelNames = {
 /// لا رفض)، ويولّد هندسة المراحل إجرائياً من البذرة والصعوبة. أي هندسة
 /// كتبها النموذج (محتوى قديم قبل هذا التطوير) تُستبدل بهندسة مضمونة،
 /// وتبقى أسماء مراحله وتلميحاته — فمشروع قائم يكمل دون إعادة أقسامه.
+
+/// عدد مراحل صريح في فكرة المستخدم (سبع مراحل / 7 مراحل) يفوز على
+/// تخمين النموذج، حتى لا تُحصر لعبة طلب صاحبها سبع مراحل في ست.
+int? _ideaLevelCount(String idea) {
+  final t = idea.replaceAllMapped(
+      RegExp(r'[٠-٩]'), (m) => '${'٠١٢٣٤٥٦٧٨٩'.indexOf(m.group(0)!)}');
+  final digit = RegExp(r'(\d+)\s*(?:مراحل|مرحلة|levels?)').firstMatch(t);
+  if (digit != null) return int.parse(digit.group(1)!);
+  const words = {
+    'ثلاث': 3, 'أربع': 4, 'اربع': 4, 'خمس': 5, 'ست': 6,
+    'سبع': 7, 'ثمان': 8, 'تسع': 9, 'عشر': 10,
+  };
+  for (final e in words.entries) {
+    if (t.contains('${e.key} مراحل') || t.contains('${e.key}ة مراحل')) {
+      return e.value;
+    }
+  }
+  return null;
+}
+
+/// صعوبة صريحة في الفكرة تفوز على تخمين النموذج.
+int? _ideaDifficulty(String idea) {
+  if (idea.contains('فوق المتوسطة') || idea.contains('فوق المتوسط')) return 4;
+  if (idea.contains('صعبة جداً') || idea.contains('صعبة جدا')) return 5;
+  if (idea.contains('صعوبة صعبة') || idea.contains('صعب')) return 4;
+  if (idea.contains('متوسطة') || idea.contains('متوسط')) return 3;
+  if (idea.contains('سهلة') || idea.contains('سهل')) return 2;
+  return null;
+}
+
+bool _genericLevelName(String n) => RegExp(
+        r'^(المرحلة|مرحلة|level)\s*(\d+|الأولى|الثانية|الثالثة|الرابعة|الخامسة|السادسة|السابعة|الثامنة|التاسعة|العاشرة|one|two|three|four|five|six|seven|eight)?$',
+        caseSensitive: false)
+    .hasMatch(n.trim());
+
+/// أسماء مراحل من عالم الفكرة إن كتب النموذج أسماء عامة مرقمة، حتى
+/// تختلف اللعبة بأسمائها لا بألوانها فقط.
+List<String> _themedLevelNames(String title, int count, bool arabic) {
+  final words = title
+      .split(RegExp(r'\s+'))
+      .where((w) => w.length >= 3)
+      .toList();
+  final world = words.isEmpty ? title : words.last;
+  final hero = words.isEmpty ? title : words.first;
+  const ar = ['بداية', 'طريق', 'جسر', 'برج', 'ممر', 'قلب', 'بوابة', 'قمة'];
+  const en = ['Start', 'Road', 'Bridge', 'Tower', 'Passage', 'Heart', 'Gate', 'Peak'];
+  return [
+    for (var i = 0; i < count; i++)
+      arabic
+          ? '${ar[i % ar.length]} ${i.isEven ? world : hero}'
+          : '${en[i % en.length]} of ${i.isEven ? world : hero}'
+  ];
+}
+
 Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
-    {bool arabic = true}) {
-  final difficultyRaw = _num(c['difficulty']) ?? 2;
+    {bool arabic = true, String ideaHint = ''}) {
+  final difficultyRaw =
+      (_ideaDifficulty(ideaHint) ?? _num(c['difficulty']) ?? 2).toDouble();
   final difficulty = difficultyRaw.round().clamp(1, 5);
   const sounds = {'none', 'soft', 'arcade'};
   final colors = <String, dynamic>{};
@@ -264,9 +320,17 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
     names = const [];
   }
   final hints = _levelHints(c);
-  final countRaw =
-      _num(c['levelCount']) ?? (names.isNotEmpty ? names.length.toDouble() : 5);
+  final countRaw = (_ideaLevelCount(ideaHint) ??
+          _num(c['levelCount']) ??
+          (names.isNotEmpty ? names.length : 5))
+      .toDouble();
   final count = countRaw.round().clamp(1, 12);
+  if (names.isEmpty || names.every(_genericLevelName)) {
+    names = _themedLevelNames(
+        _clampText(c['title'], 40, arabic ? 'قفزة النجم' : 'Star Leap'),
+        count,
+        arabic);
+  }
   final seed = flagshipSeed(c);
   final copiedExample = colors.length == _examplePalette.length &&
       _examplePalette.entries
@@ -283,7 +347,7 @@ Map<String, dynamic> materializeFlagshipContent(Map<String, dynamic> c,
     'heroName': _clampText(c['heroName'], 24,
         arabic ? 'النجم الصغير' : 'Little Star'), // l10n:content
     'difficulty': difficulty,
-    'heroKind': flagshipHeroKind(c),
+    'heroKind': flagshipHeroKind(c, ideaHint: ideaHint),
     'soundPack': sounds.contains(c['soundPack']) ? c['soundPack'] : 'soft',
     if (colors.isNotEmpty) 'colors': colors,
     'seed': seed,
@@ -971,8 +1035,8 @@ String flagshipCodeInstruction({required bool arabicUi}) {
 قالب «قفزة النجم» مفعَّل لهذا المشروع — قاعدة صارمة:
 هذه لعبة منصات بلمسة واحدة، والاستوديو يبنيها من محرك قالب مختبر جاهز: البطل يجري وحده ويرتدّ عن الجدران، واللمسة للقفز (الإمساك المطوّل قفزة أعلى)، والهدف بوابة في نهاية المرحلة، مع عملات وأشواك ومناشير وحرّاس ونوابض وحفظ تقدم وشاشات رئيسية ولعب وإيقاف وفوز. لا تكتب أي كود Dart ولا محركاً ولا شاشات ولا إحداثيات مراحل — هندسة المراحل يولّدها المحرك إجرائياً من بذرة وصعوبة مضمونة قابلة للإنهاء. مهمتك كتابة هوية اللعبة فقط، والاستوديو يركّب اللعبة ويفحصها قبل البناء.
 أخرج كائن JSON واحداً فقط، بلا مقدمة وبلا تعليق وبلا بلوكات كود، بهذا الشكل بالضبط:
-{"flagshipContent":true,"title":"<اسم من الفكرة>","heroName":"<بطل الفكرة>","heroKind":"cat|robot|bird|knight|fox|rabbit|frog|star","difficulty":<1-5>,"levelCount":<4-6>,"soundPack":"soft","colors":{"skyTop":"#RRGGBB","skyBottom":"#RRGGBB","ground":"#RRGGBB","grass":"#RRGGBB","hero":"#RRGGBB","scarf":"#RRGGBB","coin":"#RRGGBB","enemy":"#RRGGBB","gate":"#RRGGBB"},"levelNames":["<اسم مرحلة من عالم الفكرة>"],"levelHints":["<تلميح قصير>"]}
-ممنوع نسخ أي اسم أو لون من أمثلة سابقة: كل قيمة من عالم هذه الفكرة وحدها، فاللعبة يجب أن تختلف مظهراً ومراحل عن أي لعبة أخرى. heroKind نوع البطل الذي سيُرسم فعلاً. المدىات: title من محرفين إلى ٤٠، heroName من محرفين إلى ٢٤، difficulty عدد صحيح ١–٥، levelCount من ٤ إلى ٦، soundPack واحدة من none/soft/arcade فقط، الألوان #RRGGBB من الحقول المعروضة فقط، levelNames اسم لكل مرحلة بعدد levelCount نفسه وكل اسم حتى ٤٠ محرفاً، وlevelHints تلميح قصير اختياري لكل مرحلة حتى ٩٠ محرفاً. $lang خذ الاسم والألوان والصعوبة وحزمة الصوت من مخرجات الأقسام التي قبلك إن وجدت، واجعل أسماء المراحل من عالم الفكرة وقصتها متدرجة حتى النهاية.''';
+{"flagshipContent":true,"title":"<اسم من الفكرة>","heroName":"<بطل الفكرة>","heroKind":"cat|robot|bird|knight|fox|rabbit|frog|star","difficulty":<1-5>,"levelCount":<4-8>,"soundPack":"soft","colors":{"skyTop":"#RRGGBB","skyBottom":"#RRGGBB","ground":"#RRGGBB","grass":"#RRGGBB","hero":"#RRGGBB","scarf":"#RRGGBB","coin":"#RRGGBB","enemy":"#RRGGBB","gate":"#RRGGBB"},"levelNames":["<اسم مرحلة من عالم الفكرة>"],"levelHints":["<تلميح قصير>"]}
+ممنوع نسخ أي اسم أو لون من أمثلة سابقة: كل قيمة من عالم هذه الفكرة وحدها، فاللعبة يجب أن تختلف مظهراً ومراحل عن أي لعبة أخرى. heroKind نوع البطل الذي سيُرسم فعلاً. المدىات: title من محرفين إلى ٤٠، heroName من محرفين إلى ٢٤، difficulty عدد صحيح ١–٥، levelCount من ٤ إلى ٨، soundPack واحدة من none/soft/arcade فقط، الألوان #RRGGBB من الحقول المعروضة فقط، levelNames اسم لكل مرحلة بعدد levelCount نفسه وكل اسم حتى ٤٠ محرفاً، وlevelHints تلميح قصير اختياري لكل مرحلة حتى ٩٠ محرفاً. $lang خذ الاسم والألوان والصعوبة وحزمة الصوت من مخرجات الأقسام التي قبلك إن وجدت، واجعل أسماء المراحل من عالم الفكرة وقصتها متدرجة حتى النهاية.''';
 }
 
 /// سطر القالب لبقية الأقسام: كل قسم يعبّئ خانته من المحتوى، لا يخترع
@@ -984,7 +1048,7 @@ String flagshipDeptNote(String deptId) {
   // l10n:content — مطالبة مزوّد، ليست نص واجهة
   final own = switch (deptId) {
     'design' =>
-      'خانتك: اسم اللعبة واسم البطل والصعوبة (١–٥) وعدد المراحل (٤–٦) وفكرة كل مرحلة وعنصرها الجديد.', // l10n:content
+      'خانتك: اسم اللعبة واسم البطل والصعوبة (١–٥) وعدد المراحل (٤–٨) وفكرة كل مرحلة وعنصرها الجديد.', // l10n:content
     'art' =>
       'خانتك: ألوان اللوحة التسعة بصيغة #RRGGBB (skyTop, skyBottom, ground, grass, hero, scarf, coin, enemy, gate) ووصف البطل والعالم بكلمات.', // l10n:content
     'audio' =>

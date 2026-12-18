@@ -1439,7 +1439,9 @@ BuildPlan planRepoFiles(String codeOutput, String slug,
       );
   if (flagshipProject || looksLikeFlagshipContent(codeOutput)) {
     final arabicUi = project?.arabicUi ?? true;
-    final parsed = parseFlagshipContent(codeOutput, arabic: arabicUi);
+    final parsed = parseFlagshipContent(codeOutput,
+        arabic: arabicUi,
+        ideaHint: project == null ? '' : '${project.title} ${project.idea}');
     if (!parsed.ok) {
       return BuildPlan(
         files: const {},

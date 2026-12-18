@@ -1789,6 +1789,7 @@ class _GamePainter extends CustomPainter {
     _drawHills(canvas, 0.25, 430, Palette.hillFar, 46);
     _drawHills(canvas, 0.5, 478, Palette.hillNear, 34);
     _drawMoon(canvas);
+    _drawWorldMotif(canvas);
 
     canvas.translate(-cameraX, cameraY);
 
@@ -2070,6 +2071,58 @@ class _GamePainter extends CustomPainter {
     canvas.restore();
   }
 
+
+  /// معلم خلفية من عالم الهوية: أبراج وهوائيات للروبوت، فنار للقط،
+  /// أشجار للثعلب/الأرنب/الضفدع، قلعة للفارس — فلا تتطابق العوالم.
+  void _drawWorldMotif(Canvas canvas) {
+    final Paint p = Paint()..color = Palette.hillFar.withOpacity(0.85);
+    final double base = 452;
+    switch (kDefaultContent.heroKind) {
+      case 'robot':
+        for (final double x in <double>[120, 620, 1020]) {
+          canvas.drawRect(Rect.fromLTWH(x, base - 150, 54, 150), p);
+          canvas.drawLine(Offset(x + 27, base - 150),
+              Offset(x + 27, base - 196), p..strokeWidth = 5);
+          canvas.drawCircle(Offset(x + 27, base - 202), 7,
+              Paint()..color = Palette.scarf);
+          for (var i = 0; i < 3; i++) {
+            canvas.drawRect(
+                Rect.fromLTWH(x + 12, base - 128 + i * 38, 30, 16),
+                Paint()..color = Palette.gate.withOpacity(0.8));
+          }
+        }
+      case 'cat':
+        final Path tower = Path()
+          ..moveTo(1010, base)
+          ..lineTo(1032, base - 190)
+          ..lineTo(1072, base - 190)
+          ..lineTo(1094, base)
+          ..close();
+        canvas.drawPath(tower, p);
+        canvas.drawRect(Rect.fromLTWH(1026, base - 222, 52, 34),
+            Paint()..color = Palette.gate);
+        canvas.drawCircle(Offset(1052, base - 205), 10,
+            Paint()..color = Palette.coin);
+      case 'knight':
+        canvas.drawRect(Rect.fromLTWH(980, base - 140, 130, 140), p);
+        for (final double x in <double>[980, 1024, 1068]) {
+          canvas.drawRect(Rect.fromLTWH(x, base - 168, 30, 32), p);
+        }
+      case 'fox':
+      case 'rabbit':
+      case 'frog':
+      case 'bird':
+        for (final double x in <double>[140, 560, 980]) {
+          canvas.drawRect(Rect.fromLTWH(x + 18, base - 70, 14, 70), p);
+          canvas.drawCircle(Offset(x + 25, base - 104), 44, p);
+          canvas.drawCircle(Offset(x - 6, base - 78), 30, p);
+          canvas.drawCircle(Offset(x + 56, base - 78), 30, p);
+        }
+      default:
+        break;
+    }
+  }
+
   void _drawHero(Canvas canvas, Offset pos, int dir) {
     final double sq = world.squash.clamp(-0.6, 0.8);
     final double w = GameWorld.heroW * (1 - sq * 0.28);
@@ -2123,18 +2176,71 @@ class _GamePainter extends CustomPainter {
           shoe);
     }
 
-    // جسم مستدير ذهبي مع بطن أفتح
-    canvas.drawOval(
-      Rect.fromCenter(center: center, width: w, height: h),
-      Paint()..color = Palette.hero,
-    );
-    canvas.drawOval(
-      Rect.fromCenter(
-          center: center + Offset(0, h * 0.18),
-          width: w * 0.62,
-          height: h * 0.52),
-      Paint()..color = Palette.gate,
-    );
+    // جسم البطل يختلف شكله بنوعه فعلاً: روبوت معدني مستطيل، قط/ثعلب
+    // بيضاوي، ضفدع عريض، أرنب طويل، فارس درع، طائر انسيابي، نجم مستدير.
+    final Paint bodyPaint = Paint()..color = Palette.hero;
+    switch (kDefaultContent.heroKind) {
+      case 'robot':
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: center, width: w * 0.92, height: h),
+            const Radius.circular(10),
+          ),
+          bodyPaint,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+                center: center + Offset(0, h * 0.22),
+                width: w * 0.56,
+                height: h * 0.34),
+            const Radius.circular(6),
+          ),
+          Paint()..color = Palette.scarf,
+        );
+      case 'frog':
+        canvas.drawOval(
+          Rect.fromCenter(center: center, width: w * 1.18, height: h * 0.82),
+          bodyPaint,
+        );
+      case 'rabbit':
+        canvas.drawOval(
+          Rect.fromCenter(center: center, width: w * 0.82, height: h * 1.05),
+          bodyPaint,
+        );
+      case 'knight':
+        final Path shield = Path()
+          ..moveTo(center.dx - w * 0.46, center.dy - h * 0.42)
+          ..lineTo(center.dx + w * 0.46, center.dy - h * 0.42)
+          ..lineTo(center.dx + w * 0.46, center.dy + h * 0.1)
+          ..quadraticBezierTo(center.dx + w * 0.4, center.dy + h * 0.42,
+              center.dx, center.dy + h * 0.52)
+          ..quadraticBezierTo(center.dx - w * 0.4, center.dy + h * 0.42,
+              center.dx - w * 0.46, center.dy + h * 0.1)
+          ..close();
+        canvas.drawPath(shield, bodyPaint);
+      case 'bird':
+        canvas.save();
+        canvas.translate(center.dx, center.dy);
+        canvas.rotate(dir * -0.18);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset.zero, width: w * 1.12, height: h * 0.84),
+          bodyPaint,
+        );
+        canvas.restore();
+      default:
+        canvas.drawOval(
+          Rect.fromCenter(center: center, width: w, height: h),
+          bodyPaint,
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+              center: center + Offset(0, h * 0.18),
+              width: w * 0.62,
+              height: h * 0.52),
+          Paint()..color = Palette.gate,
+        );
+    }
     // ملامح نوع البطل: الشكل يتبع هوية اللعبة لا اسمها فقط.
     final Paint kindPaint = Paint()..color = Palette.heroShade;
     switch (kDefaultContent.heroKind) {

@@ -333,5 +333,30 @@ void main() {
       expect(instruction, isNot(contains('#1B2A5E')));
       expect(instruction, contains('heroKind'));
     });
+    test('موديل ضعيف: الفكرة تنقذ البطل والعدد والصعوبة والأسماء', () {
+      final weak = {
+        'flagshipContent': true,
+        'title': 'ساعي البريد الفضائي',
+        'heroName': 'ساعي البريد',
+        'difficulty': 3,
+        'levelCount': 6,
+        'soundPack': 'soft',
+        'levelNames': ['المرحلة الأولى', 'المرحلة الثانية', 'المرحلة الثالثة',
+            'المرحلة الرابعة', 'المرحلة الخامسة', 'المرحلة السادسة'],
+      };
+      final m = materializeFlagshipContent(weak,
+          ideaHint:
+              'لعبة منصات: روبوت صغير في محطة فضائية، سبع مراحل، صعوبة فوق المتوسطة');
+      expect(m['heroKind'], 'robot');
+      expect(m['difficulty'], 4);
+      expect((m['levels'] as List).length, 7);
+      final names = [for (final l in m['levels'] as List) (l as Map)['name']];
+      expect(names, isNot(contains('المرحلة الأولى')));
+      final main = renderFlagshipFiles(m, arabicUi: true)['lib/main.dart']!;
+      expect(main, contains('heroKind: "robot"'));
+      expect(main, contains('_drawWorldMotif'));
+      expect(validateFlagshipContent(m), isEmpty);
+    });
+
   });
 }
