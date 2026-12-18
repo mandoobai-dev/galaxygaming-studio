@@ -1479,6 +1479,10 @@ class StudioEngine {
     void Function(ProviderKind kind, String? error)? onCall,
     /// لقطات الشاشة الحقيقية من آخر بناء — الجودة تكتب ملاحظاتها من الصورة.
     List<MediaPart> shots = const [],
+
+    /// يُسأل قبل طلب الملاحظات وقبل كل قسم: الوقف حقيقي، لا يُصرف
+    /// طلب جديد بعده. الطلب الجاري نفسه لا يُلغى.
+    bool Function()? shouldStop,
   }) async {
     var p = project;
     final before = {for (final s in p.stages) s.deptId: s.output};
@@ -1490,7 +1494,9 @@ class StudioEngine {
     final seesShots = configReadsImages(qCfg);
     final shotMedia = seesShots ? shots.take(3).toList() : const <MediaPart>[];
     String notesText;
-    if (qCfg.ready) {
+    if (shouldStop != null && shouldStop()) {
+      notesText = '';
+    } else if (qCfg.ready) {
       try {
         final notesRes = await completeWithChain(
             transport,
@@ -1512,6 +1518,8 @@ class StudioEngine {
     final notes = parseDeptNotes(notesText);
 
     for (final base in departments) {
+      // الوقف بين الأقسام: ما نبدأ تعديل قسم جديد بعد ضغط «وقف».
+      if (shouldStop != null && shouldStop()) break;
       final dept = departmentFor(p.type, base.id) ?? base;
       if (dept.id == 'quality') continue;
       final own = notes[dept.id] ?? '';

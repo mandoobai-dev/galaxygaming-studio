@@ -78,6 +78,20 @@ TextDirection directionOf(String s) {
 String bilingual(String ar) => '${tr(ar)}\n$ar';
 
 const Map<String, String> enStrings = {
+  'إلغاء الاعتماد': 'Remove approval',
+  'ابنِ فقط': 'Build only',
+  'نُسخ الرابط': 'Link copied',
+  'نُسخ السجل': 'Log copied',
+  'ما زال يبني': 'Still building',
+  'ناقص': 'Incomplete',
+  'توقّف التشغيل بطلبك، فلم يبدأ البناء.': 'The run stopped at your request, so the build did not start.',
+  'توقّف قسم، فلم يبدأ البناء على مخرج قديم. أصلح السبب ثم أعد التشغيل، أو اضغط «ابنِ فقط» إن أردت بناء الكود الحالي كما هو.': 'A department stopped, so the build did not start on old output. Fix the cause and run again, or press "Build only" to build the current code as it is.',
+  'يبني الكود الحالي على GitHub دون إعادة تشغيل الأقسام — بلا طلبات مزوّد.': 'Builds the current code on GitHub without re-running the departments — no provider calls.',
+  'التشغيل جارٍ — اضغط «وقف» أولًا إن أردت المغادرة بعد القسم الحالي.': 'A run is in progress — press "Stop" first if you want to leave after the current department.',
+  'يوجد مخطط معتمد. إعادة التوليد تستبدله بمخطط جديد غير معتمد. هل تتابع؟': 'An approved blueprint exists. Regenerating replaces it with a new, unapproved blueprint. Continue?',
+  'تُمسح مخرجات الأقسام الخمسة ويبدأ المشروع من جديد. تبقى الفكرة والمخطط والنسخ المحفوظة.': 'The output of all five departments is erased and the project starts over. The idea, blueprint and saved versions stay.',
+  'مثال: معرّف حسابك في Cloudflare': 'Example: your Cloudflare account ID',
+  'مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائمًا. إن تركته فارغًا اشتُق من مستودع الكود الذي أدخلته: owner/repo-work. وإن تعذّر الوصول إليه أو إنشاءه، يتوقف ويقول السبب والاسم الصحيح على الشاشة.': 'Your projects and games are written here only, and this repository is always private. Leave it empty and it is derived from the code repository you entered: owner/repo-work. If the app cannot reach it or create it, it stops and says the reason and the correct name on screen.',
   'بيانات محفوظة تحتاج انتباهك': 'Saved data needs your attention',
   'فهمت': 'Got it',
   'وُجدت إعدادات تالفة فعُزلت نسخة منها على الهاتف ولم تُمحَ. راجع مفاتيحك في «المفاتيح» وأعد إدخال ما نقص.': 'Damaged settings were found, so a copy was set aside on this phone instead of being erased. Check your keys under Keys and re-enter anything missing.',
@@ -816,6 +830,10 @@ const Map<String, String> enStrings = {
 };
 
 const Map<String, String> enPatterns = {
+  'تعذّر تحليل الفشل: «»': 'Could not analyze the failure: «1»',
+  'توقّف التشغيل: «»': 'The run stopped: «1»',
+  'توقّفت المراجعة: «»': 'The review stopped: «1»',
+  'تعذّر اقتراح المخطط: «»': 'Could not suggest a blueprint: «1»',
   'انتهت مهلة المزوّد بعد «» ثانية دون رد — قد يكون مضغوطًا الآن.': 'The provider timed out after «1» seconds with no reply — it may be overloaded right now.',
   'المحاولة 1: ننتظر رد «» (مهلة «» ثانية)…': 'Attempt 1: waiting for «1» to reply (timeout «2» seconds)…',
   'انتهت مهلة «»، فانتقلنا إلى «» (المحاولة «»)…': '«1» timed out, so we switched to «2» (attempt «3»)…',

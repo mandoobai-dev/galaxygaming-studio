@@ -53,6 +53,17 @@ class VoiceInput {
   }
 }
 
+/// يدمج كلامًا مُملًى جديدًا مع النص الموجود قبل بدء الاستماع:
+/// المايك يُكمل ما كتبه المستخدم، لا يمسحه. النتائج الجزئية تستبدل
+/// الجزء المُملًى وحده لأن [base] ثابت منذ بدء الاستماع.
+String mergeDictation(String base, String spoken) {
+  final b = base.trimRight();
+  final s = spoken.trim();
+  if (s.isEmpty) return base;
+  if (b.isEmpty) return s;
+  return '$b $s';
+}
+
 /// كلام من الجهاز — بيقرو الجواب، وبيمنع قراءة الكود.
 class VoiceOutput {
   final FlutterTts _tts = FlutterTts();

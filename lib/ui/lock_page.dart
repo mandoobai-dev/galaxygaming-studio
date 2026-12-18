@@ -22,6 +22,10 @@ class _LockPageState extends State<LockPage> {
   bool _busy = false;
   bool _bioTried = false;
 
+  /// البصمة مفعّلة في الإعدادات؟ الزر نفسه لا يظهر إن كانت مطفأة —
+  /// إطفاؤها يعني لا بصمة، لا زرًّا يعمل رغم الإطفاء.
+  bool _bioEnabled = false;
+
   @override
   void initState() {
     super.initState();
@@ -32,11 +36,14 @@ class _LockPageState extends State<LockPage> {
     if (_bioTried) return;
     _bioTried = true;
     final wanted = await widget.store.biometricEnabled();
+    if (!mounted) return;
+    setState(() => _bioEnabled = wanted);
     if (!wanted) return;
     await _biometric();
   }
 
   Future<void> _biometric() async {
+    if (!_bioEnabled) return;
     final auth = LocalAuthentication();
     try {
       final ok = await auth.authenticate(
@@ -140,12 +147,15 @@ class _LockPageState extends State<LockPage> {
                           style: const TextStyle(fontSize: 11.5, color: kRed)),
                 ),
                 _Keypad(onDigit: _press, onBack: _back, enabled: !_busy),
-                const SizedBox(height: 10),
-                TextButton.icon(
-                  onPressed: _busy ? null : _biometric,
-                  icon: const Icon(Icons.fingerprint_rounded, size: 18),
-                  label: Text(tr('البصمة'), style: TextStyle(fontSize: 12.5)),
-                ),
+                if (_bioEnabled) ...[
+                  const SizedBox(height: 10),
+                  TextButton.icon(
+                    onPressed: _busy ? null : _biometric,
+                    icon: const Icon(Icons.fingerprint_rounded, size: 18),
+                    label:
+                        Text(tr('البصمة'), style: TextStyle(fontSize: 12.5)),
+                  ),
+                ],
               ],
             ),
           ),

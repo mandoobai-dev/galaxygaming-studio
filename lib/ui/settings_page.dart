@@ -73,9 +73,9 @@ class _SettingsPageState extends State<SettingsPage> {
     }
     _assign = Map<String, ProviderKind>.from(s.assignment);
     _ghToken.text = s.github.token;
-    _ghRepo.text = s.github.repo.isEmpty
-        ? 'mandoobai-dev/galaxygaming-studio'
-        : s.github.repo;
+    // لا مستودع مطوّر مكتوب افتراضيًا: خانة كل مستخدم تبدأ فارغة
+    // أو بما حفظه هو.
+    _ghRepo.text = s.github.repo;
     _ghWork.text = s.github.workRepo;
     _cfToken.text = s.cfToken;
     _cfAccount.text = s.cfAccount;
@@ -254,7 +254,7 @@ class _SettingsPageState extends State<SettingsPage> {
       }
       _assign = Map<String, ProviderKind>.from(s.assignment);
       _ghToken.text = s.github.token;
-      _ghRepo.text = s.github.repo.isEmpty ? 'mandoobai-dev/galaxygaming-studio' : s.github.repo;
+      _ghRepo.text = s.github.repo;
       _ghWork.text = s.github.workRepo;
       _cfToken.text = s.cfToken; _cfAccount.text = s.cfAccount; _zaiKey.text = s.zaiKey;
       _ghPrivate = s.github.privateRepo;
@@ -519,6 +519,8 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   /// إضافة موديل: اسم، عنوان، مفتاح، معرّف الموديل.
+  /// التحقق داخل الحوار نفسه: خطأ التحقق يُظهر السبب ويُبقي الحوار
+  /// مفتوحًا بمدخلاته، لا يُغلقه ويمسح ما كتبه المستخدم.
   Future<void> _addCustom() async {
     final name = TextEditingController();
     final base = TextEditingController(text: 'https://');
@@ -527,90 +529,85 @@ class _SettingsPageState extends State<SettingsPage> {
     var vision = false;
     var assignToCode = false;
     var hint = '';
+    var error = '';
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: kCard,
-        title: Text(tr('أضف موديلًا')),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              StatefulBuilder(
-                builder: (sctx, setLocal) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: kCard,
+          title: Text(tr('أضف موديلًا')),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final p in endpointPresets)
-                          ActionChip(
-                            label: Text(p.name,
-                                style: const TextStyle(fontSize: 12)),
-                            onPressed: () {
-                              name.text = p.name;
-                              base.text = p.baseUrl;
-                              model.text = p.model;
-                              if (p.vision) vision = true;
-                              setLocal(() => hint = p.hint);
-                            },
-                          ),
-                      ],
-                    ),
-                    if (hint.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: kAmber.withValues(alpha: 0.10),
-                          borderRadius: BorderRadius.circular(8),
-                          border:
-                              Border.all(color: kAmber.withValues(alpha: 0.35)),
-                        ),
-                        child: Text(
-                          tr(hint),
-                          style: const TextStyle(
-                              fontSize: 11, color: kAmber, height: 1.5),
-                        ),
+                    for (final p in endpointPresets)
+                      ActionChip(
+                        label:
+                            Text(p.name, style: const TextStyle(fontSize: 12)),
+                        onPressed: () => setLocal(() {
+                          name.text = p.name;
+                          base.text = p.baseUrl;
+                          model.text = p.model;
+                          if (p.vision) vision = true;
+                          hint = p.hint;
+                          error = '';
+                        }),
                       ),
-                    ],
                   ],
                 ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: name,
-                decoration: InputDecoration(
-                    labelText: tr('الاسم الظاهر'),
-                    floatingLabelBehavior: FloatingLabelBehavior.always),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: base,
-                decoration: InputDecoration(
-                    labelText: tr('العنوان (Base URL)'),
-                    hintText: 'https://api.example.com/v1',
-                    floatingLabelBehavior: FloatingLabelBehavior.always),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: key,
-                obscureText: true,
-                decoration: InputDecoration(
-                    labelText: tr('المفتاح'), isDense: true),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: model,
-                decoration: InputDecoration(
-                    labelText: tr('معرّف الموديل'),
-                    hintText: tr('مثال: gpt-4o-mini'),
-                    floatingLabelBehavior: FloatingLabelBehavior.always),
-              ),
-              const SizedBox(height: 6),
-              StatefulBuilder(
-                builder: (sctx, setLocal) => SwitchListTile(
+                if (hint.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: kAmber.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: kAmber.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      tr(hint),
+                      style: const TextStyle(
+                          fontSize: 11, color: kAmber, height: 1.5),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                TextField(
+                  controller: name,
+                  decoration: InputDecoration(
+                      labelText: tr('الاسم الظاهر'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: base,
+                  decoration: InputDecoration(
+                      labelText: tr('العنوان (Base URL)'),
+                      hintText: 'https://api.example.com/v1',
+                      floatingLabelBehavior: FloatingLabelBehavior.always),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: key,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                      labelText: tr('المفتاح'), isDense: true),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: model,
+                  decoration: InputDecoration(
+                      labelText: tr('معرّف الموديل'),
+                      hintText: tr('مثال: gpt-4o-mini'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always),
+                ),
+                const SizedBox(height: 6),
+                SwitchListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   value: vision,
@@ -622,9 +619,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: const TextStyle(fontSize: 10.5, color: kDim),
                   ),
                 ),
-              ),
-              StatefulBuilder(
-                builder: (sctx, setLocal) => SwitchListTile(
+                SwitchListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   value: assignToCode,
@@ -636,32 +631,37 @@ class _SettingsPageState extends State<SettingsPage> {
                     style: const TextStyle(fontSize: 10.5, color: kDim),
                   ),
                 ),
-              ),
-            ],
+                if (error.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(error,
+                      style: const TextStyle(fontSize: 12, color: kRed, height: 1.5)),
+                ],
+              ],
+            ),
           ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('إلغاء'))),
+            FilledButton(
+                onPressed: () {
+                  if (name.text.trim().isEmpty || model.text.trim().isEmpty) {
+                    setLocal(() => error = tr('الاسم ومعرّف الموديل مطلوبان.'));
+                    return;
+                  }
+                  final problem = baseUrlProblem(base.text);
+                  if (problem != null) {
+                    setLocal(() => error = problem);
+                    return;
+                  }
+                  Navigator.pop(ctx, true);
+                },
+                child: Text(tr('أضف'))),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(tr('إلغاء'))),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tr('أضف'))),
-        ],
       ),
     );
     if (ok != true) return;
-    if (name.text.trim().isEmpty || model.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(tr('الاسم ومعرّف الموديل مطلوبان.'))));
-      return;
-    }
-    final baseProblem = baseUrlProblem(base.text);
-    if (baseProblem != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(baseProblem)));
-      return;
-    }
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     setState(() {
       _customs = [
@@ -919,7 +919,11 @@ class _SettingsPageState extends State<SettingsPage> {
                     if (v.startsWith('custom:')) {
                       _customAssign[d.id] = v.substring(7);
                     } else if (v == 'default') {
+                      // استرجاع الافتراضي فعلًا: لا موديل مخصص، ولا
+                      // مزوّد مغيَّر، ولا موديل قسم مغيَّر.
                       _customAssign.remove(d.id);
+                      _assign.remove(d.id);
+                      _deptModel.remove(d.id);
                     } else {
                       _customAssign.remove(d.id);
                       _assign[d.id] = ProviderKind.values
@@ -941,7 +945,10 @@ class _SettingsPageState extends State<SettingsPage> {
                             style:
                                 const TextStyle(fontSize: 12.5, color: kAccent)),
                       ),
-                    if (_customAssign.containsKey(d.id))
+                    if (_customAssign.containsKey(d.id) ||
+                        (_assign[d.id] != null &&
+                            _assign[d.id] != d.defaultProvider) ||
+                        _deptModel.containsKey(d.id))
                       PopupMenuItem(
                         value: 'default',
                         child: Text(tr('استرجاع الافتراضي'),
@@ -1013,7 +1020,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                     labelText: tr('Account ID (أو الصق العنوان كاملًا)'),
-                    hintText: 'e46b46f17567cfcdf40a8cf90d07e523'),
+                    hintText: tr('مثال: معرّف حسابك في Cloudflare')),
               ),
             ],
           ),
@@ -1525,7 +1532,7 @@ class _GitHubCard extends StatelessWidget {
           ),
           Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text(tr('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائمًا. الافتراضي: $defaultWorkRepo. وإن تعذّر الوصول إليه أو إنشاءه، يتوقف ويقول السبب والاسم الصحيح على الشاشة.'),
+            child: Text(tr('مشاريعك وألعابك تُكتب هنا فقط، وهذا المستودع خاص دائمًا. إن تركته فارغًا اشتُق من مستودع الكود الذي أدخلته: owner/repo-work. وإن تعذّر الوصول إليه أو إنشاءه، يتوقف ويقول السبب والاسم الصحيح على الشاشة.'),
               style: TextStyle(fontSize: 11, color: kDim, height: 1.5),
             ),
           ),

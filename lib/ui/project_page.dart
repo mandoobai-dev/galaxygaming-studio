@@ -206,13 +206,18 @@ class _ProjectPageState extends State<ProjectPage>
       _analysing = true;
       _diagnosis = '';
     });
-    final text = await StudioEngine(IoTransport())
-        .analyseFailure(_buildLog, app.settings);
-    if (!mounted) return;
-    setState(() {
-      _analysing = false;
-      _diagnosis = text;
-    });
+    try {
+      final text = await StudioEngine(IoTransport())
+          .analyseFailure(_buildLog, app.settings);
+      if (!mounted) return;
+      setState(() => _diagnosis = text);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _diagnosis =
+          tr('تعذّر تحليل الفشل: ${redactSecrets('$e', secrets: app.settings.allSecrets)}'));
+    } finally {
+      if (mounted) setState(() => _analysing = false);
+    }
   }
 
   /// يحط التشخيص بتوجيه قسم البرمجة، حتى تُصلحه إعادة البناء القادمة.
@@ -222,6 +227,7 @@ class _ProjectPageState extends State<ProjectPage>
         // l10n:content
         'code', '${_p.directionFor('code')}\n\nصلّح هذا: ${_diagnosis.trim()}');
     setState(() => _p = next);
+    _syncControllers();
     _persist();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(tr('أُضيف التشخيص إلى توجيه قسم البرمجة.'))));
@@ -772,9 +778,11 @@ class _ProjectPageState extends State<ProjectPage>
       return;
     }
     if (!mounted) return;
+    // مهلة الانتظار ليست فشلًا ولا قفلًا أبديًا: البناء قد يكمل على
+    // GitHub، والشاشة تُفتح من جديد ليتحقق هو أو يعيد المحاولة.
     setState(() {
       _buildBusy = false;
-      _buildPhase = 'building';
+      _buildPhase = 'timeout';
       _buildMsg = tr('ما زال يبني بعد ١٢ دقيقة. افتح التشغيل على GitHub وانظر أين توقّف.');
     });
   }
@@ -793,6 +801,37 @@ class _ProjectPageState extends State<ProjectPage>
 
   TextEditingController _dirCtrl(String deptId) => _dirCtrls.putIfAbsent(
       deptId, () => TextEditingController(text: _p.directionFor(deptId)));
+
+  /// يزامن حقول التوجيه والأسلوب مع المشروع الحالي بعد استرجاع أو
+  /// تصفير أو تشخيص أو عودة من شاشة أخرى، فلا يعرض الحقل نصًّا قديمًا
+  /// يطغى على الأحدث عند أول حفظ.
+  void _syncControllers() {
+    for (final e in _dirCtrls.entries) {
+      final want = _p.directionFor(e.key);
+      if (e.value.text != want) e.value.text = want;
+    }
+    if (_styleCtrl.text != _p.styleSheet) _styleCtrl.text = _p.styleSheet;
+  }
+
+  /// أحدث نسخة محفوظة من هذا المشروع — الشاشات تحمل نسخًا، والأحدث
+  /// في الحالة العامة هو المرجع عند العودة من شاشة أخرى.
+  void _reloadLatest() {
+    if (!mounted) return;
+    final app = AppScope.of(context);
+    for (final p in app.projects) {
+      if (p.id == _p.id) {
+        setState(() => _p = p);
+        _syncControllers();
+        return;
+      }
+    }
+  }
+
+  Future<void> _openRunCenter() async {
+    await Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => RunCenterPage(project: _p)));
+    _reloadLatest();
+  }
 
   /// تشغيل: كل الأقسام من البداية (force)، أو قسم واحد بس.
   Future<void> _run({String? only, bool force = false}) async {
@@ -861,34 +900,47 @@ class _ProjectPageState extends State<ProjectPage>
     }
 
     final engine = StudioEngine(IoTransport());
-    final out = await engine.run(_p, app.settings, only: only, force: force,
-        shouldStop: () => _stopRequested,
-        onUpdate: (p) {
-      if (!mounted) return;
-      setState(() => _p = p);
-      WidgetsBinding.instance.addPostFrameCallback((_) => keepViewport());
-    }, onCall: (kind, error) {
-      if (error == null) _callsThisRun++;
-      app.recordCall(kind, error: error);
-    }, onProgress: (deptId, message) {
-      if (!mounted) return;
-      setState(() => _stageProgress[deptId] = message);
-    });
-    await app.upsertProject(out);
-    if (!mounted) return;
-    final stopped = _stopRequested;
-    setState(() {
-      _p = out;
-      _running = false;
-      _runningDept = null;
-      _stageProgress.clear();
-      _changes = {
-        for (final s in out.stages)
-          if (only == null || s.deptId == only)
-            s.deptId: changeBetween(before[s.deptId] ?? '', s.output),
-      };
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => keepViewport());
+    var out = _p;
+    try {
+      out = await engine.run(_p, app.settings, only: only, force: force,
+          shouldStop: () => _stopRequested,
+          onUpdate: (p) {
+        out = p;
+        if (!mounted) return;
+        setState(() => _p = p);
+        WidgetsBinding.instance.addPostFrameCallback((_) => keepViewport());
+      }, onCall: (kind, error) {
+        if (error == null) _callsThisRun++;
+        app.recordCall(kind, error: error);
+      }, onProgress: (deptId, message) {
+        if (!mounted) return;
+        setState(() => _stageProgress[deptId] = message);
+      });
+    } catch (e) {
+      // استثناء أثناء التشغيل لا يترك الشاشة «جارية» للأبد.
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'توقّف التشغيل: ${redactSecrets('$e', secrets: app.settings.allSecrets)}'))));
+      }
+    } finally {
+      await app.upsertProject(out);
+      if (mounted) {
+        setState(() {
+          _p = out;
+          _running = false;
+          _runningDept = null;
+          _stageProgress.clear();
+          _changes = {
+            for (final s in out.stages)
+              if (only == null || s.deptId == only)
+                s.deptId: changeBetween(before[s.deptId] ?? '', s.output),
+          };
+        });
+        _syncControllers();
+        WidgetsBinding.instance.addPostFrameCallback((_) => keepViewport());
+      }
+    }
   }
 
   /// يرفع ملفات من الجوال لقسم معيّن (أو 'shared' للمشترك).
@@ -1123,38 +1175,54 @@ class _ProjectPageState extends State<ProjectPage>
     if (_running) return;
     setState(() {
       _running = true;
+      _stopRequested = false;
       _runningDept = 'quality';
       _changes = {};
     });
-    // الجودة تكتب من الصورة: نجيب لقطات آخر بناء قبل ما نبدأ.
-    var shots = _shotMedia;
-    if (shots.isEmpty) shots = await _fetchShots();
-    if (!mounted) return;
-    setState(() {
-      _shotMedia = shots;
-      _shotCount = shots.length;
-    });
-    final engine = StudioEngine(IoTransport());
-    final out = await engine.runReview(_p, app.settings, shots: shots, onUpdate: (p) {
-      if (mounted) setState(() => _p = p);
-    }, onCall: (kind, error) {
-      app.recordCall(kind, error: error);
-    });
-    await app.upsertProject(out);
-    if (!mounted) return;
-    final round = out.reviews.isEmpty ? null : out.reviews.last;
-    setState(() {
-      _p = out;
-      _running = false;
-      _runningDept = null;
-      _stageProgress.clear();
-      if (round != null) {
-        _changes = {
-          for (final e in round.before.entries)
-            e.key: changeBetween(e.value, round.after[e.key] ?? ''),
-        };
+    var out = _p;
+    try {
+      // الجودة تكتب من الصورة: نجيب لقطات آخر بناء قبل ما نبدأ.
+      var shots = _shotMedia;
+      if (shots.isEmpty) shots = await _fetchShots();
+      if (!mounted) return;
+      setState(() {
+        _shotMedia = shots;
+        _shotCount = shots.length;
+      });
+      final engine = StudioEngine(IoTransport());
+      out = await engine.runReview(_p, app.settings,
+          shots: shots,
+          shouldStop: () => _stopRequested, onUpdate: (p) {
+        out = p;
+        if (mounted) setState(() => _p = p);
+      }, onCall: (kind, error) {
+        app.recordCall(kind, error: error);
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'توقّفت المراجعة: ${redactSecrets('$e', secrets: app.settings.allSecrets)}'))));
       }
-    });
+    } finally {
+      await app.upsertProject(out);
+      if (mounted) {
+        final round = out.reviews.isEmpty ? null : out.reviews.last;
+        setState(() {
+          _p = out;
+          _running = false;
+          _runningDept = null;
+          _stageProgress.clear();
+          if (round != null) {
+            _changes = {
+              for (final e in round.before.entries)
+                e.key: changeBetween(e.value, round.after[e.key] ?? ''),
+            };
+          }
+        });
+        _syncControllers();
+      }
+    }
   }
 
   /// يحفظ المشروع (بياناته كاملة) بمستودعه: projects/<slug>.json
@@ -1208,24 +1276,57 @@ class _ProjectPageState extends State<ProjectPage>
 
   /// يقترح مخططًا بنداء واحد صغير، ويحفظه بلا اعتماد.
   Future<void> _suggestBlueprint() async {
+    if (_blueprintBusy) return;
+    // إعادة التوليد تستبدل المعتمد: تأكيد صريح قبل أن تطغى عليه.
+    if (_p.blueprint != null && _p.blueprintApproved) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: kCard,
+          title: Text(tr('أعد التوليد')),
+          content: Text(
+            tr('يوجد مخطط معتمد. إعادة التوليد تستبدله بمخطط جديد غير معتمد. هل تتابع؟'),
+            style: const TextStyle(fontSize: 12.5, height: 1.6),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(tr('إلغاء'))),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(tr('متابعة'))),
+          ],
+        ),
+      );
+      if (go != true || !mounted) return;
+    }
     final app = AppScope.of(context);
     final gh = app.settings;
     final cfg = gh.providerFor('design');
     setState(() => _blueprintBusy = true);
-    final b = await draftBlueprint(IoTransport(), cfg, _p,
-        chain: gh.fallbackChain,
-        wait: (d) => Future<void>.delayed(d));
-    final next = _p.withBlueprint(b, approved: false);
-    await app.upsertProject(next);
-    if (!mounted) return;
-    setState(() {
-      _p = next;
-      _blueprintBusy = false;
-      _clearBlocked();
-    });
+    try {
+      final b = await draftBlueprint(IoTransport(), cfg, _p,
+          chain: gh.fallbackChain,
+          wait: (d) => Future<void>.delayed(d));
+      final next = _p.withBlueprint(b, approved: false);
+      await app.upsertProject(next);
+      if (!mounted) return;
+      setState(() {
+        _p = next;
+        _clearBlocked();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr(
+              'تعذّر اقتراح المخطط: ${redactSecrets('$e', secrets: app.settings.allSecrets)}'))));
+    } finally {
+      if (mounted) setState(() => _blueprintBusy = false);
+    }
   }
 
   Future<void> _approveBlueprint(Blueprint b) async {
+    if (_blueprintBusy) return;
     final app = AppScope.of(context);
     final next = _p.withBlueprint(b, approved: true);
     await app.upsertProject(next);
@@ -1237,6 +1338,7 @@ class _ProjectPageState extends State<ProjectPage>
   }
 
   Future<void> _unapproveBlueprint() async {
+    if (_blueprintBusy) return;
     final app = AppScope.of(context);
     final next = _p.withBlueprintApproved(false);
     await app.upsertProject(next);
@@ -1308,14 +1410,39 @@ class _ProjectPageState extends State<ProjectPage>
         for (final s in next.stages) s.deptId: ChangeKind.same,
       };
     });
+    _syncControllers();
   }
 
+  /// «أعِد من البداية» يمسح مخرجات الأقسام: تأكيد قبل المسح، لا بعده.
   Future<void> _reset() async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: kCard,
+        title: Text(tr('أعِد من البداية')),
+        content: Text(
+          tr('تُمسح مخرجات الأقسام الخمسة ويبدأ المشروع من جديد. تبقى الفكرة والمخطط والنسخ المحفوظة.'),
+          style: const TextStyle(fontSize: 12.5, height: 1.6),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(tr('إلغاء'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: kRed),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tr('أعِد من البداية')),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
     final app = AppScope.of(context);
     final cleared = _p.cleared();
     await app.upsertProject(cleared);
     if (!mounted) return;
     setState(() => _p = cleared);
+    _syncControllers();
   }
 
   @override
@@ -1421,10 +1548,7 @@ class _ProjectPageState extends State<ProjectPage>
         actions: [
           IconButton(
             tooltip: tr('مركز التشغيل'),
-            onPressed: _running || _buildLocked
-                ? null
-                : () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => RunCenterPage(project: _p))),
+            onPressed: _running || _buildLocked ? null : _openRunCenter,
             icon: const Icon(Icons.play_circle_outline_rounded),
           ),
           IconButton(
@@ -1456,7 +1580,7 @@ class _ProjectPageState extends State<ProjectPage>
             onStop: _requestStop,
             onBuild: _runBuild,
           ),
-          const PrivacyLine(),
+          PrivacyLine(),
         ],
       ),
       body: ListView(
@@ -1549,7 +1673,6 @@ class _ProjectPageState extends State<ProjectPage>
               if (b != null) _approveBlueprint(b);
             },
             onUnapprove: _unapproveBlueprint,
-            onEdit: (b) {},
           ),
           const SizedBox(height: 12),
           _SharedCard(
@@ -1679,10 +1802,8 @@ class _ProjectPageState extends State<ProjectPage>
             repoName: app.settings.github.workRepoEffective,
             notice: _repoNotice,
             onBuild: _runBuild,
-            onOpenRunCenter: _running || _buildLocked
-                ? null
-                : () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => RunCenterPage(project: _p))),
+            onOpenRunCenter:
+                _running || _buildLocked ? null : _openRunCenter,
           ),
           if (_buildPhase == 'done' && _assets.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -2326,6 +2447,8 @@ class _BuildCard extends StatelessWidget {
       'analyzing' => (kAccent, tr('يصلح الكود')),
       'done' => (kGreen, tr('انتهى')),
       'failed' => (kRed, tr('فشل')),
+      'broken' => (kRed, tr('ناقص')),
+      'timeout' => (kAmber, tr('ما زال يبني')),
       'blocked' => (kAmber, tr('بانتظار شرط')),
       'norun' => (kRed, tr('لا يوجد تشغيل')),
       _ => (kDim, tr('لم يبدأ')),
@@ -2464,7 +2587,7 @@ class _BuildCard extends StatelessWidget {
                 await Clipboard.setData(ClipboardData(text: log));
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(tr('نسخ السجل'))));
+                    .showSnackBar(SnackBar(content: Text(tr('نُسخ السجل'))));
               },
               icon: const Icon(Icons.copy_rounded, size: 16),
               label: Text(tr('انسخ السجل')),
@@ -2642,6 +2765,9 @@ class _SharedCard extends StatelessWidget {
           const SizedBox(height: 10),
           TextField(
             controller: styleCtrl,
+            // أثناء التشغيل الحقل مقفل: تعديله حينها كان يضيع لأن
+            // مخرجات الجولة تطغى على النسخة المعدَّلة.
+            enabled: !busy,
             minLines: 2,
             maxLines: 6,
             onChanged: onStyle,
@@ -2717,11 +2843,17 @@ class _DirectionFieldState extends State<_DirectionField> {
       return;
     }
     setState(() => _listening = true);
+    // النص الموجود قبل الاستماع ثابت: الإملاء يُكمله ولا يمسحه،
+    // والنتائج الجزئية تستبدل الجزء المُملًى وحده.
+    final base = widget.controller.text;
     await _voice.listen(
       onText: (text, finalResult) {
         if (!mounted) return;
-        widget.controller.text = text;
-        widget.onChanged(text);
+        final merged = mergeDictation(base, text);
+        widget.controller.text = merged;
+        widget.controller.selection =
+            TextSelection.collapsed(offset: merged.length);
+        widget.onChanged(merged);
         if (finalResult) {
           setState(() => _listening = false);
           widget.onDone();
@@ -2739,6 +2871,8 @@ class _DirectionFieldState extends State<_DirectionField> {
   Widget build(BuildContext context) {
     return TextField(
       controller: widget.controller,
+      // مقفل أثناء التشغيل حتى لا يضيع تعديل طغت عليه مخرجات الجولة.
+      enabled: !widget.busy,
       minLines: 1,
       maxLines: 4,
       onChanged: widget.onChanged,
@@ -3158,7 +3292,6 @@ class _BlueprintCard extends StatelessWidget {
   final VoidCallback onSuggest;
   final VoidCallback onApprove;
   final VoidCallback onUnapprove;
-  final ValueChanged<Blueprint> onEdit;
   const _BlueprintCard({
     required this.blueprint,
     required this.approved,
@@ -3166,7 +3299,6 @@ class _BlueprintCard extends StatelessWidget {
     required this.onSuggest,
     required this.onApprove,
     required this.onUnapprove,
-    required this.onEdit,
   });
 
   @override
@@ -3340,10 +3472,14 @@ class _BlueprintCard extends StatelessWidget {
               children: [
                 if (!approved)
                   FilledButton(
-                      onPressed: b.fallback ? null : onApprove,
+                      onPressed: b.fallback || busy ? null : onApprove,
                       child: Text(tr('اعتمد المخطط'))),
+                // لا زر «عدّل» كاذب: التعديل الحقيقي قرار منتج لم يُحسم،
+                // والزر يقول ما يفعله فعلًا — إلغاء الاعتماد.
                 if (approved)
-                  OutlinedButton(onPressed: onUnapprove, child: Text(tr('عدّل'))),
+                  OutlinedButton(
+                      onPressed: busy ? null : onUnapprove,
+                      child: Text(tr('إلغاء الاعتماد'))),
                 OutlinedButton(onPressed: busy ? null : onSuggest, child: Text(tr('أعد التوليد'))),
               ],
             ),

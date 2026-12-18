@@ -50,7 +50,7 @@ class _HomePageState extends State<HomePage> {
             style: const TextStyle(fontSize: 13, color: kDim, height: 1.5)),
           const SizedBox(height: 4),
           Text(buildLine(), style: const TextStyle(fontSize: 12, color: kDim)),
-          const _UpdateBanner(),
+          _UpdateBanner(),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

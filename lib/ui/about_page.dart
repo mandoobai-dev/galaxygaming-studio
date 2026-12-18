@@ -44,14 +44,14 @@ class AboutPage extends StatelessWidget {
           icon: Icons.rule_rounded,
           title: tr('الحدود'),
           initiallyExpanded: true,
-          child: const LimitsPage(embedded: true),
+          child: LimitsPage(embedded: true),
         ),
         const SizedBox(height: 12),
         _AboutSection(
           icon: Icons.inventory_2_outlined,
           title: tr('مكتبة الأصول وتراخيصها'),
           initiallyExpanded: false,
-          child: const LibraryPage(embedded: true),
+          child: LibraryPage(embedded: true),
         ),
       ],
     );

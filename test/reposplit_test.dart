@@ -127,9 +127,10 @@ void main() {
     const explicit = GitHubConfig(
         token: 't', repo: 'mandoobai-dev/studio', workRepo: 'me/mygames');
     expect(explicit.workRepoEffective, 'me/mygames');
-    // بلا إعداد: المستودع الخاص المعروف لهذا الاستوديو، لا اسم قديم غير موجود
-    expect(const GitHubConfig().workRepoEffective, defaultWorkRepo);
-    expect(defaultWorkRepo, 'mandoobai-dev/galaxygaming-studio-work');
+    // بلا إعداد: لا مستودع عمل إطلاقًا — لا مستودع مطوّر مكتوب افتراضيًا
+    // يُكتب فيه مشروع أي مستخدم آخر.
+    expect(const GitHubConfig().workRepoEffective, '');
+    expect(const GitHubConfig().derivedWorkRepo, '');
   });
 
   test('مستودع العمل بيتنشأ خاص إذا مش موجود', () async {

@@ -62,7 +62,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
       await app.upsertProject(p);
       await app.markOnboarded();
       if (!mounted) return;
-      await Navigator.of(context).pushReplacement(
+      // الرئيسية تحت المشروع في المكدّس: الرجوع من أول مشروع يعود
+      // إليها، لا يخرج من التطبيق.
+      final nav = Navigator.of(context);
+      nav.pushReplacement(MaterialPageRoute(builder: (_) => Shell()));
+      await nav.push(
           MaterialPageRoute(builder: (_) => ProjectPage(project: p)));
     } catch (e) {
       // أي خطأ هنا ما يخلّي الشاشة معلّقة: نرجّع الزر ونقول السبب.

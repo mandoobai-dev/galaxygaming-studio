@@ -129,14 +129,14 @@ class _ShellState extends State<Shell> {
     final app = AppScope.of(context);
     _maybeShowDataNotice(app);
     if (!app.onboarded && app.projects.isEmpty) {
-      return const OnboardingPage();
+      return OnboardingPage();
     }
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             Expanded(child: IndexedStack(index: _tab, children: _pages)),
-            const PrivacyLine(),
+            PrivacyLine(),
           ],
         ),
       ),

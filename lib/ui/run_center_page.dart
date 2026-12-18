@@ -105,16 +105,30 @@ class _RunCenterPageState extends State<RunCenterPage> {
 
   /// فتح قسم معيّن في صفحة المشروع. أثناء تشغيل جارٍ ما بننقلك: صفحة المشروع
   /// بتحمل نسخة من المشروع، والتعديل هناك أثناء الجولة بيلخبط المخرجات.
-  void _openDepartment(String deptId) {
+  Future<void> _openDepartment(String deptId) async {
     if (_busy) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(tr('التشغيل جارٍ — تفاصيل الأقسام تنفتح بعد أن ينتهي.')),
       ));
       return;
     }
-    Navigator.of(context).push(MaterialPageRoute(
+    await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => ProjectPage(project: _p, initialDeptId: deptId),
     ));
+    _reloadLatest();
+  }
+
+  /// أحدث نسخة محفوظة من المشروع: تعديلات صفحة المشروع أو الإعدادات
+  /// لا تطغى عليها نسخة المركز القديمة عند أول تشغيل أو بناء.
+  void _reloadLatest() {
+    if (!mounted) return;
+    final app = AppScope.of(context);
+    for (final p in app.projects) {
+      if (p.id == _p.id) {
+        setState(() => _p = p);
+        return;
+      }
+    }
   }
 
   bool get _building =>
@@ -155,6 +169,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
     });
     final engine = StudioEngine(_net);
     var out = _p;
+    Object? failure;
     try {
       out = await engine.run(
         _p,
@@ -171,6 +186,8 @@ class _RunCenterPageState extends State<RunCenterPage> {
           app.recordCall(kind, error: error);
         },
       );
+    } catch (e) {
+      failure = e;
     } finally {
       await app.upsertProject(out);
       if (mounted) {
@@ -181,7 +198,50 @@ class _RunCenterPageState extends State<RunCenterPage> {
       }
     }
     if (!mounted) return;
+    // «وقف» يوقف فعلًا: لا بناء بعد الوقف، ولا بناء على مخرج قديم
+    // بعد فشل قسم أو استثناء. البناء قرار منفصل بزر «ابنِ فقط».
+    if (_stopRequested) {
+      setState(() {
+        _buildPhase = 'idle';
+        _buildMsg = tr('توقّف التشغيل بطلبك، فلم يبدأ البناء.');
+      });
+      return;
+    }
+    if (failure != null) {
+      setState(() {
+        _buildPhase = 'failed';
+        _buildMsg = tr(
+            'توقّف التشغيل: ${redactSecrets('$failure', secrets: app.settings.allSecrets)}');
+      });
+      return;
+    }
+    if (out.stages.any((s) => s.status == StageStatus.failed)) {
+      setState(() {
+        _buildPhase = 'idle';
+        _buildMsg = tr(
+            'توقّف قسم، فلم يبدأ البناء على مخرج قديم. أصلح السبب ثم أعد التشغيل، أو اضغط «ابنِ فقط» إن أردت بناء الكود الحالي كما هو.');
+      });
+      return;
+    }
     await _build(out, app);
+  }
+
+  /// «ابنِ فقط»: يبني الكود الحالي على GitHub دون إعادة تشغيل
+  /// الأقسام الخمسة واستهلاك حصة المزوّدين.
+  Future<void> _buildOnly() async {
+    if (_busy) return;
+    final app = AppScope.of(context);
+    _reloadLatest();
+    setState(() {
+      _buildPhase = 'idle';
+      _buildMsg = '';
+      _buildLog = '';
+      _apkUrl = '';
+      _releaseUrl = '';
+      _previousArtifact = false;
+      _needsSetup = false;
+    });
+    await _build(_p, app);
   }
 
   void _requestStop() {
@@ -380,6 +440,17 @@ class _RunCenterPageState extends State<RunCenterPage> {
       });
     }
 
+    if (!cur.finished) {
+      // مهلة الانتظار ليست فشلًا: البناء قد يكمل على GitHub.
+      if (!mounted) return;
+      setState(() {
+        _buildPhase = 'timeout';
+        _buildMsg =
+            tr('ما زال يبني بعد ١٢ دقيقة. افتح التشغيل على GitHub وانظر أين توقّف.');
+      });
+      return;
+    }
+
     if (cur.succeeded) {
       final tag = plan.tagFor(cur.runNumber);
       String? url;
@@ -425,13 +496,14 @@ class _RunCenterPageState extends State<RunCenterPage> {
   }
 
   /// من الشاشة نفسها إلى المفاتيح — بدل ما يرجع ويبحث عن التبويب.
-  void _openKeys() {
-    Navigator.of(context).push(MaterialPageRoute(
+  Future<void> _openKeys() async {
+    await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => Scaffold(
         appBar: AppBar(title: Text(tr('المفاتيح'))),
-        body: const SafeArea(child: SettingsPage()),
+        body: SafeArea(child: SettingsPage()),
       ),
     ));
+    _reloadLatest();
   }
 
   Future<void> _open(String url) async {
@@ -502,13 +574,23 @@ class _RunCenterPageState extends State<RunCenterPage> {
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
     return PopScope(
-      canPop: !_building,
+      // الرجوع أثناء تشغيل الأقسام كان يكمل بالخلفية ويتخطى البناء
+      // بصمت: القفل يشمل التشغيل والبناء معًا.
+      canPop: !_busy,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _showBuildLocked();
+        if (!didPop) {
+          if (_running) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                content: Text(tr(
+                    'التشغيل جارٍ — اضغط «وقف» أولًا إن أردت المغادرة بعد القسم الحالي.'))));
+          } else {
+            _showBuildLocked();
+          }
+        }
       },
       child: Scaffold(
       appBar: AppBar(
-        leading: _building
+        leading: _busy
             ? IconButton(
                 icon: const Icon(Icons.lock_outline_rounded),
                 tooltip: tr('البناء جارٍ الآن'),
@@ -526,7 +608,7 @@ class _RunCenterPageState extends State<RunCenterPage> {
           ),
         ],
       ),
-      bottomNavigationBar: const PrivacyLine(),
+      bottomNavigationBar: PrivacyLine(),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
         children: [
@@ -580,6 +662,21 @@ class _RunCenterPageState extends State<RunCenterPage> {
               ),
             ),
           ],
+          if (!_busy &&
+              _stageOf('code').status == StageStatus.done &&
+              _stageOf('code').output.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _buildOnly,
+              icon: const Icon(Icons.rocket_launch_rounded, size: 18),
+              label: Text(tr('ابنِ فقط'), style: const TextStyle(fontSize: 13)),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tr('يبني الكود الحالي على GitHub دون إعادة تشغيل الأقسام — بلا طلبات مزوّد.'),
+              style: const TextStyle(fontSize: 11, color: kDim, height: 1.6),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             _calls > 0
@@ -602,8 +699,8 @@ class _RunCenterPageState extends State<RunCenterPage> {
             onOpenInBrowser: () => _open(_apkUrl),
             savingApk: _savingApk,
             onRelease: () => _open(_releaseUrl),
-            onCopyApk: () => _copy(_apkUrl, tr('انسخ الرابط')),
-            onCopyLog: () => _copy(_buildLog, tr('انسخ السجل')),
+            onCopyApk: () => _copy(_apkUrl, tr('نُسخ الرابط')),
+            onCopyLog: () => _copy(_buildLog, tr('نُسخ السجل')),
             failedStages: [
               for (final s in _p.stages)
                 if (s.status == StageStatus.failed) s
@@ -838,6 +935,7 @@ class _ResultCard extends StatelessWidget {
       'queued' => (kAccent, tr('بالانتظار')),
       'building' => (kAccent, tr('يبني')),
       'done' => (kGreen, tr('تم بناء ملف APK')),
+      'timeout' => (kAmber, tr('ما زال يبني')),
       'broken' || 'failed' || 'norun' => (kRed, tr('فشل')),
       'off' => (kAmber, tr('بانتظار الإعداد')),
       _ => (const Color(0xFF5B6673), tr('ما بدأ')),
