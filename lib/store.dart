@@ -242,6 +242,13 @@ class AppState extends ChangeNotifier {
     final sp = await SharedPreferences.getInstance();
     await sp.clear();
     store.loadNotice = '';
+    // الحالة الحيّة تُصفَّر أولًا: لو تعثّر حذف الملفات أو تأخر، لا تبقى
+    // المفاتيح في الذاكرة قابلة للإحياء بحفظ لاحق.
+    projects = [];
+    onboarded = false;
+    settings = StudioSettings.defaults();
+    usage = _freshUsage({});
+    notifyListeners();
     try {
       final docs = docsDir ?? await getApplicationDocumentsDirectory();
       for (final name in ['files', 'play']) {
@@ -251,11 +258,6 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       // غياب مجلد المستندات (اختبار/منصة) لا يمنع مسح التفضيلات.
     }
-    projects = [];
-    onboarded = false;
-    settings = StudioSettings.defaults();
-    usage = _freshUsage({});
-    notifyListeners();
   }
 
   Future<void> deleteProject(String id) async {
