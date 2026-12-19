@@ -10,15 +10,15 @@ import 'engine/levels.dart';
 import 'services/progress_store.dart';
 import 'services/sound_service.dart';
 import 'ui/game_screen.dart';
+import 'ui/intro_screens.dart';
 import 'ui/menu_screens.dart';
 import 'ui/vault_painter.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  // Playable in every orientation; layout reserves HUD/control bars
+  // outside the play area and adapts to tall/short phones.
+  SystemChrome.setPreferredOrientations(DeviceOrientation.values);
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   runApp(ThiefVaultApp(
     store: SharedPrefsProgressStore(),
@@ -26,7 +26,7 @@ void main() {
   ));
 }
 
-enum _Screen { menu, levels, game }
+enum _Screen { splash, story, menu, levels, game }
 
 class ThiefVaultApp extends StatefulWidget {
   const ThiefVaultApp({
@@ -34,6 +34,7 @@ class ThiefVaultApp extends StatefulWidget {
     required this.store,
     required this.sound,
     this.initialProgress,
+    this.showIntro = true,
   });
 
   final ProgressStore store;
@@ -42,13 +43,16 @@ class ThiefVaultApp extends StatefulWidget {
   /// Injected in tests to skip the async load.
   final Progress? initialProgress;
 
+  /// Splash + story on launch (tests may skip straight to the menu).
+  final bool showIntro;
+
   @override
   State<ThiefVaultApp> createState() => _ThiefVaultAppState();
 }
 
 class _ThiefVaultAppState extends State<ThiefVaultApp> {
   Progress? _progress;
-  _Screen _screen = _Screen.menu;
+  late _Screen _screen = widget.showIntro ? _Screen.splash : _Screen.menu;
   int _currentLevel = 1;
 
   @override
@@ -125,6 +129,11 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
               ),
             )
           : switch (_screen) {
+              _Screen.splash => SplashScreen(
+                  onDone: () => setState(() => _screen = _Screen.story)),
+              _Screen.story => StoryIntroScreen(
+                  sound: widget.sound,
+                  onDone: () => setState(() => _screen = _Screen.menu)),
               _Screen.menu => MenuScreen(
                   progress: progress,
                   sound: widget.sound,
@@ -132,6 +141,7 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
                       progress.unlockedLevels.clamp(1, allLevels.length)),
                   onLevels: () => setState(() => _screen = _Screen.levels),
                   onToggleMute: _toggleMute,
+                  onStory: () => setState(() => _screen = _Screen.story),
                 ),
               _Screen.levels => LevelSelectScreen(
                   progress: progress,

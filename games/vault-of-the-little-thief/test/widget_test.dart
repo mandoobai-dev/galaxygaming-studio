@@ -22,6 +22,7 @@ Widget app({Progress? progress, SilentSoundService? sound}) {
     store: MemoryProgressStore(),
     sound: sound ?? SilentSoundService(),
     initialProgress: progress ?? Progress(),
+    showIntro: false,
   );
 }
 

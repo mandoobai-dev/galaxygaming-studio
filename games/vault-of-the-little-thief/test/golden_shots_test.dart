@@ -17,6 +17,7 @@ import 'package:thief_vault/main.dart';
 import 'package:thief_vault/services/progress_store.dart';
 import 'package:thief_vault/services/sound_service.dart';
 import 'package:thief_vault/ui/game_screen.dart';
+import 'package:thief_vault/ui/intro_screens.dart';
 
 Future<void> loadRealFonts() async {
   const dir = '/home/hatch/flutter/bin/cache/artifacts/material_fonts';
@@ -66,6 +67,7 @@ void main() {
       store: MemoryProgressStore(),
       sound: SilentSoundService(),
       initialProgress: progress,
+      showIntro: false,
     ));
     await pumpFrames(tester, 30);
     await expectLater(
@@ -81,6 +83,7 @@ void main() {
       store: MemoryProgressStore(),
       sound: SilentSoundService(),
       initialProgress: progress,
+      showIntro: false,
     ));
     await pumpFrames(tester, 10);
     await tester.tap(find.text('Choose vault'));
@@ -170,5 +173,80 @@ void main() {
     await pumpFrames(tester, 4);
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('../shots/victory.png'));
+  });
+
+  testWidgets('shot: splash', (tester) async {
+    await setSurface(tester);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: SplashScreen(onDone: () {}),
+    ));
+    await pumpFrames(tester, 40);
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('../shots/splash.png'));
+  });
+
+  testWidgets('shot: story intro', (tester) async {
+    await setSurface(tester);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: StoryIntroScreen(sound: SilentSoundService(), onDone: () {}),
+    ));
+    await pumpFrames(tester, 40);
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('../shots/story.png'));
+  });
+
+  testWidgets('shot: gameplay short phone 800x360', (tester) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding =
+        const FakeViewPadding(left: 24, right: 24, bottom: 20);
+    addTearDown(tester.view.reset);
+    final world = World(level1);
+    world.time = 3.7;
+    world.px = 712;
+    world.py = 348 - World.playerH;
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: GameScreen(
+        level: level1,
+        sound: SilentSoundService(),
+        hasNextLevel: true,
+        debugInitialWorld: world,
+        onComplete: (_) {},
+        onExit: () {},
+        onNextLevel: () {},
+      ),
+    ));
+    await pumpFrames(tester, 6);
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('../shots/game_phone_800x360.png'));
+  });
+
+  testWidgets('shot: gameplay portrait 412x915', (tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 20);
+    addTearDown(tester.view.reset);
+    final world = World(level1);
+    world.time = 3.7;
+    world.px = 712;
+    world.py = 348 - World.playerH;
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: GameScreen(
+        level: level1,
+        sound: SilentSoundService(),
+        hasNextLevel: true,
+        debugInitialWorld: world,
+        onComplete: (_) {},
+        onExit: () {},
+        onNextLevel: () {},
+      ),
+    ));
+    await pumpFrames(tester, 6);
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('../shots/game_portrait.png'));
   });
 }

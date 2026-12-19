@@ -78,6 +78,7 @@ class MenuScreen extends StatelessWidget {
     required this.onPlay,
     required this.onLevels,
     required this.onToggleMute,
+    this.onStory,
   });
 
   final Progress progress;
@@ -85,6 +86,7 @@ class MenuScreen extends StatelessWidget {
   final VoidCallback onPlay;
   final VoidCallback onLevels;
   final VoidCallback onToggleMute;
+  final VoidCallback? onStory;
 
   @override
   Widget build(BuildContext context) {
@@ -102,18 +104,21 @@ class MenuScreen extends StatelessWidget {
                   const Icon(Icons.vpn_key,
                       size: 54, color: VaultColors.goldBright),
                   const SizedBox(height: 10),
-                  const Text(
-                    'Vault of the\nLittle Thief',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: VaultColors.goldBright,
-                      fontSize: 52,
-                      height: 1.04,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
-                      shadows: [
-                        Shadow(color: Colors.black, blurRadius: 18),
-                      ],
+                  const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'Vault of the\nLittle Thief',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: VaultColors.goldBright,
+                        fontSize: 52,
+                        height: 1.04,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                        shadows: [
+                          Shadow(color: Colors.black, blurRadius: 18),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -169,16 +174,24 @@ class MenuScreen extends StatelessWidget {
                     onTap: onLevels,
                   ),
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 10,
                     children: [
+                      if (onStory != null)
+                        _smallButton(
+                          context,
+                          label: 'Story',
+                          icon: Icons.auto_stories,
+                          onTap: onStory!,
+                        ),
                       _smallButton(
                         context,
                         label: 'How to play',
                         icon: Icons.help_outline,
                         onTap: () => _showHowToPlay(context),
                       ),
-                      const SizedBox(width: 12),
                       _smallButton(
                         context,
                         label: progress.muted ? 'Sound: off' : 'Sound: on',
@@ -218,8 +231,9 @@ class MenuScreen extends StatelessWidget {
     required VoidCallback onTap,
     bool primary = false,
   }) {
+    final available = MediaQuery.sizeOf(context).width - 48;
     return SizedBox(
-      width: 300,
+      width: available < 300 ? available : 300,
       child: Material(
         color: primary ? VaultColors.gold : const Color(0xFF232C47),
         borderRadius: BorderRadius.circular(16),
@@ -392,13 +406,18 @@ class LevelSelectScreen extends StatelessWidget {
                       tooltip: 'Back to menu',
                     ),
                     const SizedBox(width: 6),
-                    const Text(
-                      'Choose your vault',
-                      style: TextStyle(
-                        color: VaultColors.goldBright,
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        shadows: [Shadow(color: Colors.black, blurRadius: 12)],
+                    const Flexible(
+                      child: Text(
+                        'Choose your vault',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: VaultColors.goldBright,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w900,
+                          shadows: [
+                            Shadow(color: Colors.black, blurRadius: 12)
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -474,73 +493,74 @@ class LevelSelectScreen extends StatelessWidget {
               width: 1.8,
             ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 25,
-                    backgroundColor:
-                        unlocked ? VaultColors.gold : const Color(0xFF333B55),
-                    child: unlocked
-                        ? Text('$levelId',
-                            style: const TextStyle(
-                                color: Color(0xFF241A05),
-                                fontSize: 23,
-                                fontWeight: FontWeight.w900))
-                        : const Icon(Icons.lock,
-                            color: VaultColors.cream, size: 24),
-                  ),
-                  const Spacer(),
-                  if (best != null)
-                    const Icon(Icons.emoji_events,
-                        color: VaultColors.goldBright, size: 28),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Text(
-                level.name,
-                style: TextStyle(
-                  color: unlocked
-                      ? VaultColors.goldBright
-                      : VaultColors.cream.withOpacity(0.55),
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 25,
+                      backgroundColor:
+                          unlocked ? VaultColors.gold : const Color(0xFF333B55),
+                      child: unlocked
+                          ? Text('$levelId',
+                              style: const TextStyle(
+                                  color: Color(0xFF241A05),
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.w900))
+                          : const Icon(Icons.lock,
+                              color: VaultColors.cream, size: 24),
+                    ),
+                    const Spacer(),
+                    if (best != null)
+                      const Icon(Icons.emoji_events,
+                          color: VaultColors.goldBright, size: 28),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                unlocked ? level.subtitle : 'Locked vault',
-                style: TextStyle(
-                  color: VaultColors.cream.withOpacity(unlocked ? 0.9 : 0.5),
-                  fontSize: 15,
-                ),
-              ),
-              const Spacer(),
-              const SizedBox(height: 12),
-              if (best != null)
+                const SizedBox(height: 14),
                 Text(
-                  'Best: ${best.gold}/${level.totalGold} gold · '
-                  '${best.treasures}/${level.totalTreasures} treasure · '
-                  '${best.deaths} deaths · ${best.seconds.toStringAsFixed(0)}s',
-                  style: const TextStyle(
-                      color: VaultColors.teal,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700),
-                )
-              else
-                Text(
-                  unlocked
-                      ? '${level.totalGold} gold · ${level.totalTreasures} hidden treasure'
-                      : 'Finish level ${levelId - 1} to unlock',
+                  level.name,
                   style: TextStyle(
-                    color: VaultColors.cream.withOpacity(0.65),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
+                    color: unlocked
+                        ? VaultColors.goldBright
+                        : VaultColors.cream.withOpacity(0.55),
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  unlocked ? level.subtitle : 'Locked vault',
+                  style: TextStyle(
+                    color: VaultColors.cream.withOpacity(unlocked ? 0.9 : 0.5),
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (best != null)
+                  Text(
+                    'Best: ${best.gold}/${level.totalGold} gold · '
+                    '${best.treasures}/${level.totalTreasures} treasure · '
+                    '${best.deaths} deaths · ${best.seconds.toStringAsFixed(0)}s',
+                    style: const TextStyle(
+                        color: VaultColors.teal,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700),
+                  )
+                else
+                  Text(
+                    unlocked
+                        ? '${level.totalGold} gold · ${level.totalTreasures} hidden treasure'
+                        : 'Finish level ${levelId - 1} to unlock',
+                    style: TextStyle(
+                      color: VaultColors.cream.withOpacity(0.65),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

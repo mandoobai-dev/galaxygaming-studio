@@ -229,20 +229,99 @@ class _GameScreenState extends State<GameScreen>
       onKeyEvent: _onKey,
       child: Scaffold(
         backgroundColor: VaultColors.bgDeep,
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: VaultPainter(world: _world, particles: _particles),
-              ),
-            ),
-            _hud(),
-            if (!_world.completed) _touchControls(),
-            if (_world.dead && !_world.completed) _deathOverlay(),
-            if (_paused && !_world.completed) _pauseOverlay(),
-            if (_world.completed) _completeOverlay(),
-          ],
+        // HUD and touch controls live in reserved bars OUTSIDE the play
+        // area, so buttons can never hide the thief, traps, gold or goal
+        // on any phone size or orientation.
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final sideControls =
+                  constraints.maxWidth > constraints.maxHeight &&
+                      constraints.maxWidth >= 640;
+              final playArea = Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter:
+                            VaultPainter(world: _world, particles: _particles),
+                      ),
+                    ),
+                    if (_world.dead && !_world.completed) _deathOverlay(),
+                    if (_paused && !_world.completed) _pauseOverlay(),
+                    if (_world.completed) _completeOverlay(),
+                  ],
+                ),
+              );
+              if (sideControls) {
+                // Wide landscape: controls in side columns using the
+                // letterbox space, play area keeps almost full height.
+                return Column(
+                  children: [
+                    _hud(),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          _sideControls(left: true),
+                          playArea,
+                          _sideControls(left: false),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  _hud(),
+                  playArea,
+                  _touchControls(),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  bool get _controlsActive => !_world.completed && !_world.dead && !_paused;
+
+  Widget _sideControls({required bool left}) {
+    return Container(
+      width: 92,
+      color: VaultColors.bgDeep,
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Opacity(
+        opacity: _controlsActive ? 1 : 0.35,
+        child: IgnorePointer(
+          ignoring: !_controlsActive,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: left
+                ? [
+                    _touchButton(
+                      icon: Icons.arrow_back,
+                      label: 'Move left',
+                      onChanged: (v) => _left = v,
+                    ),
+                    const SizedBox(height: 14),
+                    _touchButton(
+                      icon: Icons.arrow_forward,
+                      label: 'Move right',
+                      onChanged: (v) => _right = v,
+                    ),
+                  ]
+                : [
+                    _touchButton(
+                      icon: Icons.arrow_upward,
+                      label: 'Jump',
+                      big: true,
+                      onChanged: _setJump,
+                    ),
+                  ],
+          ),
         ),
       ),
     );
@@ -250,31 +329,41 @@ class _GameScreenState extends State<GameScreen>
 
   Widget _hud() {
     final level = widget.level;
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 640;
+        final veryNarrow = constraints.maxWidth < 430;
+        return Container(
+          color: VaultColors.bgDeep,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
             children: [
               Flexible(
                   child: _chip(
-                      Icons.vpn_key, 'Level ${level.id} · ${level.name}')),
-              const SizedBox(width: 8),
-              _chip(Icons.monetization_on,
-                  '${_world.goldCount}/${level.totalGold}',
-                  color: VaultColors.goldBright),
-              const SizedBox(width: 8),
-              _chip(Icons.diamond,
-                  '${_world.treasureCount}/${level.totalTreasures}',
-                  color: const Color(0xFFB78CFF)),
-              const Spacer(),
-              _chip(Icons.timer, '${_world.time.toStringAsFixed(0)}s'),
-              const SizedBox(width: 8),
-              _chip(Icons.heart_broken, '${_world.deaths}',
-                  color: const Color(0xFFFF8A8E)),
+                      Icons.vpn_key,
+                      narrow
+                          ? 'Level ${level.id}'
+                          : 'Level ${level.id} · ${level.name}')),
+              if (!veryNarrow) ...[
+                const SizedBox(width: 8),
+                _chip(Icons.monetization_on,
+                    '${_world.goldCount}/${level.totalGold}',
+                    color: VaultColors.goldBright),
+              ],
+              if (!narrow) ...[
+                const SizedBox(width: 8),
+                _chip(Icons.diamond,
+                    '${_world.treasureCount}/${level.totalTreasures}',
+                    color: const Color(0xFFB78CFF)),
+              ],
+              if (!narrow) ...[
+                const Spacer(),
+                _chip(Icons.timer, '${_world.time.toStringAsFixed(0)}s'),
+                const SizedBox(width: 8),
+                _chip(Icons.heart_broken, '${_world.deaths}',
+                    color: const Color(0xFFFF8A8E)),
+              ] else
+                const Spacer(),
               const SizedBox(width: 8),
               _hudButton(Icons.restart_alt, 'Restart level', _restart),
               const SizedBox(width: 6),
@@ -285,8 +374,8 @@ class _GameScreenState extends State<GameScreen>
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -335,37 +424,46 @@ class _GameScreenState extends State<GameScreen>
   }
 
   Widget _touchControls() {
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      height: 112,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _touchButton(
-              icon: Icons.arrow_back,
-              label: 'Move left',
-              onChanged: (v) => _left = v,
+    final active = _controlsActive;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final shortest = constraints.maxWidth < 500;
+        final barHeight = shortest ? 88.0 : 96.0;
+        return Container(
+          height: barHeight,
+          color: VaultColors.bgDeep,
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 12),
+          child: Opacity(
+            opacity: active ? 1 : 0.35,
+            child: IgnorePointer(
+              ignoring: !active,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _touchButton(
+                    icon: Icons.arrow_back,
+                    label: 'Move left',
+                    onChanged: (v) => _left = v,
+                  ),
+                  const SizedBox(width: 14),
+                  _touchButton(
+                    icon: Icons.arrow_forward,
+                    label: 'Move right',
+                    onChanged: (v) => _right = v,
+                  ),
+                  const Spacer(),
+                  _touchButton(
+                    icon: Icons.arrow_upward,
+                    label: 'Jump',
+                    big: true,
+                    onChanged: _setJump,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(width: 14),
-            _touchButton(
-              icon: Icons.arrow_forward,
-              label: 'Move right',
-              onChanged: (v) => _right = v,
-            ),
-            const Spacer(),
-            _touchButton(
-              icon: Icons.arrow_upward,
-              label: 'Jump',
-              big: true,
-              onChanged: _setJump,
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -375,7 +473,7 @@ class _GameScreenState extends State<GameScreen>
     required ValueChanged<bool> onChanged,
     bool big = false,
   }) {
-    final size = big ? 82.0 : 68.0;
+    final size = big ? 76.0 : 64.0;
     return Semantics(
       button: true,
       label: label,
@@ -407,24 +505,37 @@ class _GameScreenState extends State<GameScreen>
     return Positioned.fill(
       child: Container(
         color: Colors.black.withOpacity(0.55),
-        child: Center(
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 430),
-            margin: const EdgeInsets.all(20),
-            padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
-            decoration: BoxDecoration(
-              color: const Color(0xFF171E33),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: VaultColors.gold, width: 1.8),
-              boxShadow: [
-                BoxShadow(
-                    color: VaultColors.gold.withOpacity(0.25),
-                    blurRadius: 34,
-                    spreadRadius: 2),
-              ],
-            ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: children),
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxHeight < 430;
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(compact ? 10 : 20),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    minHeight: constraints.maxHeight - (compact ? 20 : 40)),
+                child: Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 430),
+                    padding: EdgeInsets.fromLTRB(
+                        24, compact ? 14 : 24, 24, compact ? 14 : 24),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF171E33),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: VaultColors.gold, width: 1.8),
+                      boxShadow: [
+                        BoxShadow(
+                            color: VaultColors.gold.withOpacity(0.25),
+                            blurRadius: 34,
+                            spreadRadius: 2),
+                      ],
+                    ),
+                    child: Column(
+                        mainAxisSize: MainAxisSize.min, children: children),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
