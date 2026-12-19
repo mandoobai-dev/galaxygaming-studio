@@ -107,7 +107,7 @@ class MenuScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.vpn_key,
-                      size: compact ? 34 : 54, color: VaultColors.goldBright),
+                      size: compact ? 26 : 54, color: VaultColors.goldBright),
                   const SizedBox(height: 10),
                   FittedBox(
                     fit: BoxFit.scaleDown,
@@ -118,7 +118,7 @@ class MenuScreen extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: VaultColors.goldBright,
-                        fontSize: compact ? 34 : 52,
+                        fontSize: compact ? 30 : 52,
                         height: 1.04,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.5,
@@ -129,20 +129,19 @@ class MenuScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    compact
-                        ? 'Sneak. Wall-jump. Dodge the traps. Empty every vault.'
-                        : 'Sneak. Wall-jump. Dodge the traps.\nEmpty every vault.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: VaultColors.cream,
-                      fontSize: compact ? 14.5 : 17,
-                      height: 1.35,
-                      shadows: const [
-                        Shadow(color: Colors.black, blurRadius: 10)
-                      ],
+                  if (!compact)
+                    const Text(
+                      'Sneak. Wall-jump. Dodge the traps.\nEmpty every vault.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: VaultColors.cream,
+                        fontSize: 17,
+                        height: 1.35,
+                        shadows: [
+                          Shadow(color: Colors.black, blurRadius: 10)
+                        ],
+                      ),
                     ),
-                  ),
                   if (allDone) ...[
                     const SizedBox(height: 14),
                     Container(
@@ -167,7 +166,23 @@ class MenuScreen extends StatelessWidget {
                       ),
                     ),
                   ],
-                  SizedBox(height: compact ? 14 : 26),
+                  SizedBox(height: compact ? 10 : 18),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _statChip(
+                          Icons.monetization_on, '${progress.totalGold} gold'),
+                      _statChip(Icons.diamond,
+                          '${progress.totalTreasures} treasures'),
+                      _statChip(Icons.lock_open,
+                          '${progress.best.length}/${allLevels.length} vaults'),
+                      _statChip(Icons.public,
+                          '${allWorlds.where((w) => w.isPlayable).length}/${allWorlds.length} worlds'),
+                    ],
+                  ),
+                  SizedBox(height: compact ? 12 : 22),
                   _bigButton(
                     context,
                     label: progress.best.isEmpty
@@ -219,27 +234,35 @@ class MenuScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  if (!compact) ...[
-                    const SizedBox(height: 20),
-                    Text(
-                      'Gold stolen: ${progress.totalGold}   ·   '
-                      'Treasures: ${progress.totalTreasures}   ·   '
-                      'Vaults cracked: ${progress.best.length}/${allLevels.length} · Worlds: ${allWorlds.where((w) => w.isPlayable).length}/${allWorlds.length}',
-                      style: TextStyle(
-                        color: VaultColors.cream.withOpacity(0.85),
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        shadows: const [
-                          Shadow(color: Colors.black, blurRadius: 8)
-                        ],
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _statChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: VaultColors.gold.withOpacity(0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: VaultColors.goldBright),
+          const SizedBox(width: 6),
+          Text(label,
+              style: const TextStyle(
+                color: VaultColors.cream,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              )),
+        ],
       ),
     );
   }
@@ -485,6 +508,18 @@ class LevelSelectScreen extends StatelessWidget {
     );
   }
 
+  int _levelStars(int levelId) {
+    final best = progress.best[levelId];
+    if (best == null) return 0;
+    final level = allLevels[levelId - 1];
+    var stars = 1;
+    if (best.treasures >= level.totalTreasures) stars++;
+    if (best.gold >= (level.totalGold * 0.75).ceil() && best.deaths <= 2) {
+      stars++;
+    }
+    return stars.clamp(1, 3);
+  }
+
   Widget _levelCard(BuildContext context, int levelId) {
     final level = allLevels[levelId - 1];
     final unlocked = progress.isUnlocked(levelId);
@@ -564,7 +599,22 @@ class LevelSelectScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (best != null)
+                if (best != null) ...[
+                  Row(
+                    children: [
+                      for (var i = 0; i < 3; i++)
+                        Icon(
+                          i < _levelStars(level.id)
+                              ? Icons.star
+                              : Icons.star_border,
+                          size: 22,
+                          color: i < _levelStars(level.id)
+                              ? VaultColors.goldBright
+                              : VaultColors.cream.withOpacity(0.35),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
                   Text(
                     'Best: ${best.gold}/${level.totalGold} gold · '
                     '${best.treasures}/${level.totalTreasures} treasure · '
@@ -573,8 +623,8 @@ class LevelSelectScreen extends StatelessWidget {
                         color: VaultColors.teal,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700),
-                  )
-                else
+                  ),
+                ] else
                   Text(
                     unlocked
                         ? '${level.totalGold} gold · ${level.totalTreasures} hidden treasure'
@@ -696,6 +746,18 @@ class WorldSelectScreen extends StatelessWidget {
     );
   }
 
+  int _worldStars(int levelId) {
+    final best = progress.best[levelId];
+    if (best == null) return 0;
+    final level = allLevels[levelId - 1];
+    var stars = 1;
+    if (best.treasures >= level.totalTreasures) stars++;
+    if (best.gold >= (level.totalGold * 0.75).ceil() && best.deaths <= 2) {
+      stars++;
+    }
+    return stars.clamp(1, 3);
+  }
+
   Widget _worldCard(BuildContext context, WorldDef world) {
     final theme = worldTheme(world.theme);
     final playable = world.isPlayable;
@@ -776,6 +838,26 @@ class WorldSelectScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (playable)
+                  Row(
+                    children: [
+                      const Icon(Icons.star,
+                          size: 18, color: VaultColors.goldBright),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          '${world.levelIds.fold<int>(0, (sum, id) => sum + _worldStars(id))}/${world.levelIds.length * 3} stars',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: VaultColors.goldBright,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 6),
                 Text(
                   playable
                       ? 'Levels cracked: $done/${world.levelIds.length}'

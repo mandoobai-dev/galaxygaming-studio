@@ -1,4 +1,4 @@
-/// Vault of the Little Thief — قبو اللص الصغير
+/// Vault of the Little Thief
 /// An original 2D puzzle-platformer: sneak through trap-filled vaults
 /// across themed worlds, wall-jump shafts, dodge lasers and guards,
 /// steal the gold. Landscape-first, like a real mobile platformer.
@@ -223,6 +223,7 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
               setState(() {});
             },
             onExit: () => _go(_Screen.levels),
+            onHome: () => _go(_Screen.menu),
             onNextLevel: () => _playLevel(_currentLevel + 1),
           ),
       };

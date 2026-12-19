@@ -21,6 +21,7 @@ class GameScreen extends StatefulWidget {
     required this.onComplete,
     required this.onExit,
     required this.onNextLevel,
+    this.onHome,
     required this.hasNextLevel,
     this.initiallyPaused = false,
     this.debugInitialWorld,
@@ -34,6 +35,9 @@ class GameScreen extends StatefulWidget {
 
   /// Leave to level select / menu.
   final VoidCallback onExit;
+
+  /// Back to the main menu (pause / complete overlays).
+  final VoidCallback? onHome;
 
   /// Advance to the next level (only when [hasNextLevel]).
   final VoidCallback onNextLevel;
@@ -308,38 +312,45 @@ class _GameScreenState extends State<GameScreen>
   bool get _controlsActive => !_world.completed && !_world.dead && !_paused;
 
   Widget _sideControls({required bool left}) {
+    // Competitor-standard two-thumb layout, kept OUTSIDE the play area:
+    // move-left and move-right side by side in one reserved column on
+    // the left, the big jump button alone in the opposite column.
     return Container(
-      width: 92,
+      width: left ? 156 : 92,
       color: VaultColors.bgDeep,
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       child: Opacity(
         opacity: _controlsActive ? 1 : 0.35,
         child: IgnorePointer(
           ignoring: !_controlsActive,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.end,
-            children: left
-                ? [
+            children: [
+              if (left)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                     _touchButton(
                       icon: Icons.arrow_back,
                       label: 'Move left',
                       onChanged: (v) => _left = v,
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(width: 10),
                     _touchButton(
                       icon: Icons.arrow_forward,
                       label: 'Move right',
                       onChanged: (v) => _right = v,
                     ),
-                  ]
-                : [
-                    _touchButton(
-                      icon: Icons.arrow_upward,
-                      label: 'Jump',
-                      big: true,
-                      onChanged: _setJump,
-                    ),
                   ],
+                )
+              else
+                _touchButton(
+                  icon: Icons.arrow_upward,
+                  label: 'Jump',
+                  big: true,
+                  onChanged: _setJump,
+                ),
+            ],
           ),
         ),
       ),
@@ -628,6 +639,35 @@ class _GameScreenState extends State<GameScreen>
     );
   }
 
+  /// 1-3 star rating, the genre-standard results language:
+  /// finish = 1, hidden treasure = 2, most gold + few deaths = 3.
+  int get _stars {
+    final level = widget.level;
+    var stars = 1;
+    if (_world.treasureCount >= level.totalTreasures) stars++;
+    if (_world.goldCount >= (level.totalGold * 0.75).ceil() &&
+        _world.deaths <= 2) {
+      stars++;
+    }
+    return stars.clamp(1, 3);
+  }
+
+  Widget _starRow() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < 3; i++)
+          Icon(
+            i < _stars ? Icons.star : Icons.star_border,
+            size: 44,
+            color: i < _stars
+                ? VaultColors.goldBright
+                : VaultColors.cream.withOpacity(0.35),
+          ),
+      ],
+    );
+  }
+
   Widget _pauseOverlay() {
     return _overlayCard(children: [
       const Icon(Icons.pause_circle_filled,
@@ -640,6 +680,7 @@ class _GameScreenState extends State<GameScreen>
           primary: true),
       _menuButton('Restart level', Icons.restart_alt, _restart),
       _menuButton('World levels', Icons.grid_view, widget.onExit),
+      _menuButton('Main menu', Icons.home, widget.onHome ?? widget.onExit),
     ]);
   }
 
@@ -669,7 +710,9 @@ class _GameScreenState extends State<GameScreen>
               'The Little Thief legend begins!'
           : 'You emptied the ${level.name}. '
               'The next vault is waiting…'),
-      const SizedBox(height: 16),
+      const SizedBox(height: 8),
+      _starRow(),
+      const SizedBox(height: 12),
       Wrap(
         alignment: WrapAlignment.center,
         spacing: 8,
@@ -691,6 +734,7 @@ class _GameScreenState extends State<GameScreen>
             primary: true),
       _menuButton('Replay level', Icons.replay, _restart, primary: isFinal),
       _menuButton('World levels', Icons.grid_view, widget.onExit),
+      _menuButton('Main menu', Icons.home, widget.onHome ?? widget.onExit),
     ]);
   }
 }

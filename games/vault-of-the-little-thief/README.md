@@ -1,4 +1,4 @@
-# Vault of the Little Thief — قبو اللص الصغير
+# Vault of the Little Thief
 
 An original 2D puzzle-platformer built with Flutter. Sneak through three
 trap-filled vaults, wall-jump up shafts, ride moving platforms, time the

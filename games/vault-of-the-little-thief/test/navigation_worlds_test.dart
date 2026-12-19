@@ -88,11 +88,32 @@ void main() {
     expect(manifest, contains('android:screenOrientation="sensorLandscape"'));
   });
 
+  test('no Arabic anywhere in game UI text, manifest or pubspec', () {
+    // Ibrahim's explicit rule: not one Arabic word in the game.
+    // American English only, everywhere.
+    final arabic = RegExp(
+        r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]');
+    final files = <File>[
+      ...Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart')),
+      File('android/app/src/main/AndroidManifest.xml'),
+      File('pubspec.yaml'),
+      File('README.md'),
+    ];
+    for (final f in files) {
+      expect(arabic.hasMatch(f.readAsStringSync()), isFalse,
+          reason: 'Arabic text found in ${f.path}');
+    }
+  });
+
   testWidgets('system back: splash -> menu', (tester) async {
     setPhone(tester);
     await tester.pumpWidget(app(showIntro: true));
     await pumpFrames(tester, 5);
     expect(find.text('Tap to continue'), findsOneWidget);
+    expect(find.text('Sneak. Wall-jump. Empty every vault.'), findsOneWidget);
     await systemBack(tester);
     expect(find.text('Start heist'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -157,8 +178,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('settings: system back and in-app back to menu',
-      (tester) async {
+  testWidgets('settings: system back and in-app back to menu', (tester) async {
     setPhone(tester);
     await tester.pumpWidget(app());
     await pumpFrames(tester, 5);

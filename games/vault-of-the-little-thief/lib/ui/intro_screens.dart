@@ -82,11 +82,11 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                         const SizedBox(height: 10),
                         const Text(
-                          'قبو اللص الصغير',
+                          'Sneak. Wall-jump. Empty every vault.',
                           style: TextStyle(
                               color: VaultColors.cream,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 22),
                         const SizedBox(
