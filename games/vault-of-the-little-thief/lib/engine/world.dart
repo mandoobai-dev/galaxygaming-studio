@@ -1,0 +1,607 @@
+/// Deterministic fixed-step physics + game rules for
+/// Vault of the Little Thief. Pure Dart, no Flutter imports.
+///
+/// The simulation advances in fixed sub-steps of [World.fixedDt] seconds,
+/// so the same input sequence always produces the same result — that is
+/// what lets the test-suite bot prove every level is completable.
+library;
+
+import 'dart:math' as math;
+
+import 'level.dart';
+
+/// One tick of player intent. [jumpPressed] / [jumpReleased] are edges
+/// (true for exactly one tick); [jumpHeld] is the current button state.
+class Input {
+  const Input({
+    this.left = false,
+    this.right = false,
+    this.jumpPressed = false,
+    this.jumpReleased = false,
+    this.jumpHeld = false,
+  });
+
+  final bool left;
+  final bool right;
+  final bool jumpPressed;
+  final bool jumpReleased;
+  final bool jumpHeld;
+
+  static const Input none = Input();
+}
+
+enum GameEventType {
+  jump,
+  wallJump,
+  land,
+  gold,
+  treasure,
+  checkpoint,
+  death,
+  respawn,
+  complete,
+  fallerDrop,
+  fallerLand,
+}
+
+class GameEvent {
+  const GameEvent(this.type, {this.x = 0, this.y = 0, this.label = ''});
+  final GameEventType type;
+  final double x;
+  final double y;
+  final String label;
+}
+
+enum FallerState { idle, shaking, falling, landed, resetting }
+
+class FallerRuntime {
+  FallerRuntime(this.def) : y = def.y;
+  final FallingDef def;
+  double y;
+  double vy = 0;
+  double timer = 0;
+  FallerState state = FallerState.idle;
+
+  Aabb get box => Aabb(def.x, y, def.w, def.h);
+  bool get isLethal => state == FallerState.falling && vy > 220;
+
+  void reset() {
+    y = def.y;
+    vy = 0;
+    timer = 0;
+    state = FallerState.idle;
+  }
+}
+
+class GuardRuntime {
+  GuardRuntime(this.def)
+      : x = def.startX,
+        dir = def.startDir;
+  final GuardDef def;
+
+  /// Centre-x of the guard.
+  double x;
+  int dir;
+
+  static const double width = 30;
+  static const double height = 46;
+
+  Aabb get box => Aabb(x - width / 2, def.feetY - height, width, height);
+
+  void reset() {
+    x = def.startX;
+    dir = def.startDir;
+  }
+
+  void update(double dt) {
+    x += dir * def.speed * dt;
+    if (x >= def.maxX) {
+      x = def.maxX;
+      dir = -1;
+    } else if (x <= def.minX) {
+      x = def.minX;
+      dir = 1;
+    }
+  }
+}
+
+class World {
+  World(this.level) {
+    fallers = level.fallers.map(FallerRuntime.new).toList();
+    guards = level.guards.map(GuardRuntime.new).toList();
+    resetAll();
+  }
+
+  final LevelDef level;
+
+  // ---- tuning -------------------------------------------------------------
+  static const double fixedDt = 1 / 120;
+  static const double playerW = 26;
+  static const double playerH = 36;
+  static const double gravity = 2000;
+  static const double runSpeed = 262;
+  static const double groundAccel = 3200;
+  static const double airAccel = 2100;
+  static const double jumpVelocity = 762;
+  static const double wallJumpVelocityY = 716;
+  static const double wallJumpVelocityX = 302;
+  static const double maxFallSpeed = 920;
+  static const double wallSlideSpeed = 138;
+  static const double coyoteTime = 0.09;
+  static const double jumpBufferTime = 0.12;
+
+  // ---- state --------------------------------------------------------------
+  double time = 0;
+  double _accumulator = 0;
+
+  /// Player top-left position and velocity.
+  double px = 0;
+  double py = 0;
+  double vx = 0;
+  double vy = 0;
+  int facing = 1;
+  bool grounded = false;
+
+  /// -1 = wall on the left, +1 = wall on the right, 0 = none.
+  int wallDir = 0;
+  bool wallSliding = false;
+
+  double _coyote = 0;
+  double _jumpBuffer = 0;
+  double _wallJumpLock = 0;
+  bool _wasGrounded = false;
+  double _fallSpeedAtLand = 0;
+
+  int deaths = 0;
+  bool dead = false;
+  double _deadTimer = 0;
+  static const double respawnDelay = 0.9;
+
+  bool completed = false;
+  double completedAt = 0;
+
+  final Set<int> collectedGold = {};
+  final Set<int> collectedTreasures = {};
+  final Set<int> activatedCheckpoints = {};
+  double respawnX = 0;
+  double respawnFeetY = 0;
+
+  late final List<FallerRuntime> fallers;
+  late final List<GuardRuntime> guards;
+
+  /// Index of the moving platform the player is standing on, if any.
+  int? standingMover;
+  List<Aabb> _moverBoxes = const [];
+
+  final List<GameEvent> _events = [];
+
+  double get centerX => px + playerW / 2;
+  double get centerY => py + playerH / 2;
+  double get feetY => py + playerH;
+  Aabb get playerBox => Aabb(px, py, playerW, playerH);
+  int get goldCount => collectedGold.length;
+  int get treasureCount => collectedTreasures.length;
+
+  List<GameEvent> drainEvents() {
+    final out = List<GameEvent>.of(_events);
+    _events.clear();
+    return out;
+  }
+
+  void _emit(GameEventType type, {double? x, double? y, String label = ''}) {
+    _events
+        .add(GameEvent(type, x: x ?? centerX, y: y ?? centerY, label: label));
+  }
+
+  /// Full reset: back to spawn, gold restored, clock at zero.
+  void resetAll() {
+    time = 0;
+    _accumulator = 0;
+    deaths = 0;
+    dead = false;
+    _deadTimer = 0;
+    completed = false;
+    completedAt = 0;
+    collectedGold.clear();
+    collectedTreasures.clear();
+    activatedCheckpoints.clear();
+    respawnX = level.spawnX;
+    respawnFeetY = level.spawnFeetY;
+    for (final f in fallers) {
+      f.reset();
+    }
+    for (final g in guards) {
+      g.reset();
+    }
+    _moverBoxes = level.movers.map((m) => m.boxAt(0)).toList();
+    _placeAtRespawn();
+    _events.clear();
+  }
+
+  void _placeAtRespawn() {
+    px = respawnX - playerW / 2;
+    py = respawnFeetY - playerH;
+    vx = 0;
+    vy = 0;
+    grounded = false;
+    wallDir = 0;
+    wallSliding = false;
+    standingMover = null;
+    _coyote = 0;
+    _jumpBuffer = 0;
+    _wallJumpLock = 0;
+  }
+
+  /// UI "retry now" button: skip the remaining death pause.
+  void skipDeathPause() {
+    if (dead) _respawn();
+  }
+
+  void _respawn() {
+    dead = false;
+    _deadTimer = 0;
+    // Traps reset so the retry is fair and predictable; collected gold and
+    // activated checkpoints are kept.
+    for (final f in fallers) {
+      f.reset();
+    }
+    for (final g in guards) {
+      g.reset();
+    }
+    _placeAtRespawn();
+    _emit(GameEventType.respawn);
+  }
+
+  void _die(String cause) {
+    if (dead || completed) return;
+    dead = true;
+    deaths++;
+    _deadTimer = respawnDelay;
+    _emit(GameEventType.death, label: cause);
+  }
+
+  /// Advance the simulation by [dt] real seconds, in fixed sub-steps.
+  /// [inputForStep] is consulted once per sub-step so edge inputs
+  /// (jump pressed/released) land on exactly one sub-step.
+  void advance(double dt, Input Function() inputForStep) {
+    if (dt <= 0) return;
+    _accumulator += math.min(dt, 0.1);
+    while (_accumulator >= fixedDt) {
+      _accumulator -= fixedDt;
+      step(inputForStep());
+    }
+  }
+
+  /// One fixed simulation step.
+  void step(Input input) {
+    if (completed) return;
+
+    time += fixedDt;
+
+    // Moving platforms: remember where they were, compute where they are,
+    // and carry a standing player by the delta.
+    final prevMovers = _moverBoxes;
+    _moverBoxes = level.movers.map((m) => m.boxAt(time)).toList();
+    if (!dead && standingMover != null && grounded) {
+      final i = standingMover!;
+      px += _moverBoxes[i].x - prevMovers[i].x;
+      py += _moverBoxes[i].y - prevMovers[i].y;
+    }
+
+    for (final g in guards) {
+      g.update(fixedDt);
+    }
+    _updateFallers();
+
+    if (dead) {
+      _deadTimer -= fixedDt;
+      if (_deadTimer <= 0) _respawn();
+      return;
+    }
+
+    _stepPlayer(input);
+    _checkInteractions();
+  }
+
+  List<Aabb> get _solids => [
+        for (final p in level.platforms) p.box,
+        ..._moverBoxes,
+      ];
+
+  void _stepPlayer(Input input) {
+    const dt = fixedDt;
+    _wasGrounded = grounded;
+    if (grounded) {
+      _coyote = coyoteTime;
+    } else {
+      _coyote = math.max(0, _coyote - dt);
+    }
+    if (input.jumpPressed) {
+      _jumpBuffer = jumpBufferTime;
+    } else {
+      _jumpBuffer = math.max(0, _jumpBuffer - dt);
+    }
+    _wallJumpLock = math.max(0, _wallJumpLock - dt);
+
+    // Variable jump height: letting go early cuts the rise short.
+    if (input.jumpReleased && vy < -230) {
+      vy *= 0.48;
+    }
+
+    // --- horizontal movement ---
+    final dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (dir != 0 && _wallJumpLock <= 0) facing = dir;
+    final accel = grounded ? groundAccel : airAccel;
+    final control = _wallJumpLock > 0 ? 0.25 : 1.0;
+    if (dir != 0) {
+      vx = _approach(vx, dir * runSpeed, accel * control * dt);
+    } else {
+      final friction = grounded ? groundAccel : airAccel * 0.35;
+      vx = _approach(vx, 0, friction * dt);
+    }
+
+    // --- jumping ---
+    wallSliding = !grounded &&
+        wallDir != 0 &&
+        vy > 0 &&
+        ((wallDir < 0 && input.left) || (wallDir > 0 && input.right));
+    if (_jumpBuffer > 0) {
+      if (grounded || _coyote > 0) {
+        vy = -jumpVelocity;
+        grounded = false;
+        _coyote = 0;
+        _jumpBuffer = 0;
+        standingMover = null;
+        _emit(GameEventType.jump);
+      } else if (wallDir != 0) {
+        vy = -wallJumpVelocityY;
+        vx = -wallDir * wallJumpVelocityX;
+        facing = -wallDir;
+        _wallJumpLock = 0.14;
+        _jumpBuffer = 0;
+        _emit(GameEventType.wallJump);
+      }
+    }
+
+    // --- gravity ---
+    vy += gravity * dt;
+    final cap = wallSliding ? wallSlideSpeed : maxFallSpeed;
+    if (vy > cap) vy = cap;
+    _fallSpeedAtLand = vy;
+
+    // --- integrate X, resolve ---
+    px += vx * dt;
+    wallDir = 0;
+    for (final s in _solids) {
+      if (!playerBox.overlaps(s)) continue;
+      if (vx > 0) {
+        px = s.left - playerW;
+        wallDir = 1;
+      } else if (vx < 0) {
+        px = s.right;
+        wallDir = -1;
+      } else {
+        // Pushed into a wall by a moving platform: eject the short way.
+        final pushLeft = (px + playerW) - s.left;
+        final pushRight = s.right - px;
+        if (pushLeft < pushRight) {
+          px = s.left - playerW;
+          wallDir = 1;
+        } else {
+          px = s.right;
+          wallDir = -1;
+        }
+      }
+      vx = 0;
+    }
+    // Wall probe (for sliding) even when not actively pressing into it.
+    if (wallDir == 0 && !grounded) {
+      final probeL = Aabb(px - 2, py + 4, 2, playerH - 8);
+      final probeR = Aabb(px + playerW, py + 4, 2, playerH - 8);
+      for (final s in _solids) {
+        if (probeL.overlaps(s)) wallDir = -1;
+        if (probeR.overlaps(s)) wallDir = 1;
+      }
+    }
+
+    // --- integrate Y, resolve ---
+    py += vy * dt;
+    final wasAirborne = !grounded;
+    grounded = false;
+    standingMover = null;
+    for (var i = 0; i < _solids.length; i++) {
+      final s = _solids[i];
+      if (!playerBox.overlaps(s)) continue;
+      if (vy >= 0 && (py + playerH) - s.top < s.bottom - py) {
+        py = s.top - playerH;
+        if (wasAirborne && _fallSpeedAtLand > 260) {
+          _emit(GameEventType.land, y: feetY);
+        }
+        vy = 0;
+        grounded = true;
+        final moverIndex = i - level.platforms.length;
+        if (moverIndex >= 0) standingMover = moverIndex;
+      } else if (vy < 0) {
+        py = s.bottom;
+        vy = 0;
+      }
+    }
+    // Standing still on ground: gravity each step re-collides, so
+    // `grounded` stays true. If we walked off an edge it flips false.
+    if (!_wasGrounded && grounded) {
+      // landed this step (event already emitted above when fast)
+    }
+  }
+
+  void _updateFallers() {
+    for (final f in fallers) {
+      switch (f.state) {
+        case FallerState.idle:
+          if (!dead &&
+              (centerX - f.box.centerX).abs() < f.def.w / 2 + 14 &&
+              centerY > f.box.bottom) {
+            f.state = FallerState.shaking;
+            f.timer = f.def.shakeTime;
+          }
+        case FallerState.shaking:
+          f.timer -= fixedDt;
+          if (f.timer <= 0) {
+            f.state = FallerState.falling;
+            f.vy = 60;
+            _emit(GameEventType.fallerDrop, x: f.box.centerX, y: f.box.centerY);
+          }
+        case FallerState.falling:
+          f.vy += gravity * 1.15 * fixedDt;
+          f.y += f.vy * fixedDt;
+          if (f.y >= f.def.landY) {
+            f.y = f.def.landY;
+            f.vy = 0;
+            f.state = FallerState.landed;
+            f.timer = f.def.landedTime;
+            _emit(GameEventType.fallerLand, x: f.box.centerX, y: f.box.bottom);
+          }
+        case FallerState.landed:
+          f.timer -= fixedDt;
+          if (f.timer <= 0) {
+            f.state = FallerState.resetting;
+          }
+        case FallerState.resetting:
+          f.y -= 190 * fixedDt;
+          if (f.y <= f.def.y) {
+            f.reset();
+          }
+      }
+    }
+  }
+
+  void _checkInteractions() {
+    final box = playerBox;
+    final hurt = box.shrink(5, 4);
+
+    // Exit first: touching the chest wins even next to a trap.
+    if (box.overlaps(level.exit.box.shrink(4, 0))) {
+      completed = true;
+      completedAt = time;
+      _emit(GameEventType.complete,
+          x: level.exit.box.centerX, y: level.exit.box.centerY);
+      return;
+    }
+
+    // Fell out of the vault.
+    if (py > kWorldHeight + 40) {
+      _die('fall');
+      return;
+    }
+
+    // Spikes.
+    for (final s in level.spikes) {
+      if (hurt.overlaps(s.box.shrink(4, 6))) {
+        _die('spikes');
+        return;
+      }
+    }
+
+    // Saws (circle vs box).
+    for (final saw in level.saws) {
+      final c = saw.centerAt(time);
+      final nearestX = _clamp(c.x, hurt.left, hurt.right);
+      final nearestY = _clamp(c.y, hurt.top, hurt.bottom);
+      final dx = c.x - nearestX;
+      final dy = c.y - nearestY;
+      final rr = saw.r - 5;
+      if (dx * dx + dy * dy < rr * rr) {
+        _die('saw');
+        return;
+      }
+    }
+
+    // Lasers (segment vs box).
+    for (final laser in level.lasers) {
+      if (!laser.isOn(time)) continue;
+      if (_segmentHitsBox(laser.x1, laser.y1, laser.x2, laser.y2, hurt)) {
+        _die('laser');
+        return;
+      }
+    }
+
+    // Falling blocks.
+    for (final f in fallers) {
+      if (f.isLethal && hurt.overlaps(f.box.shrink(3, 3))) {
+        _die('crushed');
+        return;
+      }
+    }
+
+    // Guards.
+    for (final g in guards) {
+      if (hurt.overlaps(g.box.shrink(5, 3))) {
+        _die('guard');
+        return;
+      }
+    }
+
+    // Gold.
+    for (var i = 0; i < level.gold.length; i++) {
+      if (collectedGold.contains(i)) continue;
+      final g = level.gold[i];
+      if (_dist2(centerX, centerY, g.cx, g.cy) < 30 * 30) {
+        collectedGold.add(i);
+        _emit(GameEventType.gold, x: g.cx, y: g.cy);
+      }
+    }
+
+    // Treasures.
+    for (var i = 0; i < level.treasures.length; i++) {
+      if (collectedTreasures.contains(i)) continue;
+      final t = level.treasures[i];
+      if (_dist2(centerX, centerY, t.cx, t.cy) < 38 * 38) {
+        collectedTreasures.add(i);
+        _emit(GameEventType.treasure, x: t.cx, y: t.cy, label: t.name);
+      }
+    }
+
+    // Checkpoints.
+    for (var i = 0; i < level.checkpoints.length; i++) {
+      if (activatedCheckpoints.contains(i)) continue;
+      final c = level.checkpoints[i];
+      if ((centerX - c.x).abs() < 30 && (feetY - c.feetY).abs() < 60) {
+        activatedCheckpoints.add(i);
+        respawnX = c.x;
+        respawnFeetY = c.feetY;
+        _emit(GameEventType.checkpoint, x: c.x, y: c.feetY - 30);
+      }
+    }
+  }
+
+  /// Current box of moving platform [i] (for rendering / bot).
+  Aabb moverBox(int i) => _moverBoxes[i];
+
+  static double _approach(double v, double target, double delta) {
+    if (v < target) return math.min(v + delta, target);
+    return math.max(v - delta, target);
+  }
+
+  static double _clamp(double v, double lo, double hi) =>
+      v < lo ? lo : (v > hi ? hi : v);
+
+  static double _dist2(double x1, double y1, double x2, double y2) {
+    final dx = x1 - x2;
+    final dy = y1 - y2;
+    return dx * dx + dy * dy;
+  }
+
+  static bool _segmentHitsBox(
+      double x1, double y1, double x2, double y2, Aabb b) {
+    if (b.containsPoint(x1, y1) || b.containsPoint(x2, y2)) return true;
+    // Sample the segment finely; beams are short and steps are small.
+    final len = math.sqrt(_dist2(x1, y1, x2, y2));
+    final steps = math.max(2, (len / 4).ceil());
+    for (var i = 0; i <= steps; i++) {
+      final t = i / steps;
+      if (b.containsPoint(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) {
+        return true;
+      }
+    }
+    return false;
+  }
+}

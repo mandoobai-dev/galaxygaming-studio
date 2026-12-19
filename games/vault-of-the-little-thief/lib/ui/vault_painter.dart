@@ -1,0 +1,863 @@
+/// All game art is drawn in code: a dark golden vault, a hooded little
+/// thief, patrolling guards, saws, lasers, falling stone and treasure.
+/// No image assets anywhere.
+library;
+
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../engine/level.dart';
+import '../engine/world.dart';
+import 'particles.dart';
+
+class VaultColors {
+  static const bgDeep = Color(0xFF0B0E1A);
+  static const bgMid = Color(0xFF161C30);
+  static const stone = Color(0xFF2B3247);
+  static const stoneDark = Color(0xFF1D2336);
+  static const stoneLight = Color(0xFF3A4258);
+  static const gold = Color(0xFFE8B84B);
+  static const goldBright = Color(0xFFFFD977);
+  static const goldDark = Color(0xFF9A7422);
+  static const teal = Color(0xFF2EC4B6);
+  static const cloak = Color(0xFF274156);
+  static const danger = Color(0xFFE5484D);
+  static const cream = Color(0xFFF4E9D4);
+}
+
+class VaultPainter extends CustomPainter {
+  VaultPainter({required this.world, required this.particles});
+
+  final World world;
+  final ParticleSystem particles;
+
+  LevelDef get level => world.level;
+  double get t => world.time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale =
+        math.min(size.width / kWorldWidth, size.height / kWorldHeight);
+    final dx = (size.width - kWorldWidth * scale) / 2;
+    final dy = (size.height - kWorldHeight * scale) / 2;
+    canvas.drawRect(Offset.zero & size, Paint()..color = VaultColors.bgDeep);
+    canvas.save();
+    canvas.translate(dx, dy);
+    canvas.scale(scale);
+    canvas.clipRect(const Rect.fromLTWH(0, 0, kWorldWidth, kWorldHeight));
+
+    _background(canvas);
+    _tracks(canvas);
+    for (final p in level.platforms) {
+      _platform(canvas, p.box);
+    }
+    for (var i = 0; i < level.movers.length; i++) {
+      _mover(canvas, world.moverBox(i));
+    }
+    for (final s in level.spikes) {
+      _spikes(canvas, s.box);
+    }
+    for (final f in world.fallers) {
+      _faller(canvas, f);
+    }
+    for (final laser in level.lasers) {
+      _laser(canvas, laser);
+    }
+    for (var i = 0; i < level.checkpoints.length; i++) {
+      _checkpoint(
+          canvas, level.checkpoints[i], world.activatedCheckpoints.contains(i));
+    }
+    _exit(canvas);
+    for (var i = 0; i < level.gold.length; i++) {
+      if (!world.collectedGold.contains(i)) {
+        _coin(canvas, level.gold[i].cx, level.gold[i].cy, i);
+      }
+    }
+    for (var i = 0; i < level.treasures.length; i++) {
+      if (!world.collectedTreasures.contains(i)) {
+        _treasure(canvas, level.treasures[i]);
+      }
+    }
+    for (final saw in level.saws) {
+      _saw(canvas, saw);
+    }
+    for (final g in world.guards) {
+      _guard(canvas, g);
+    }
+    if (!world.completed) _thief(canvas);
+    _particles(canvas);
+    _vignette(canvas);
+    canvas.restore();
+  }
+
+  // ---- background ---------------------------------------------------------
+  void _background(Canvas canvas) {
+    const rect = Rect.fromLTWH(0, 0, kWorldWidth, kWorldHeight);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF1A2138), VaultColors.bgMid, VaultColors.bgDeep],
+        ).createShader(rect),
+    );
+    // Distant arches.
+    final archPaint = Paint()..color = const Color(0xFF11172A);
+    for (var i = 0; i < 4; i++) {
+      final x = 70.0 + i * 240;
+      final path = Path()
+        ..moveTo(x, 540)
+        ..lineTo(x, 210)
+        ..quadraticBezierTo(x + 85, 90, x + 170, 210)
+        ..lineTo(x + 170, 540)
+        ..close();
+      canvas.drawPath(path, archPaint);
+    }
+    // Brick seams.
+    final seam = Paint()
+      ..color = Colors.white.withOpacity(0.035)
+      ..strokeWidth = 1.4;
+    for (var y = 56.0; y < kWorldHeight; y += 44) {
+      canvas.drawLine(Offset(0, y), Offset(kWorldWidth, y), seam);
+    }
+    for (var row = 0; row < 12; row++) {
+      final y = 56.0 + row * 44;
+      final offset = row.isEven ? 0.0 : 44.0;
+      for (var x = offset; x < kWorldWidth; x += 88) {
+        canvas.drawLine(Offset(x, y), Offset(x, y + 44), seam);
+      }
+    }
+    // Glowing vault window.
+    const windowCenter = Offset(480, 118);
+    canvas.drawCircle(
+      windowCenter,
+      86,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          VaultColors.gold.withOpacity(0.20),
+          VaultColors.gold.withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: windowCenter, radius: 86)),
+    );
+    canvas.drawCircle(
+        windowCenter,
+        34,
+        Paint()
+          ..color = VaultColors.gold.withOpacity(0.16)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3);
+    canvas.drawCircle(
+        windowCenter,
+        22,
+        Paint()
+          ..color = VaultColors.gold.withOpacity(0.12)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
+    // Torches.
+    _torch(canvas, 92, 150);
+    _torch(canvas, 868, 150);
+    _torch(canvas, 480, 66);
+  }
+
+  void _torch(Canvas canvas, double x, double y) {
+    final flicker = 0.85 + 0.15 * math.sin(t * 11 + x);
+    canvas.drawCircle(
+      Offset(x, y),
+      74 * flicker,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          const Color(0xFFFF9A3C).withOpacity(0.28),
+          const Color(0xFFFF9A3C).withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: Offset(x, y), radius: 74)),
+    );
+    canvas.drawRect(Rect.fromLTWH(x - 3, y + 6, 6, 26),
+        Paint()..color = const Color(0xFF5A4028));
+    final flame = Path()
+      ..moveTo(x - 8, y + 8)
+      ..quadraticBezierTo(
+          x - 9, y - 8, x + math.sin(t * 9 + x) * 3, y - 20 * flicker)
+      ..quadraticBezierTo(x + 9, y - 8, x + 8, y + 8)
+      ..close();
+    canvas.drawPath(flame, Paint()..color = const Color(0xFFFF9A3C));
+    canvas.drawCircle(
+        Offset(x, y), 4.6, Paint()..color = VaultColors.goldBright);
+  }
+
+  // ---- geometry -----------------------------------------------------------
+  void _tracks(Canvas canvas) {
+    final track = Paint()
+      ..color = VaultColors.gold.withOpacity(0.22)
+      ..strokeWidth = 2.4;
+    for (final m in level.movers) {
+      _dashedLine(canvas, Offset(m.x + m.w / 2, m.y + m.h / 2),
+          Offset(m.x + m.dx + m.w / 2, m.y + m.dy + m.h / 2), track);
+    }
+    for (final s in level.saws) {
+      if (s.dx != 0 || s.dy != 0) {
+        _dashedLine(canvas, Offset(s.cx, s.cy),
+            Offset(s.cx + s.dx, s.cy + s.dy), track);
+      }
+    }
+  }
+
+  void _dashedLine(Canvas canvas, Offset a, Offset b, Paint paint) {
+    final total = (b - a).distance;
+    if (total < 1) return;
+    final dir = (b - a) / total;
+    for (var d = 0.0; d < total; d += 14) {
+      canvas.drawLine(a + dir * d, a + dir * math.min(d + 7, total), paint);
+    }
+  }
+
+  void _platform(Canvas canvas, Aabb box) {
+    final rect = Rect.fromLTWH(box.x, box.y, box.w, box.h);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            VaultColors.stoneLight,
+            VaultColors.stone,
+            VaultColors.stoneDark
+          ],
+        ).createShader(rect),
+    );
+    // Stone block seams.
+    final seam = Paint()
+      ..color = Colors.black.withOpacity(0.22)
+      ..strokeWidth = 1.2;
+    for (var x = box.x + 42; x < box.right - 4; x += 42) {
+      canvas.drawLine(Offset(x, box.y + 3), Offset(x, box.bottom - 2), seam);
+    }
+    if (box.h > 34) {
+      canvas.drawLine(Offset(box.x + 2, box.y + 30),
+          Offset(box.right - 2, box.y + 30), seam);
+    }
+    // Golden top edge (the walkable surface reads instantly).
+    canvas.drawRect(Rect.fromLTWH(box.x, box.y, box.w, 4),
+        Paint()..color = VaultColors.gold.withOpacity(0.85));
+    canvas.drawRect(Rect.fromLTWH(box.x, box.y + 4, box.w, 2),
+        Paint()..color = VaultColors.goldDark.withOpacity(0.7));
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..color = Colors.black.withOpacity(0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+  }
+
+  void _mover(Canvas canvas, Aabb box) {
+    final rect = Rect.fromLTWH(box.x, box.y, box.w, box.h);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(5)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF8A5A33), Color(0xFF5F3D22)],
+        ).createShader(rect),
+    );
+    canvas.drawRect(Rect.fromLTWH(box.x, box.y, box.w, 4),
+        Paint()..color = VaultColors.gold);
+    final rivet = Paint()..color = VaultColors.goldBright;
+    for (final fx in [0.12, 0.5, 0.88]) {
+      canvas.drawCircle(
+          Offset(box.x + box.w * fx, box.y + box.h - 5), 2.4, rivet);
+    }
+    // Hanging chains.
+    final chain = Paint()
+      ..color = const Color(0xFF9AA3B8).withOpacity(0.55)
+      ..strokeWidth = 2;
+    _dashedLine(
+        canvas, Offset(box.x + 8, box.y), Offset(box.x + 8, box.y - 30), chain);
+    _dashedLine(canvas, Offset(box.right - 8, box.y),
+        Offset(box.right - 8, box.y - 30), chain);
+  }
+
+  void _spikes(Canvas canvas, Aabb box) {
+    final paint = Paint()..color = const Color(0xFFC7CEDD);
+    final shade = Paint()..color = const Color(0xFF7E879C);
+    const spikeW = 16.0;
+    final count = (box.w / spikeW).ceil();
+    for (var i = 0; i < count; i++) {
+      final x = box.x + i * spikeW;
+      final path = Path()
+        ..moveTo(x, box.bottom)
+        ..lineTo(x + spikeW / 2, box.y)
+        ..lineTo(x + spikeW, box.bottom)
+        ..close();
+      canvas.drawPath(path, paint);
+      final half = Path()
+        ..moveTo(x + spikeW / 2, box.y)
+        ..lineTo(x + spikeW, box.bottom)
+        ..lineTo(x + spikeW / 2, box.bottom)
+        ..close();
+      canvas.drawPath(half, shade);
+    }
+    canvas.drawRect(Rect.fromLTWH(box.x, box.bottom - 3, box.w, 3),
+        Paint()..color = VaultColors.goldDark);
+  }
+
+  void _saw(Canvas canvas, SawDef saw) {
+    final c = saw.centerAt(t);
+    final center = Offset(c.x, c.y);
+    canvas.drawCircle(
+      center,
+      saw.r + 12,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          VaultColors.danger.withOpacity(0.20),
+          VaultColors.danger.withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: center, radius: saw.r + 12)),
+    );
+    const teeth = 12;
+    final rot = t * 9;
+    final path = Path();
+    for (var i = 0; i < teeth * 2; i++) {
+      final angle = rot + i * math.pi / teeth;
+      final r = i.isEven ? saw.r : saw.r * 0.78;
+      final p = center + Offset(math.cos(angle) * r, math.sin(angle) * r);
+      if (i == 0) {
+        path.moveTo(p.dx, p.dy);
+      } else {
+        path.lineTo(p.dx, p.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, Paint()..color = const Color(0xFFD5DBE8));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = const Color(0xFF6E778C)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+    canvas.drawCircle(
+        center, saw.r * 0.34, Paint()..color = VaultColors.stoneDark);
+    canvas.drawCircle(
+        center, saw.r * 0.16, Paint()..color = VaultColors.danger);
+  }
+
+  void _laser(Canvas canvas, LaserDef laser) {
+    final a = Offset(laser.x1, laser.y1);
+    final b = Offset(laser.x2, laser.y2);
+    // Emitters.
+    for (final p in [a, b]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromCenter(center: p, width: 16, height: 16),
+            const Radius.circular(4)),
+        Paint()..color = VaultColors.stoneDark,
+      );
+      canvas.drawCircle(p, 4.5, Paint()..color = VaultColors.gold);
+    }
+    if (laser.isOn(t)) {
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = VaultColors.danger.withOpacity(0.30)
+          ..strokeWidth = 11
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = VaultColors.danger
+          ..strokeWidth = 4.4
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = Colors.white
+          ..strokeWidth = 1.6
+          ..strokeCap = StrokeCap.round,
+      );
+    } else if (laser.isWarning(t) && (t * 9).floor().isEven) {
+      _dashedLine(
+        canvas,
+        a,
+        b,
+        Paint()
+          ..color = VaultColors.danger.withOpacity(0.65)
+          ..strokeWidth = 2,
+      );
+    }
+  }
+
+  void _faller(Canvas canvas, FallerRuntime f) {
+    var shakeX = 0.0;
+    if (f.state == FallerState.shaking) {
+      shakeX = math.sin(t * 72) * 2.4;
+    }
+    final box = f.box.translate(shakeX, 0);
+    final rect = Rect.fromLTWH(box.x, box.y, box.w, box.h);
+    // Chain to the ceiling while hanging.
+    if (f.state == FallerState.idle || f.state == FallerState.shaking) {
+      _dashedLine(
+        canvas,
+        Offset(box.centerX, 16),
+        Offset(box.centerX, box.y),
+        Paint()
+          ..color = const Color(0xFF9AA3B8).withOpacity(0.6)
+          ..strokeWidth = 2.4,
+      );
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF4A5168), Color(0xFF2A3044)],
+        ).createShader(rect),
+    );
+    // Cracks.
+    final crack = Paint()
+      ..color = Colors.black.withOpacity(0.4)
+      ..strokeWidth = 1.4;
+    canvas.drawLine(
+        Offset(box.x + 8, box.y + 6), Offset(box.x + 18, box.y + 20), crack);
+    canvas.drawLine(
+        Offset(box.x + 18, box.y + 20), Offset(box.x + 12, box.y + 32), crack);
+    canvas.drawLine(Offset(box.right - 9, box.y + 8),
+        Offset(box.right - 18, box.y + 24), crack);
+    // Warning stripes on the crushing face.
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(box.x, box.bottom - 9, box.w, 9));
+    for (var x = box.x - 10; x < box.right + 10; x += 14) {
+      final stripe = Path()
+        ..moveTo(x, box.bottom)
+        ..lineTo(x + 7, box.bottom - 9)
+        ..lineTo(x + 14, box.bottom - 9)
+        ..lineTo(x + 7, box.bottom)
+        ..close();
+      canvas.drawPath(stripe, Paint()..color = VaultColors.gold);
+    }
+    canvas.restore();
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(4)),
+      Paint()
+        ..color = Colors.black.withOpacity(0.4)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+  }
+
+  // ---- pickups & exit -----------------------------------------------------
+  void _coin(Canvas canvas, double cx, double cy, int index) {
+    final bob = math.sin(t * 3 + index * 1.3) * 3;
+    final squish = 0.35 + 0.65 * math.cos(t * 4.2 + index).abs();
+    final center = Offset(cx, cy + bob);
+    canvas.drawCircle(
+      center,
+      17,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          VaultColors.gold.withOpacity(0.35),
+          VaultColors.gold.withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: center, radius: 17)),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: center, width: 19 * squish, height: 19),
+      Paint()..color = VaultColors.gold,
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: center, width: 12.5 * squish, height: 12.5),
+      Paint()..color = VaultColors.goldBright,
+    );
+    if (squish > 0.75) {
+      canvas.drawCircle(center, 2.6, Paint()..color = VaultColors.goldDark);
+    }
+  }
+
+  void _treasure(Canvas canvas, TreasureDef treasure) {
+    final bob = math.sin(t * 2.4) * 4;
+    final center = Offset(treasure.cx, treasure.cy + bob);
+    final colors = [
+      const Color(0xFF2EE6A8),
+      const Color(0xFFFF5A76),
+      const Color(0xFFB78CFF)
+    ];
+    final color = colors[(level.id - 1) % colors.length];
+    canvas.drawCircle(
+      center,
+      34,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          color.withOpacity(0.45),
+          color.withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: center, radius: 34)),
+    );
+    final gem = Path()
+      ..moveTo(center.dx, center.dy - 17)
+      ..lineTo(center.dx + 13, center.dy - 4)
+      ..lineTo(center.dx, center.dy + 18)
+      ..lineTo(center.dx - 13, center.dy - 4)
+      ..close();
+    canvas.drawPath(gem, Paint()..color = color);
+    final facet = Path()
+      ..moveTo(center.dx, center.dy - 17)
+      ..lineTo(center.dx + 13, center.dy - 4)
+      ..lineTo(center.dx - 13, center.dy - 4)
+      ..close();
+    canvas.drawPath(facet, Paint()..color = Colors.white.withOpacity(0.45));
+    canvas.drawPath(
+      gem,
+      Paint()
+        ..color = Colors.white.withOpacity(0.8)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+    // Sparkles.
+    for (var i = 0; i < 3; i++) {
+      final a = t * 2 + i * 2.1;
+      final p = center + Offset(math.cos(a) * 22, math.sin(a) * 14);
+      canvas.drawCircle(p, 2, Paint()..color = Colors.white.withOpacity(0.9));
+    }
+  }
+
+  void _checkpoint(Canvas canvas, CheckpointDef c, bool active) {
+    final base = Offset(c.x, c.feetY);
+    canvas.drawLine(
+      base,
+      Offset(c.x, c.feetY - 52),
+      Paint()
+        ..color = const Color(0xFF9AA3B8)
+        ..strokeWidth = 3.4
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(
+        Offset(c.x, c.feetY - 54),
+        4,
+        Paint()
+          ..color = active ? VaultColors.goldBright : VaultColors.goldDark);
+    final wave = math.sin(t * 6) * 3;
+    final flag = Path()
+      ..moveTo(c.x, c.feetY - 52)
+      ..quadraticBezierTo(
+          c.x + 14, c.feetY - 50 + wave, c.x + 27, c.feetY - 44 + wave)
+      ..quadraticBezierTo(c.x + 14, c.feetY - 38 + wave, c.x, c.feetY - 34)
+      ..close();
+    canvas.drawPath(
+        flag,
+        Paint()
+          ..color = active ? const Color(0xFF2EE6A8) : const Color(0xFF5A6478));
+    canvas.drawOval(
+      Rect.fromCenter(center: base, width: 26, height: 7),
+      Paint()..color = Colors.black.withOpacity(0.3),
+    );
+  }
+
+  void _exit(Canvas canvas) {
+    final box = level.exit.box;
+    final rect = Rect.fromLTWH(box.x, box.y, box.w, box.h);
+    // Glow + arch behind the chest.
+    canvas.drawCircle(
+      rect.center,
+      62,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          VaultColors.gold.withOpacity(0.32),
+          VaultColors.gold.withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: rect.center, radius: 62)),
+    );
+    final arch = Path()
+      ..moveTo(box.x - 12, box.bottom)
+      ..lineTo(box.x - 12, box.y + 16)
+      ..quadraticBezierTo(box.centerX, box.y - 30, box.right + 12, box.y + 16)
+      ..lineTo(box.right + 12, box.bottom);
+    canvas.drawPath(
+      arch,
+      Paint()
+        ..color = VaultColors.gold.withOpacity(0.5)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+    // Chest body.
+    final body = Rect.fromLTWH(box.x + 3, box.y + 20, box.w - 6, box.h - 20);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(body, const Radius.circular(5)),
+      Paint()..color = const Color(0xFF7A4A26),
+    );
+    // Lid (opens on completion).
+    canvas.save();
+    canvas.translate(box.x + 3, box.y + 22);
+    if (world.completed) canvas.rotate(-0.7);
+    final lid = Rect.fromLTWH(0, -18, box.w - 6, 20);
+    canvas.drawRRect(
+      RRect.fromRectAndCorners(lid,
+          topLeft: const Radius.circular(12),
+          topRight: const Radius.circular(12)),
+      Paint()..color = const Color(0xFF96602F),
+    );
+    canvas.drawRect(Rect.fromLTWH(0, -4, box.w - 6, 5),
+        Paint()..color = VaultColors.goldDark);
+    canvas.restore();
+    // Gold inside when open / spilling coins.
+    if (world.completed) {
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(box.centerX, box.y + 20),
+            width: box.w - 12,
+            height: 14),
+        Paint()..color = VaultColors.goldBright,
+      );
+    }
+    // Bands + lock.
+    canvas.drawRect(Rect.fromLTWH(box.centerX - 4, box.y + 4, 8, box.h - 6),
+        Paint()..color = VaultColors.goldDark);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromCenter(
+              center: Offset(box.centerX, box.y + 30), width: 15, height: 17),
+          const Radius.circular(3)),
+      Paint()..color = VaultColors.gold,
+    );
+    canvas.drawCircle(Offset(box.centerX, box.y + 28), 3.2,
+        Paint()..color = VaultColors.stoneDark);
+    canvas.drawRect(Rect.fromLTWH(box.centerX - 1.6, box.y + 28, 3.2, 6),
+        Paint()..color = VaultColors.stoneDark);
+  }
+
+  // ---- characters ---------------------------------------------------------
+  void _guard(Canvas canvas, GuardRuntime g) {
+    final feet = g.def.feetY;
+    final cx = g.x;
+    final dir = g.dir.toDouble();
+    final walk = math.sin(cx * 0.09);
+    // Lantern glow ahead.
+    final lantern = Offset(cx + dir * 21, feet - 30);
+    canvas.drawCircle(
+      lantern,
+      46,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          const Color(0xFFFFC46B).withOpacity(0.30),
+          const Color(0xFFFFC46B).withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: lantern, radius: 46)),
+    );
+    // Shadow.
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, feet + 2), width: 34, height: 8),
+      Paint()..color = Colors.black.withOpacity(0.35),
+    );
+    // Legs.
+    final legPaint = Paint()
+      ..color = const Color(0xFF3A3F52)
+      ..strokeWidth = 6.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+        Offset(cx, feet - 16), Offset(cx + walk * 8, feet - 1), legPaint);
+    canvas.drawLine(
+        Offset(cx, feet - 16), Offset(cx - walk * 8, feet - 1), legPaint);
+    // Body armour.
+    final body = RRect.fromRectAndRadius(
+        Rect.fromLTWH(cx - 12, feet - 38, 24, 25), const Radius.circular(7));
+    canvas.drawRRect(body, Paint()..color = const Color(0xFF8C4A3C));
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(cx - 12, feet - 38, 24, 10), const Radius.circular(7)),
+      Paint()..color = const Color(0xFFB8C0D4),
+    );
+    canvas.drawRect(Rect.fromLTWH(cx - 12, feet - 20, 24, 4),
+        Paint()..color = VaultColors.goldDark);
+    // Head + helmet.
+    canvas.drawCircle(
+        Offset(cx, feet - 45), 9.5, Paint()..color = const Color(0xFFF0C8A0));
+    final helmet = Path()
+      ..moveTo(cx - 11, feet - 46)
+      ..quadraticBezierTo(cx, feet - 62, cx + 11, feet - 46)
+      ..close();
+    canvas.drawPath(helmet, Paint()..color = const Color(0xFFB8C0D4));
+    canvas.drawRect(Rect.fromLTWH(cx - 12, feet - 48, 24, 4),
+        Paint()..color = const Color(0xFF8E97AC));
+    // Plume.
+    canvas.drawCircle(Offset(cx - dir * 3, feet - 58), 4.6,
+        Paint()..color = VaultColors.danger);
+    // Eyes (stern).
+    final eye = Paint()..color = const Color(0xFF22222E);
+    canvas.drawCircle(Offset(cx + dir * 4, feet - 44), 1.7, eye);
+    // Spear.
+    final spearTop = Offset(cx + dir * 17, feet - 66);
+    canvas.drawLine(
+      Offset(cx + dir * 17, feet - 4),
+      spearTop,
+      Paint()
+        ..color = const Color(0xFF7A5A36)
+        ..strokeWidth = 3.4
+        ..strokeCap = StrokeCap.round,
+    );
+    final tip = Path()
+      ..moveTo(spearTop.dx - 4, spearTop.dy + 2)
+      ..lineTo(spearTop.dx, spearTop.dy - 10)
+      ..lineTo(spearTop.dx + 4, spearTop.dy + 2)
+      ..close();
+    canvas.drawPath(tip, Paint()..color = const Color(0xFFD5DBE8));
+    // Lantern.
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromCenter(center: lantern, width: 11, height: 14),
+          const Radius.circular(3)),
+      Paint()..color = VaultColors.goldDark,
+    );
+    canvas.drawCircle(lantern, 3.6, Paint()..color = VaultColors.goldBright);
+  }
+
+  void _thief(Canvas canvas) {
+    final cx = world.centerX;
+    final feet = world.feetY;
+    final dir = world.facing.toDouble();
+    final speed = world.vx.abs();
+    final running = world.grounded && speed > 30;
+    final runPhase = t * 16;
+    // Squash & stretch.
+    var squash = 1.0;
+    if (!world.grounded) {
+      squash = 1 + (world.vy.abs() / 2600).clamp(0.0, 0.22);
+    }
+    canvas.save();
+    canvas.translate(cx, feet);
+    if (world.dead) {
+      canvas.rotate(dir * 0.5);
+    }
+    canvas.scale(dir / squash, squash);
+    canvas.translate(-cx, -feet);
+
+    final alpha = world.dead ? 0.45 : 1.0;
+    Color c(Color color) => color.withOpacity(alpha);
+
+    // Shadow (only when near ground level of the room).
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, feet + 3), width: 30, height: 7),
+      Paint()..color = Colors.black.withOpacity(0.32 * alpha),
+    );
+    // Scarf flowing behind.
+    final scarfWave = math.sin(t * 10) * 4;
+    final scarf = Path()
+      ..moveTo(cx - 4, feet - 27)
+      ..quadraticBezierTo(cx - 22 - speed * 0.05, feet - 30 + scarfWave,
+          cx - 30 - speed * 0.07, feet - 22 + scarfWave)
+      ..quadraticBezierTo(cx - 20, feet - 20, cx - 5, feet - 21)
+      ..close();
+    canvas.drawPath(scarf, Paint()..color = c(VaultColors.danger));
+    // Legs.
+    final legPaint = Paint()
+      ..color = c(const Color(0xFF1D2A3A))
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    if (running) {
+      final s = math.sin(runPhase);
+      canvas.drawLine(
+          Offset(cx, feet - 13), Offset(cx + s * 9, feet - 1), legPaint);
+      canvas.drawLine(
+          Offset(cx, feet - 13), Offset(cx - s * 9, feet - 1), legPaint);
+    } else if (!world.grounded) {
+      canvas.drawLine(
+          Offset(cx, feet - 13), Offset(cx + 7, feet - 4), legPaint);
+      canvas.drawLine(
+          Offset(cx, feet - 13), Offset(cx - 6, feet - 7), legPaint);
+    } else {
+      canvas.drawLine(
+          Offset(cx - 2, feet - 13), Offset(cx - 5, feet - 1), legPaint);
+      canvas.drawLine(
+          Offset(cx + 3, feet - 13), Offset(cx + 6, feet - 1), legPaint);
+    }
+    // Cloak body.
+    final cloak = Path()
+      ..moveTo(cx - 11, feet - 8)
+      ..quadraticBezierTo(cx - 13, feet - 26, cx - 6, feet - 33)
+      ..lineTo(cx + 8, feet - 33)
+      ..quadraticBezierTo(cx + 13, feet - 22, cx + 11, feet - 8)
+      ..quadraticBezierTo(cx, feet - 4, cx - 11, feet - 8)
+      ..close();
+    canvas.drawPath(cloak, Paint()..color = c(VaultColors.cloak));
+    // Belt + pouch of loot.
+    canvas.drawRect(Rect.fromLTWH(cx - 10, feet - 17, 21, 4),
+        Paint()..color = c(VaultColors.goldDark));
+    canvas.drawCircle(Offset(cx - 9, feet - 11), 5.4,
+        Paint()..color = c(const Color(0xFF8A5A33)));
+    canvas.drawCircle(Offset(cx - 9, feet - 13), 2.2,
+        Paint()..color = c(VaultColors.goldBright));
+    // Arm.
+    final armSwing = running ? math.sin(runPhase) * 6 : 2.0;
+    canvas.drawLine(
+      Offset(cx + 4, feet - 27),
+      Offset(cx + 11 + armSwing * 0.4, feet - 17),
+      Paint()
+        ..color = c(VaultColors.cloak)
+        ..strokeWidth = 5.6
+        ..strokeCap = StrokeCap.round,
+    );
+    // Hood + masked face.
+    canvas.drawCircle(Offset(cx + 1, feet - 36), 11.5,
+        Paint()..color = c(const Color(0xFF1E3448)));
+    canvas.drawCircle(Offset(cx + 3.5, feet - 35), 8.2,
+        Paint()..color = c(const Color(0xFFF0C8A0)));
+    // Mask band.
+    canvas.save();
+    canvas.clipPath(Path()
+      ..addOval(
+          Rect.fromCircle(center: Offset(cx + 3.5, feet - 35), radius: 8.2)));
+    canvas.drawRect(Rect.fromLTWH(cx - 6, feet - 40, 20, 7),
+        Paint()..color = c(const Color(0xFF14202F)));
+    canvas.restore();
+    // Eyes.
+    final eyePaint = Paint()..color = c(Colors.white);
+    if (world.dead) {
+      final xPaint = Paint()
+        ..color = c(Colors.white)
+        ..strokeWidth = 1.8
+        ..strokeCap = StrokeCap.round;
+      for (final ex in [cx + 1.5, cx + 7]) {
+        canvas.drawLine(
+            Offset(ex - 2, feet - 38.5), Offset(ex + 2, feet - 34.5), xPaint);
+        canvas.drawLine(
+            Offset(ex - 2, feet - 34.5), Offset(ex + 2, feet - 38.5), xPaint);
+      }
+    } else {
+      canvas.drawCircle(Offset(cx + 2, feet - 36.5), 1.9, eyePaint);
+      canvas.drawCircle(Offset(cx + 7.5, feet - 36.5), 1.9, eyePaint);
+    }
+    // Hood point.
+    final hoodPoint = Path()
+      ..moveTo(cx - 8, feet - 43)
+      ..quadraticBezierTo(cx - 14, feet - 52, cx - 4, feet - 47)
+      ..close();
+    canvas.drawPath(hoodPoint, Paint()..color = c(const Color(0xFF1E3448)));
+    canvas.restore();
+  }
+
+  void _particles(Canvas canvas) {
+    for (final p in particles.particles) {
+      canvas.drawCircle(
+        Offset(p.x, p.y),
+        p.size * p.alpha + 0.6,
+        Paint()..color = p.color.withOpacity(p.alpha * 0.95),
+      );
+    }
+  }
+
+  void _vignette(Canvas canvas) {
+    const rect = Rect.fromLTWH(0, 0, kWorldWidth, kWorldHeight);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          radius: 0.95,
+          colors: [Colors.transparent, Colors.black.withOpacity(0.38)],
+          stops: const [0.62, 1.0],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(VaultPainter oldDelegate) => true;
+}
