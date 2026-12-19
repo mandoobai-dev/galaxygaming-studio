@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:thief_vault/engine/level.dart';
+import 'package:thief_vault/engine/levels.dart';
 import 'package:thief_vault/engine/world.dart';
 import 'package:thief_vault/main.dart';
 import 'package:thief_vault/services/progress_store.dart';
@@ -95,5 +96,47 @@ void main() {
     expect(sound.musicPlaying, isFalse);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     expect(sound.musicPlaying, isTrue);
+  });
+
+  group('wider saws and smarter guards (proof batch)', () {
+    test('proof saw ranges are wider than the old 40-60', () {
+      final ranges = <int, double>{};
+      for (var id = 4; id <= 20; id++) {
+        for (final saw in allLevels[id - 1].saws) {
+          ranges[id] = saw.dx.abs();
+        }
+      }
+      expect(ranges.values, isNotEmpty);
+      expect(ranges.values.every((dx) => dx >= 85), isTrue,
+          reason: 'saw ranges by level: $ranges');
+    });
+
+    test('lantern cannot see through a tall wall', () {
+      final guard = LanternRuntime(const LanternGuardDef(
+          startX: 300, feetY: 492, minX: 240, maxX: 400, startDir: 1));
+      const wall = PlatformDef(Aabb(380, 300, 18, 192));
+      expect(guard.sees(450, 492), isTrue);
+      expect(guard.sees(450, 492, const [wall]), isFalse);
+    });
+
+    test('lantern remembers last seen place and investigates it', () {
+      final guard = LanternRuntime(const LanternGuardDef(
+          startX: 300, feetY: 492, minX: 240, maxX: 520, startDir: 1));
+      // Stand in the cone until spotted.
+      for (var i = 0; i < 240 && !guard.chasing; i++) {
+        guard.update(World.fixedDt, 430, 492, false);
+      }
+      expect(guard.chasing, isTrue);
+      expect(guard.hasMemory, isTrue);
+      expect(guard.lastSeenX, 430);
+      // Vanish far above his floor band: he should investigate the
+      // last seen place rather than instantly forgetting.
+      var sawInvestigate = false;
+      for (var i = 0; i < 600; i++) {
+        guard.update(World.fixedDt, 430, 200, false);
+        if (guard.investigating) sawInvestigate = true;
+      }
+      expect(sawInvestigate, isTrue);
+    });
   });
 }

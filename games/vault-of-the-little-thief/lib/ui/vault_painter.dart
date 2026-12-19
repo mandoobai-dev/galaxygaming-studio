@@ -422,6 +422,24 @@ class VaultPainter extends CustomPainter {
   }
 
   void _saw(Canvas canvas, SawDef saw) {
+    // Travel track: the whole range is visible before you commit.
+    if (saw.dx != 0 || saw.dy != 0) {
+      canvas.drawLine(
+        Offset(saw.cx, saw.cy),
+        Offset(saw.cx + saw.dx, saw.cy + saw.dy),
+        Paint()
+          ..color = VaultColors.danger.withOpacity(0.35)
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round,
+      );
+      for (final end in [
+        Offset(saw.cx, saw.cy),
+        Offset(saw.cx + saw.dx, saw.cy + saw.dy),
+      ]) {
+        canvas.drawCircle(
+            end, 4, Paint()..color = VaultColors.danger.withOpacity(0.55));
+      }
+    }
     final c = saw.centerAt(t);
     final center = Offset(c.x, c.y);
     canvas.drawCircle(

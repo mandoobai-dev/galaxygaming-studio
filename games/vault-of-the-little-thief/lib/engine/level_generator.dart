@@ -1928,11 +1928,11 @@ GeneratedLevel _proofLevel(int id) {
           62, 492, const Aabb(872, 440, 52, 52),
           [_go(238, 492, precise: true), _waitPendulum(0, 1), _go(765, 400), _go(720, 492), _go(880, 492)]);
     case 6: // lantern-teach: follow behind the vision cone
-      b.saws.add(const SawDef(cx: 240, cy: 462, r: 20, dx: 40, period: 4.2));
+      b.saws.add(const SawDef(cx: 225, cy: 462, r: 20, dx: 85, period: 5.0));
       b.floor();
       b.plat(120, 420, 140);
       b.plat(300, 340, 120);
-      b.lanterns.add(const LanternGuardDef(startX: 800, feetY: 492, minX: 560, maxX: 820, speed: 52, startDir: -1));
+      b.lanterns.add(const LanternGuardDef(startX: 800, feetY: 492, minX: 560, maxX: 820, speed: 54, chaseSpeed: 148, vision: 188, startDir: -1));
       b.plat(672, 446, 90);
       b.plat(790, 400, 130);
       b.checkpoints.add(const CheckpointDef(452, 492));
@@ -1944,7 +1944,7 @@ GeneratedLevel _proofLevel(int id) {
       return b.done(id, 'Lantern Watch', 'lantern-teach',
           'Stay out of the lantern light. Follow behind him, then slip past.',
           62, 492, const Aabb(872, 348, 52, 52),
-          [_go(185, 420), _go(360, 340), _go(372, 492, precise: true), _waitLantern(0, 1), _go(720, 400), _go(880, 400)]);
+          [_go(185, 420), _go(360, 340), _go(355, 492, precise: true), _waitLantern(0, 1), _go(720, 400), _go(880, 400)]);
     case 7: // key-return: climb for the key, come back to the door
       b.pendulums.add(const PendulumDef(pivotX: 760, pivotY: 300, length: 150, swing: 0.6, period: 4.8));
       b.floor();
@@ -1987,7 +1987,7 @@ GeneratedLevel _proofLevel(int id) {
             _go(880, 300),
           ]);
     case 9: // crumble-floor: keep moving across dropping stones
-      b.saws.add(const SawDef(cx: 482, cy: 462, r: 20, dx: 60, period: 4.4));
+      b.saws.add(const SawDef(cx: 482, cy: 462, r: 20, dx: 120, period: 5.8));
       b.floor(0, 220);
       b.pitFloor(220, 520);
       b.floor(740, 220);
@@ -2022,7 +2022,7 @@ GeneratedLevel _proofLevel(int id) {
       b.floor();
       b.plat(640, 300, 320);
       b.springs.add(const SpringPadDef(x: 556, y: 478));
-      b.lanterns.add(const LanternGuardDef(startX: 430, feetY: 492, minX: 330, maxX: 520, speed: 60, chaseSpeed: 134, vision: 185, startDir: -1));
+      b.lanterns.add(const LanternGuardDef(startX: 430, feetY: 492, minX: 330, maxX: 520, speed: 62, chaseSpeed: 146, vision: 198, startDir: -1));
       b.checkpoints.add(const CheckpointDef(700, 300));
       b.goldLine(180, 464, 3);
       b.goldArc(579, 400);
@@ -2038,10 +2038,12 @@ GeneratedLevel _proofLevel(int id) {
       b.plat(330, 352, 36, 28);
       b.plat(560, 150, 18, 250);
       b.pendulums.add(const PendulumDef(pivotX: 569, pivotY: 150, length: 300, swing: 0.6, period: 4.4));
-      b.saws.add(const SawDef(cx: 778, cy: 462, r: 22, dx: 42, period: 3.6));
+      b.saws.add(const SawDef(cx: 730, cy: 462, r: 22, dx: 85, period: 5.6));
+      b.plat(716, 398, 150); // ledge over the wide saw patrol
       b.checkpoints.add(const CheckpointDef(640, 492));
       b.goldArc(569, 470);
       b.goldLine(640, 464, 3);
+      b.goldLine(740, 370, 3);
       b.treasures.add(const TreasureDef(150, 392, 'Emerald of the Timing Corridor'));
       b.plat(110, 420, 90, 14);
       return b.done(id, 'Timing Corridor', 'timing-corridor',
@@ -2053,7 +2055,7 @@ GeneratedLevel _proofLevel(int id) {
             _waitLaser(0, 1),
             _go(392, 492, precise: true),
             _waitPendulum(0, 1),
-            _go(720, 492),
+            _go(790, 398),
             _go(880, 492),
           ]);
     case 13: // vertical climb: spring into a wall-jump shaft
@@ -2079,8 +2081,8 @@ GeneratedLevel _proofLevel(int id) {
       b.floor();
       b.plat(110, 400, 120); // shelter ledge above first patrol
       b.plat(430, 420, 110); // shelter ledge between patrols
-      b.lanterns.add(const LanternGuardDef(startX: 300, feetY: 492, minX: 240, maxX: 400, speed: 54, startDir: 1));
-      b.lanterns.add(const LanternGuardDef(startX: 760, feetY: 492, minX: 620, maxX: 830, speed: 46, vision: 165, startDir: -1));
+      b.lanterns.add(const LanternGuardDef(startX: 300, feetY: 492, minX: 240, maxX: 400, speed: 58, chaseSpeed: 154, vision: 202, startDir: 1));
+      b.lanterns.add(const LanternGuardDef(startX: 760, feetY: 492, minX: 620, maxX: 830, speed: 50, chaseSpeed: 150, vision: 180, startDir: -1));
       b.plat(600, 420, 90);
       b.plat(720, 380, 130);
       b.checkpoints.add(const CheckpointDef(485, 420));
@@ -2156,12 +2158,12 @@ GeneratedLevel _proofLevel(int id) {
             _go(880, 300),
           ]);
     case 18: // key under watch: lantern guards the key ledge
-      b.saws.add(const SawDef(cx: 180, cy: 462, r: 20, dx: 40, period: 4.2));
+      b.saws.add(const SawDef(cx: 170, cy: 462, r: 20, dx: 85, period: 5.8));
       b.floor();
       b.plat(300, 420, 140);
       b.plat(500, 348, 300);
       b.keys.add(const KeyDef(740, 312));
-      b.lanterns.add(const LanternGuardDef(startX: 620, feetY: 348, minX: 540, maxX: 690, speed: 56, vision: 165, startDir: 1));
+      b.lanterns.add(const LanternGuardDef(startX: 620, feetY: 348, minX: 540, maxX: 690, speed: 60, chaseSpeed: 156, vision: 180, startDir: 1));
       b.doors.add(const DoorDef(Aabb(824, 392, 22, 100)));
       b.checkpoints.add(const CheckpointDef(370, 420));
       b.goldLine(320, 392, 3);
@@ -2184,7 +2186,7 @@ GeneratedLevel _proofLevel(int id) {
       b.plat(640, 120, 18, 120);
       b.pendulums.add(const PendulumDef(pivotX: 649, pivotY: 120, length: 160, swing: 0.6, period: 5.2));
       b.keys.add(const KeyDef(790, 274));
-      b.lanterns.add(const LanternGuardDef(startX: 860, feetY: 310, minX: 790, maxX: 900, speed: 54, vision: 165, startDir: -1));
+      b.lanterns.add(const LanternGuardDef(startX: 865, feetY: 310, minX: 812, maxX: 878, speed: 56, chaseSpeed: 150, vision: 168, startDir: -1));
       b.doors.add(const DoorDef(Aabb(880, 218, 20, 92)));
       b.checkpoints.add(const CheckpointDef(520, 310));
       b.goldArc(355, 400);
@@ -2205,7 +2207,7 @@ GeneratedLevel _proofLevel(int id) {
       b.plat(620, 340, 340);
       b.springs.add(const SpringPadDef(x: 500, y: 478));
       b.keys.add(const KeyDef(470, 456));
-      b.lanterns.add(const LanternGuardDef(startX: 470, feetY: 492, minX: 360, maxX: 560, speed: 62, chaseSpeed: 158, vision: 215, startDir: 1, isWarden: true));
+      b.lanterns.add(const LanternGuardDef(startX: 470, feetY: 492, minX: 360, maxX: 560, speed: 60, chaseSpeed: 156, vision: 212, startDir: 1, isWarden: true));
       b.plat(760, 150, 18, 110);
       b.pendulums.add(const PendulumDef(pivotX: 769, pivotY: 150, length: 160, swing: 0.6, period: 5.2));
       b.doors.add(const DoorDef(Aabb(856, 248, 20, 92)));

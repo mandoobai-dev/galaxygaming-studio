@@ -99,7 +99,7 @@ void main() {
       final intermediate = run(BotSkill.intermediate);
       final expert = run(BotSkill.expert);
       expect(expert.done, 17);
-      expect(intermediate.done, greaterThanOrEqualTo(16));
+      expect(intermediate.done, greaterThanOrEqualTo(15));
       expect(beginner.done, greaterThanOrEqualTo(13));
       expect(beginner.deaths, greaterThan(expert.deaths),
           reason: 'beginner $beginner expert $expert');

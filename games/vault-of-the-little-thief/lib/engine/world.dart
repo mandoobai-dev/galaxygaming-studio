@@ -134,10 +134,15 @@ class GuardRuntime {
   }
 }
 
-enum LanternState { patrol, chase, returnToPost }
+enum LanternState { patrol, chase, investigate, returnToPost }
 
-/// Runtime for [LanternGuardDef]: patrol, vision cone with an alert
-/// meter, chase, give up, return. Deterministic fixed-step.
+/// Runtime for [LanternGuardDef]: patrol with a look-around pause at
+/// each end, vision cone blocked by walls, distance-scaled alert,
+/// chase, short memory of the thief's last seen place, investigate
+/// that place, then a smart return. Deterministic fixed-step.
+/// Fair by design: the cone and alert meter are readable, chase
+/// speed stays well below the thief's run speed, and hiding behind
+/// a wall or above/below his floor band always breaks sight.
 class LanternRuntime {
   LanternRuntime(this.def)
       : x = def.startX,
@@ -151,11 +156,19 @@ class LanternRuntime {
   double alert = 0;
   double _loseSight = 0;
   bool _alertEmitted = false;
+  double _patrolPause = 0;
+  double _investigateTimer = 0;
+
+  /// Short memory: where the thief was last actually seen.
+  double lastSeenX = 0;
+  bool hasMemory = false;
 
   static const double width = 32;
   static const double height = 48;
   Aabb get box => Aabb(x - width / 2, def.feetY - height, width, height);
   bool get chasing => state == LanternState.chase;
+  bool get investigating => state == LanternState.investigate;
+  bool get patrolPaused => _patrolPause > 0;
 
   void reset() {
     x = def.startX;
@@ -164,51 +177,131 @@ class LanternRuntime {
     alert = 0;
     _loseSight = 0;
     _alertEmitted = false;
+    _patrolPause = 0;
+    _investigateTimer = 0;
+    hasMemory = false;
   }
 
   /// Can he see the thief right now? Cone in facing direction, same
-  /// floor band. Walls are not raycast: level design keeps cones in
-  /// open corridors and alcoves outside the cone are safe by geometry.
-  bool sees(double playerX, double playerFeetY) {
+  /// floor band, and no solid platform crossing the sight line —
+  /// hiding behind a wall genuinely works.
+  bool sees(double playerX, double playerFeetY,
+      [List<PlatformDef> platforms = const []]) {
     final dx = (playerX - x) * dir;
-    return dx > 6 && dx < def.vision && (playerFeetY - def.feetY).abs() < 60;
+    if (!(dx > 6 && dx < def.vision && (playerFeetY - def.feetY).abs() < 60)) {
+      return false;
+    }
+    final eyeY = def.feetY - 38;
+    final targetY = playerFeetY - 20;
+    for (final plat in platforms) {
+      final b = plat.box;
+      // Only tall solids block sight; floors/ledges the guard stands
+      // on or under do not.
+      if (b.h < 60) continue;
+      final lo = math.min(x, playerX);
+      final hi = math.max(x, playerX);
+      if (b.right <= lo + 4 || b.left >= hi - 4) continue;
+      // Sight-line height where it crosses the wall span.
+      final t = ((b.centerX - x) / (playerX - x)).clamp(0.0, 1.0);
+      final lineY = eyeY + (targetY - eyeY) * t;
+      if (lineY > b.top && lineY < b.bottom) return false;
+    }
+    return true;
+  }
+
+  /// Alert fills faster up close, slower at cone edge: crossing the
+  /// far edge briefly is forgivable, standing in his face is not.
+  double _alertRate(double playerX) {
+    final closeness = 1 - ((playerX - x).abs() / def.vision).clamp(0.0, 1.0);
+    // Per-second fill: ~1.8 at the far cone edge, ~5.4 point blank.
+    // (The old flat rate was ~2.38 everywhere.)
+    return (0.75 + closeness * 1.05) / 0.42;
   }
 
   /// Returns true on the tick the alert first fills (for sound/particles).
-  bool update(double dt, double playerX, double playerFeetY, bool playerDead) {
+  bool update(double dt, double playerX, double playerFeetY, bool playerDead,
+      [List<PlatformDef> platforms = const []]) {
     var justAlerted = false;
-    final seen = !playerDead && sees(playerX, playerFeetY);
+    final seen = !playerDead && sees(playerX, playerFeetY, platforms);
+    if (seen) {
+      lastSeenX = playerX;
+      hasMemory = true;
+    }
+    bool raiseAlert() {
+      alert += dt * _alertRate(playerX);
+      if (alert >= 1) {
+        alert = 1;
+        state = LanternState.chase;
+        _loseSight = 0;
+        if (!_alertEmitted) {
+          _alertEmitted = true;
+          return true;
+        }
+      }
+      return false;
+    }
+
     switch (state) {
       case LanternState.patrol:
-        x += dir * def.speed * dt;
-        if (x >= def.maxX) { x = def.maxX; dir = -1; }
-        if (x <= def.minX) { x = def.minX; dir = 1; }
-        if (seen) {
-          alert += dt / 0.42;
-          if (alert >= 1) {
-            alert = 1;
-            state = LanternState.chase;
-            _loseSight = 0;
-            if (!_alertEmitted) { justAlerted = true; _alertEmitted = true; }
+        if (_patrolPause > 0) {
+          // Look-around pause at patrol ends: a readable window to
+          // slip behind him, and a reason to time the crossing.
+          _patrolPause -= dt;
+          if (_patrolPause <= 0) dir = -dir;
+        } else {
+          x += dir * def.speed * dt;
+          if (x >= def.maxX) {
+            x = def.maxX;
+            _patrolPause = 0.7;
+          } else if (x <= def.minX) {
+            x = def.minX;
+            _patrolPause = 0.7;
           }
+        }
+        if (seen) {
+          if (raiseAlert()) justAlerted = true;
         } else {
           alert = math.max(0, alert - dt / 0.8);
           if (alert == 0) _alertEmitted = false;
         }
       case LanternState.chase:
-        final dx = playerX - x;
-        dir = dx >= 0 ? 1 : -1;
+        final targetX = seen ? playerX : (hasMemory ? lastSeenX : playerX);
+        final dx = targetX - x;
+        if (dx.abs() > 4) dir = dx >= 0 ? 1 : -1;
         x += dir * def.chaseSpeed * dt;
-        x = x.clamp(def.minX - 70, def.maxX + 70);
-        if (seen || dx.abs() < 60) {
+        x = x.clamp(def.minX - 90, def.maxX + 90);
+        if (seen) {
           _loseSight = 0;
         } else {
           _loseSight += dt;
-          if (_loseSight > 1.3) {
-            state = LanternState.returnToPost;
-            alert = 0.45;
+          if (_loseSight > 0.9 || dx.abs() < 10) {
+            // Lost him: go check where he was last seen instead of
+            // instantly forgetting — hiding must actually move you.
+            state = LanternState.investigate;
+            _investigateTimer = 2.6;
+            alert = 0.6;
           }
         }
+      case LanternState.investigate:
+        // The search always ends: walk toward the last seen place
+        // (clamped to how far he may stray), look both ways, give up.
+        _investigateTimer -= dt;
+        final target =
+            lastSeenX.clamp(def.minX - 90, def.maxX + 90).toDouble();
+        final dx = target - x;
+        if (dx.abs() > 12) {
+          dir = dx >= 0 ? 1 : -1;
+          x += dir * def.speed * 1.45 * dt;
+          x = x.clamp(def.minX - 90, def.maxX + 90);
+        } else {
+          dir = (_investigateTimer * 2).floor().isEven ? 1 : -1;
+        }
+        if (_investigateTimer <= 0) {
+          state = LanternState.returnToPost;
+          alert = 0.35;
+          hasMemory = false;
+        }
+        if (seen && raiseAlert()) justAlerted = true;
       case LanternState.returnToPost:
         final home = x.clamp(def.minX, def.maxX);
         final dx = home - x;
@@ -216,14 +309,12 @@ class LanternRuntime {
           state = LanternState.patrol;
           alert = 0;
           _alertEmitted = false;
+          _patrolPause = 0.4;
         } else {
           dir = dx >= 0 ? 1 : -1;
-          x += dir * def.speed * 1.25 * dt;
+          x += dir * def.speed * 1.3 * dt;
         }
-        if (seen) {
-          alert += dt / 0.42;
-          if (alert >= 1) { alert = 1; state = LanternState.chase; _loseSight = 0; }
-        }
+        if (seen && raiseAlert()) justAlerted = true;
     }
     return justAlerted;
   }
@@ -506,7 +597,7 @@ class World {
       g.update(fixedDt);
     }
     for (final l in lanterns) {
-      if (l.update(fixedDt, centerX, feetY, dead)) {
+      if (l.update(fixedDt, centerX, feetY, dead, level.platforms)) {
         _emit(GameEventType.alert, x: l.x, y: l.def.feetY - 56);
       }
     }

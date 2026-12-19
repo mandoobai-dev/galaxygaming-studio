@@ -473,12 +473,12 @@ List<BotStep> _generatedRoute(LevelDef level, BotSkill skill) {
             // Lantern at the near end of his patrol walking away from
             // the bot: follow behind the cone (dir>0 approach).
             return step.dir > 0
-                ? l.x < l.def.minX + 46 && l.dir > 0
-                : l.x > l.def.maxX - 46 && l.dir < 0;
+                ? l.x < l.def.minX + 46 && l.dir > 0 && !l.patrolPaused
+                : l.x > l.def.maxX - 46 && l.dir < 0 && !l.patrolPaused;
           }, 'lantern ${step.index} walking away'),
         RouteStepKind.waitLanternFar => BotStep.waitUntil((w) {
             final l = w.lanterns[step.index];
-            return l.x > l.def.maxX - 70 && l.dir > 0;
+            return l.x > l.def.maxX - 70 && l.dir > 0 && !l.patrolPaused;
           }, 'lantern ${step.index} far, back turned'),
         RouteStepKind.rideMover => BotStep.rideUntil((w) {
             final def = level.movers[step.index];
