@@ -1172,20 +1172,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontSize: 16, color: Palette.muted),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 10,
+                      runSpacing: 8,
                       children: <Widget>[
                         _Chip(
                           icon: Icons.star_rounded,
                           label:
                               '${progress.totalStars} / ${kLevels.length * 3}',
                         ),
-                        const SizedBox(width: 10),
                         _Chip(
                           icon: Icons.monetization_on_rounded,
                           label: '${progress.totalCoins}',
                         ),
-                        const SizedBox(width: 10),
                         IconButton.filledTonal(
                           tooltip: progress.muted
                               ? uiText('تشغيل الصوت والاهتزاز',
@@ -1326,7 +1326,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       )
                     : Column(
                         children: <Widget>[
-                          header,
+                          Flexible(child: header),
                           const SizedBox(height: 20),
                           Expanded(child: levels),
                         ],
@@ -1558,15 +1558,22 @@ class _GameScreenState extends State<GameScreen>
                               label: uiText('محاولات: ${_world.deaths + 1}',
                                   'Attempts: ${_world.deaths + 1}'),
                             ),
-                            const Spacer(),
-                            Text(
-                              '${_levelIndex + 1}. ${_level.name}',
-                              style: const TextStyle(
-                                  color: Palette.paper,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800),
+                            const SizedBox(width: 12),
+                            // اسم مرحلة طويل (حتى ٤٠ محرفاً بالعقد) يجب أن
+                            // يُختصر لا أن يدفع الشريط خارج عرضه فيفيض.
+                            Expanded(
+                              child: Text(
+                                '${_levelIndex + 1}. ${_level.name}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: Palette.paper,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800),
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 12),
                             IconButton.filledTonal(
                               tooltip: uiText('إعادة المرحلة', 'Restart level'),
                               onPressed: () => _loadLevel(_levelIndex),
@@ -2697,20 +2704,28 @@ void main() {
     }
   });
 
-  testWidgets('شاشة اللعب بلا فيض وشريطها العلوي في الأعلى',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: GameScreen(progress: Progress(), levelIndex: 0),
-    ));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(tester.takeException(), isNull);
-    final Finder chip = find.byIcon(Icons.monetization_on_rounded).first;
-    expect(tester.getTopLeft(chip).dy, lessThan(80));
-    await tester.pump(const Duration(seconds: 5));
-  });
+  // أسماء المراحل حتى ٤٠ محرفاً بالعقد: الشريط العلوي يجب ألا يفيض
+  // بأي حجم، صغيراً كان أم أفقياً (فيض ١٣ بكسل أبلغ عنه إبراهيم).
+  for (final Size size in const <Size>[
+    Size(320, 640),
+    Size(360, 800),
+    Size(800, 360),
+  ]) {
+    testWidgets('شاشة اللعب بلا فيض وشريطها العلوي في الأعلى $size',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        home: GameScreen(progress: Progress(), levelIndex: 0),
+      ));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.takeException(), isNull);
+      final Finder chip = find.byIcon(Icons.monetization_on_rounded).first;
+      expect(tester.getTopLeft(chip).dy, lessThan(80));
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
 }
 ''';
 

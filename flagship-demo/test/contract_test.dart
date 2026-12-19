@@ -66,6 +66,7 @@ void main() {
 
   group('الأبعاد', () {
     const List<Size> sizes = <Size>[
+      Size(320, 640),
       Size(360, 800), // هاتف عمودي
       Size(800, 360), // هاتف أفقي
       Size(1280, 800), // لوحي
@@ -211,8 +212,9 @@ void main() {
     expect(q.totalCoins, 9);
   });
 
-  group('واجهة على ثلاثة أحجام', () {
+  group('واجهة على أحجام شاشة', () {
     const List<Size> sizes = <Size>[
+      Size(320, 640),
       Size(360, 800),
       Size(800, 360),
       Size(1280, 800),

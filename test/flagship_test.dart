@@ -396,5 +396,63 @@ void main() {
       expect(validateFlagshipContent(m), isEmpty);
     });
 
+    test('اسم مرحلة طويل لا يفيض بالشريط العلوي (فيض ١٣ بكسل)', () {
+      // العقد يسمح باسم مرحلة حتى ٤٠ محرفاً؛ الشريط العلوي بعرض ثابت
+      // كان يفيض يميناً باسم طويل فيسقط اختبار اللعبة المولدة ويوقف
+      // البناء. الاسم الآن يُختصر بنقاط داخل مساحة متمددة.
+      const longName = 'محطة البريد الفضائي الكبرى عند بوابة النجوم';
+      const output = '{"flagshipContent":true,"title":"ساعي البريد الفضائي",'
+          '"heroName":"روبوت البريد","heroKind":"robot","difficulty":4,'
+          '"levelCount":7,"soundPack":"soft","colors":{'
+          '"skyTop":"#2A0A4A","skyBottom":"#00B4D8","ground":"#3B2A5E",'
+          '"grass":"#22D3EE","hero":"#C0C8D8","scarf":"#00B4D8",'
+          '"coin":"#FACC15","enemy":"#8B5CF6","gate":"#FFFFFF"},'
+          '"levelNames":["$longName","$longName","$longName","$longName",'
+          '"$longName","$longName","$longName"],'
+          '"levelHints":["اقفز فوق الفجوات"]}';
+      final parsed = parseFlagshipContent(output);
+      expect(parsed.ok, isTrue, reason: '${parsed.issues}');
+      for (final arabic in const [true, false]) {
+        final files = renderFlagshipFiles(parsed.content!, arabicUi: arabic);
+        final main = files['lib/main.dart']!;
+        expect(main, contains(longName));
+        expect(main, contains('overflow: TextOverflow.ellipsis'));
+        expect(main, contains('maxLines: 1'));
+        final generatedTest = files['test/flagship_test.dart']!;
+        expect(generatedTest, contains('Size(320, 640)'));
+        expect(generatedTest, contains('Size(800, 360)'));
+      }
+    });
+
+    test('فكرة إنجليزية بروح ملك اللصوص: منصات و3 مراحل بالضبط', () {
+      // برومبت إبراهيم الإنجليزي: لص صغير وقفز جدران ومناشير وأشواك
+      // وليزر ومنصات متحركة وذهب وكنز، بثلاث مراحل بالضبط. اختبار
+      // اللعبة المولدة أعطى 7 ناجحة و1 فاشلة بالفيض: ٤ عقد + ٣ بوت.
+      const idea = 'A one-touch puzzle platformer in the spirit of King '
+          'of Thieves: a tiny thief wall-jumps past sawblades, spikes, '
+          'lasers and moving platforms to steal gold and reach the '
+          'treasure, exactly 3 levels';
+      final p = Project.create('Midnight Thief', idea);
+      expect(flagshipForProject(p), isTrue);
+      const longName = 'The Sawblade Treasury of the Midnight Thief';
+      const output = '{"flagshipContent":true,'
+          '"title":"The Midnight Thief and the Golden Treasury",'
+          '"heroName":"Tiny Thief","heroKind":"fox","difficulty":4,'
+          '"levelCount":5,"soundPack":"arcade","colors":{'
+          '"skyTop":"#14102E","skyBottom":"#3B2A5E","ground":"#2A2140",'
+          '"grass":"#F5C542","hero":"#2E2A3A","scarf":"#C0392B",'
+          '"coin":"#FACC15","enemy":"#7C5CD6","gate":"#FFE9A8"},'
+          '"levelNames":["$longName","Laser Vault of the Silent '
+          'Sawblades","$longName"],'
+          '"levelHints":["Wall-jump past the sawblades"]}';
+      final parsed = parseFlagshipContent(output, ideaHint: idea);
+      expect(parsed.ok, isTrue, reason: '${parsed.issues}');
+      final m = parsed.content!;
+      expect((m['levels'] as List).length, 3);
+      final files = renderFlagshipFiles(m, arabicUi: false);
+      expect(files['lib/main.dart'],
+          contains('overflow: TextOverflow.ellipsis'));
+      expect(validateFlagshipContent(m), isEmpty);
+    });
   });
 }

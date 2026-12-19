@@ -1163,20 +1163,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontSize: 16, color: Palette.muted),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 10,
+                      runSpacing: 8,
                       children: <Widget>[
                         _Chip(
                           icon: Icons.star_rounded,
                           label:
                               '${progress.totalStars} / ${kLevels.length * 3}',
                         ),
-                        const SizedBox(width: 10),
                         _Chip(
                           icon: Icons.monetization_on_rounded,
                           label: '${progress.totalCoins}',
                         ),
-                        const SizedBox(width: 10),
                         IconButton.filledTonal(
                           tooltip: progress.muted
                               ? uiText('تشغيل الصوت والاهتزاز',
@@ -1317,7 +1317,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       )
                     : Column(
                         children: <Widget>[
-                          header,
+                          Flexible(child: header),
                           const SizedBox(height: 20),
                           Expanded(child: levels),
                         ],
@@ -1549,15 +1549,22 @@ class _GameScreenState extends State<GameScreen>
                               label: uiText('محاولات: ${_world.deaths + 1}',
                                   'Attempts: ${_world.deaths + 1}'),
                             ),
-                            const Spacer(),
-                            Text(
-                              '${_levelIndex + 1}. ${_level.name}',
-                              style: const TextStyle(
-                                  color: Palette.paper,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800),
+                            const SizedBox(width: 12),
+                            // اسم مرحلة طويل (حتى ٤٠ محرفاً بالعقد) يجب أن
+                            // يُختصر لا أن يدفع الشريط خارج عرضه فيفيض.
+                            Expanded(
+                              child: Text(
+                                '${_levelIndex + 1}. ${_level.name}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: Palette.paper,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800),
+                              ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 12),
                             IconButton.filledTonal(
                               tooltip: uiText('إعادة المرحلة', 'Restart level'),
                               onPressed: () => _loadLevel(_levelIndex),
