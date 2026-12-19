@@ -72,17 +72,25 @@ void main() {
       ));
       await pumpFrames(tester, 5);
       expect(tester.takeException(), isNull);
-      final nextFinder = find.text('Next level');
-      expect(nextFinder, findsOneWidget);
-      await tester.ensureVisible(nextFinder);
-      await pumpFrames(tester, 3);
-      await tester.tap(nextFinder);
+      // Next, Replay and Main menu all visible together, no scrolling.
+      expect(find.byType(Scrollable), findsNothing);
+      for (final label in ['Next level', 'Replay', 'Main menu']) {
+        final finder = find.text(label);
+        expect(finder, findsOneWidget, reason: label);
+        final rect = tester.getRect(finder);
+        expect(rect.top, greaterThanOrEqualTo(0), reason: label);
+        expect(rect.bottom, lessThanOrEqualTo(size.height), reason: label);
+        expect(rect.left, greaterThanOrEqualTo(0), reason: label);
+        expect(rect.right, lessThanOrEqualTo(size.width), reason: label);
+      }
+      await tester.tap(find.text('Next level'));
       await pumpFrames(tester, 3);
       expect(next, isTrue);
       expect(exited, isFalse);
     });
 
-    testWidgets('app splash story menu fit at $size', (tester) async {
+    testWidgets('app splash and menu fit without scrolling at $size',
+        (tester) async {
       setView(tester, size,
           padding: const EdgeInsets.only(top: 24, bottom: 20));
       await tester.pumpWidget(ThiefVaultApp(
@@ -92,16 +100,15 @@ void main() {
       ));
       await pumpFrames(tester, 5);
       expect(find.text('Vault of the Little Thief'), findsOneWidget);
+      expect(find.byType(Scrollable), findsNothing);
       await tester.tap(find.text('Tap to continue'));
       await pumpFrames(tester, 5);
-      expect(find.text('Skip story'), findsOneWidget);
-      await tester.ensureVisible(find.text('Skip story'));
-      await pumpFrames(tester, 3);
-      await tester.tap(find.text('Skip story'));
-      await pumpFrames(tester, 5);
-      await tester.ensureVisible(find.text('Start heist'));
-      await pumpFrames(tester, 3);
       expect(find.text('Start heist'), findsOneWidget);
+      expect(find.text('Story'), findsNothing);
+      expect(find.text('How to play'), findsNothing);
+      expect(find.byType(Scrollable), findsNothing);
+      final start = tester.getRect(find.text('Start heist'));
+      expect(start.bottom, lessThanOrEqualTo(size.height));
       expect(tester.takeException(), isNull);
     });
 
@@ -127,6 +134,18 @@ void main() {
         expect(button.overlaps(paint), isFalse,
             reason: '$label must sit outside the play area at $size');
         expect(button.bottom, lessThanOrEqualTo(size.height));
+      }
+      if (size.width >= 760) {
+        final left = tester.getRect(find.bySemanticsLabel('Move left'));
+        final right = tester.getRect(find.bySemanticsLabel('Move right'));
+        final jump = tester.getRect(find.bySemanticsLabel('Jump'));
+        // Left/right side by side, jump opposite, raised and inset.
+        expect(right.left - left.right, lessThan(24));
+        expect(jump.left, greaterThan(paint.right));
+        expect(left.left, greaterThan(10));
+        expect(size.width - jump.right, greaterThan(10));
+        expect(size.height - left.bottom, greaterThan(24));
+        expect(size.height - jump.bottom, greaterThan(24));
       }
       // Restart + pause HUD buttons also outside (above) the play area.
       for (final tip in ['Restart level', 'Pause']) {

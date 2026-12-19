@@ -1,5 +1,6 @@
-/// All game art is drawn in code: a dark golden vault, a hooded little
-/// thief, patrolling guards, saws, lasers, falling stone and treasure.
+/// All game art is drawn in code in the Ivory Museum identity: warm
+/// ivory halls, deep emerald vault doors, coral alarms and apricot
+/// light, with the arch-and-keyhole motif repeated through every room.
 /// No image assets anywhere.
 library;
 
@@ -12,22 +13,55 @@ import '../engine/world.dart';
 import 'particles.dart';
 
 class VaultColors {
-  static const bgDeep = Color(0xFF0B0E1A);
-  static const bgMid = Color(0xFF161C30);
-  static const stone = Color(0xFF2B3247);
-  static const stoneDark = Color(0xFF1D2336);
-  static const stoneLight = Color(0xFF3A4258);
-  static const gold = Color(0xFFE8B84B);
-  static const goldBright = Color(0xFFFFD977);
-  static const goldDark = Color(0xFF9A7422);
-  static const teal = Color(0xFF2EC4B6);
-  static const cloak = Color(0xFF274156);
-  static const danger = Color(0xFFE5484D);
-  static const cream = Color(0xFFF4E9D4);
+  static const ivory = Color(0xFFF5EFE3);
+  static const paper = Color(0xFFFFFBF2);
+  static const ink = Color(0xFF123B36);
+  static const emerald = Color(0xFF0B5B4C);
+  static const emeraldSoft = Color(0xFFDCEEE6);
+  static const coral = Color(0xFFFF6B57);
+  static const apricot = Color(0xFFF4B860);
+  static const lavender = Color(0xFFDCD6F2);
+  static const sky = Color(0xFFD7EAF2);
+
+  // Semantic aliases kept for existing call sites.
+  static const bgDeep = ivory;
+  static const bgMid = emeraldSoft;
+  static const stone = emerald;
+  static const stoneDark = ink;
+  static const stoneLight = Color(0xFF3E7D6D);
+  static const gold = coral;
+  static const goldBright = apricot;
+  static const goldDark = Color(0xFFC94F3D);
+  static const teal = emerald;
+  static const cloak = emerald;
+  static const danger = coral;
+  static const cream = ink;
+}
+
+/// Per-level museum palette so rooms never repeat one colour story:
+/// level 1 mint/emerald, level 2 apricot/coral, level 3 lavender/ink.
+class LevelPalette {
+  const LevelPalette(this.top, this.bottom, this.arch, this.accent);
+  final Color top;
+  final Color bottom;
+  final Color arch;
+  final Color accent;
+  static LevelPalette forLevel(int id) => switch (id) {
+        2 => const LevelPalette(Color(0xFFFFF3DF), Color(0xFFF7DFC8),
+            Color(0xFFF0C9A8), VaultColors.coral),
+        3 => const LevelPalette(Color(0xFFF1EEFA), Color(0xFFDDD8F0),
+            Color(0xFFC9C2E6), Color(0xFF7A6FC0)),
+        _ => const LevelPalette(Color(0xFFF7F3E8), Color(0xFFDCEEE6),
+            Color(0xFFBFDCD0), VaultColors.emerald),
+      };
 }
 
 class VaultPainter extends CustomPainter {
-  VaultPainter({required this.world, required this.particles});
+  VaultPainter(
+      {required this.world, required this.particles, this.shake = Offset.zero});
+
+  /// Small impact offset supplied by the game screen (juice).
+  final Offset shake;
 
   final World world;
   final ParticleSystem particles;
@@ -43,17 +77,23 @@ class VaultPainter extends CustomPainter {
     final dy = (size.height - kWorldHeight * scale) / 2;
     canvas.drawRect(Offset.zero & size, Paint()..color = VaultColors.bgDeep);
     canvas.save();
-    canvas.translate(dx, dy);
+    canvas.translate(dx + shake.dx, dy + shake.dy);
     canvas.scale(scale);
     canvas.clipRect(const Rect.fromLTWH(0, 0, kWorldWidth, kWorldHeight));
 
     _background(canvas);
+    for (final secret in level.secrets) {
+      _secretAlcove(canvas, secret);
+    }
     _tracks(canvas);
     for (final p in level.platforms) {
       _platform(canvas, p.box);
     }
     for (var i = 0; i < level.movers.length; i++) {
       _mover(canvas, world.moverBox(i));
+    }
+    for (final c in world.crumbling) {
+      _crumbling(canvas, c);
     }
     for (final s in level.spikes) {
       _spikes(canvas, s.box);
@@ -97,14 +137,18 @@ class VaultPainter extends CustomPainter {
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF1A2138), VaultColors.bgMid, VaultColors.bgDeep],
+          colors: [
+            LevelPalette.forLevel(level.id).top,
+            LevelPalette.forLevel(level.id).bottom
+          ],
         ).createShader(rect),
     );
     // Distant arches.
-    final archPaint = Paint()..color = const Color(0xFF11172A);
+    final archPaint = Paint()
+      ..color = LevelPalette.forLevel(level.id).arch.withOpacity(0.55);
     for (var i = 0; i < 4; i++) {
       final x = 70.0 + i * 240;
       final path = Path()
@@ -117,7 +161,7 @@ class VaultPainter extends CustomPainter {
     }
     // Brick seams.
     final seam = Paint()
-      ..color = Colors.white.withOpacity(0.035)
+      ..color = VaultColors.ink.withOpacity(0.045)
       ..strokeWidth = 1.4;
     for (var y = 56.0; y < kWorldHeight; y += 44) {
       canvas.drawLine(Offset(0, y), Offset(kWorldWidth, y), seam);
@@ -136,7 +180,7 @@ class VaultPainter extends CustomPainter {
       86,
       Paint()
         ..shader = RadialGradient(colors: [
-          VaultColors.gold.withOpacity(0.20),
+          VaultColors.apricot.withOpacity(0.30),
           VaultColors.gold.withOpacity(0.0),
         ]).createShader(Rect.fromCircle(center: windowCenter, radius: 86)),
     );
@@ -144,14 +188,14 @@ class VaultPainter extends CustomPainter {
         windowCenter,
         34,
         Paint()
-          ..color = VaultColors.gold.withOpacity(0.16)
+          ..color = VaultColors.emerald.withOpacity(0.28)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 3);
     canvas.drawCircle(
         windowCenter,
         22,
         Paint()
-          ..color = VaultColors.gold.withOpacity(0.12)
+          ..color = VaultColors.coral.withOpacity(0.30)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2);
     // Torches.
@@ -227,7 +271,7 @@ class VaultPainter extends CustomPainter {
     );
     // Stone block seams.
     final seam = Paint()
-      ..color = Colors.black.withOpacity(0.22)
+      ..color = Colors.white.withOpacity(0.20)
       ..strokeWidth = 1.2;
     for (var x = box.x + 42; x < box.right - 4; x += 42) {
       canvas.drawLine(Offset(x, box.y + 3), Offset(x, box.bottom - 2), seam);
@@ -238,9 +282,9 @@ class VaultPainter extends CustomPainter {
     }
     // Golden top edge (the walkable surface reads instantly).
     canvas.drawRect(Rect.fromLTWH(box.x, box.y, box.w, 4),
-        Paint()..color = VaultColors.gold.withOpacity(0.85));
+        Paint()..color = VaultColors.coral);
     canvas.drawRect(Rect.fromLTWH(box.x, box.y + 4, box.w, 2),
-        Paint()..color = VaultColors.goldDark.withOpacity(0.7));
+        Paint()..color = VaultColors.apricot.withOpacity(0.9));
     canvas.drawRect(
       rect,
       Paint()
@@ -258,11 +302,11 @@ class VaultPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF8A5A33), Color(0xFF5F3D22)],
+          colors: [VaultColors.apricot, Color(0xFFD98E3B)],
         ).createShader(rect),
     );
     canvas.drawRect(Rect.fromLTWH(box.x, box.y, box.w, 4),
-        Paint()..color = VaultColors.gold);
+        Paint()..color = VaultColors.emerald);
     final rivet = Paint()..color = VaultColors.goldBright;
     for (final fx in [0.12, 0.5, 0.88]) {
       canvas.drawCircle(
@@ -451,6 +495,79 @@ class VaultPainter extends CustomPainter {
     );
   }
 
+  void _secretAlcove(Canvas canvas, SecretAlcoveDef secret) {
+    final box = secret.box;
+    final path = Path()
+      ..moveTo(box.x, box.bottom)
+      ..lineTo(box.x, box.y + box.h * 0.34)
+      ..quadraticBezierTo(
+          box.centerX, box.y - box.h * 0.18, box.right, box.y + box.h * 0.34)
+      ..lineTo(box.right, box.bottom)
+      ..close();
+    canvas.drawPath(path, Paint()..color = VaultColors.paper.withOpacity(0.55));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = VaultColors.emerald.withOpacity(0.45)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4,
+    );
+    // Keyhole mark: the museum identity in miniature.
+    final key = Offset(box.centerX, box.y + 24);
+    canvas.drawCircle(
+        key, 6, Paint()..color = VaultColors.apricot.withOpacity(0.9));
+    final stem = Path()
+      ..moveTo(key.dx - 4, key.dy + 4)
+      ..lineTo(key.dx + 4, key.dy + 4)
+      ..lineTo(key.dx + 7, key.dy + 20)
+      ..lineTo(key.dx - 7, key.dy + 20)
+      ..close();
+    canvas.drawPath(
+        stem, Paint()..color = VaultColors.apricot.withOpacity(0.9));
+  }
+
+  void _crumbling(Canvas canvas, CrumbleRuntime c) {
+    if (c.state == CrumbleState.gone) {
+      // Faint dotted outline telegraphs where it will reset.
+      final box = c.box;
+      _dashedLine(
+          canvas,
+          Offset(box.x, box.centerY),
+          Offset(box.right, box.centerY),
+          Paint()
+            ..color = VaultColors.coral.withOpacity(0.35)
+            ..strokeWidth = 2);
+      return;
+    }
+    var shakeX = 0.0;
+    if (c.state == CrumbleState.shaking) {
+      shakeX = math.sin(t * 80) * 2.2;
+    }
+    final box = c.box.translate(shakeX, 0);
+    final rect = Rect.fromLTWH(box.x, box.y, box.w, box.h);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(5)),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFF2C894), Color(0xFFD98E3B)],
+        ).createShader(rect),
+    );
+    canvas.drawRect(Rect.fromLTWH(box.x, box.y, box.w, 4),
+        Paint()..color = VaultColors.coral);
+    final crack = Paint()
+      ..color = VaultColors.ink.withOpacity(0.45)
+      ..strokeWidth = 1.5;
+    for (final fx in [0.22, 0.5, 0.78]) {
+      final x = box.x + box.w * fx;
+      canvas.drawLine(
+          Offset(x, box.y + 4), Offset(x - 5, box.bottom - 2), crack);
+      canvas.drawLine(
+          Offset(x - 5, box.y + 9), Offset(x + 4, box.bottom - 3), crack);
+    }
+  }
+
   // ---- pickups & exit -----------------------------------------------------
   void _coin(Canvas canvas, double cx, double cy, int index) {
     final bob = math.sin(t * 3 + index * 1.3) * 3;
@@ -461,20 +578,20 @@ class VaultPainter extends CustomPainter {
       17,
       Paint()
         ..shader = RadialGradient(colors: [
-          VaultColors.gold.withOpacity(0.35),
+          VaultColors.apricot.withOpacity(0.45),
           VaultColors.gold.withOpacity(0.0),
         ]).createShader(Rect.fromCircle(center: center, radius: 17)),
     );
     canvas.drawOval(
       Rect.fromCenter(center: center, width: 19 * squish, height: 19),
-      Paint()..color = VaultColors.gold,
+      Paint()..color = const Color(0xFFE8A93D),
     );
     canvas.drawOval(
       Rect.fromCenter(center: center, width: 12.5 * squish, height: 12.5),
-      Paint()..color = VaultColors.goldBright,
+      Paint()..color = const Color(0xFFFFD977),
     );
     if (squish > 0.75) {
-      canvas.drawCircle(center, 2.6, Paint()..color = VaultColors.goldDark);
+      canvas.drawCircle(center, 2.6, Paint()..color = const Color(0xFF9A7422));
     }
   }
 
@@ -565,7 +682,7 @@ class VaultPainter extends CustomPainter {
       62,
       Paint()
         ..shader = RadialGradient(colors: [
-          VaultColors.gold.withOpacity(0.32),
+          VaultColors.apricot.withOpacity(0.42),
           VaultColors.gold.withOpacity(0.0),
         ]).createShader(Rect.fromCircle(center: rect.center, radius: 62)),
     );
@@ -577,7 +694,7 @@ class VaultPainter extends CustomPainter {
     canvas.drawPath(
       arch,
       Paint()
-        ..color = VaultColors.gold.withOpacity(0.5)
+        ..color = VaultColors.emerald.withOpacity(0.65)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3,
     );
@@ -585,7 +702,7 @@ class VaultPainter extends CustomPainter {
     final body = Rect.fromLTWH(box.x + 3, box.y + 20, box.w - 6, box.h - 20);
     canvas.drawRRect(
       RRect.fromRectAndRadius(body, const Radius.circular(5)),
-      Paint()..color = const Color(0xFF7A4A26),
+      Paint()..color = VaultColors.emerald,
     );
     // Lid (opens on completion).
     canvas.save();
@@ -596,7 +713,7 @@ class VaultPainter extends CustomPainter {
       RRect.fromRectAndCorners(lid,
           topLeft: const Radius.circular(12),
           topRight: const Radius.circular(12)),
-      Paint()..color = const Color(0xFF96602F),
+      Paint()..color = const Color(0xFF0E6B58),
     );
     canvas.drawRect(Rect.fromLTWH(0, -4, box.w - 6, 5),
         Paint()..color = VaultColors.goldDark);
@@ -608,7 +725,7 @@ class VaultPainter extends CustomPainter {
             center: Offset(box.centerX, box.y + 20),
             width: box.w - 12,
             height: 14),
-        Paint()..color = VaultColors.goldBright,
+        Paint()..color = const Color(0xFFFFD977),
       );
     }
     // Bands + lock.
@@ -619,7 +736,7 @@ class VaultPainter extends CustomPainter {
           Rect.fromCenter(
               center: Offset(box.centerX, box.y + 30), width: 15, height: 17),
           const Radius.circular(3)),
-      Paint()..color = VaultColors.gold,
+      Paint()..color = VaultColors.apricot,
     );
     canvas.drawCircle(Offset(box.centerX, box.y + 28), 3.2,
         Paint()..color = VaultColors.stoneDark);
@@ -651,7 +768,7 @@ class VaultPainter extends CustomPainter {
     );
     // Legs.
     final legPaint = Paint()
-      ..color = const Color(0xFF3A3F52)
+      ..color = VaultColors.ink
       ..strokeWidth = 6.5
       ..strokeCap = StrokeCap.round;
     canvas.drawLine(
@@ -661,11 +778,11 @@ class VaultPainter extends CustomPainter {
     // Body armour.
     final body = RRect.fromRectAndRadius(
         Rect.fromLTWH(cx - 12, feet - 38, 24, 25), const Radius.circular(7));
-    canvas.drawRRect(body, Paint()..color = const Color(0xFF8C4A3C));
+    canvas.drawRRect(body, Paint()..color = VaultColors.apricot);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
           Rect.fromLTWH(cx - 12, feet - 38, 24, 10), const Radius.circular(7)),
-      Paint()..color = const Color(0xFFB8C0D4),
+      Paint()..color = VaultColors.paper,
     );
     canvas.drawRect(Rect.fromLTWH(cx - 12, feet - 20, 24, 4),
         Paint()..color = VaultColors.goldDark);
@@ -676,7 +793,7 @@ class VaultPainter extends CustomPainter {
       ..moveTo(cx - 11, feet - 46)
       ..quadraticBezierTo(cx, feet - 62, cx + 11, feet - 46)
       ..close();
-    canvas.drawPath(helmet, Paint()..color = const Color(0xFFB8C0D4));
+    canvas.drawPath(helmet, Paint()..color = VaultColors.paper);
     canvas.drawRect(Rect.fromLTWH(cx - 12, feet - 48, 24, 4),
         Paint()..color = const Color(0xFF8E97AC));
     // Plume.
@@ -721,7 +838,11 @@ class VaultPainter extends CustomPainter {
     // Squash & stretch.
     var squash = 1.0;
     if (!world.grounded) {
-      squash = 1 + (world.vy.abs() / 2600).clamp(0.0, 0.22);
+      squash = 1 +
+          (world.vy.abs() / 3200).clamp(0.0, 0.16) +
+          world.jumpStretch * 0.10;
+    } else if (world.landSquash > 0) {
+      squash = 1 - world.landSquash * 0.22;
     }
     canvas.save();
     canvas.translate(cx, feet);
@@ -750,7 +871,7 @@ class VaultPainter extends CustomPainter {
     canvas.drawPath(scarf, Paint()..color = c(VaultColors.danger));
     // Legs.
     final legPaint = Paint()
-      ..color = c(const Color(0xFF1D2A3A))
+      ..color = c(VaultColors.ink)
       ..strokeWidth = 6
       ..strokeCap = StrokeCap.round;
     if (running) {
@@ -783,7 +904,7 @@ class VaultPainter extends CustomPainter {
     canvas.drawRect(Rect.fromLTWH(cx - 10, feet - 17, 21, 4),
         Paint()..color = c(VaultColors.goldDark));
     canvas.drawCircle(Offset(cx - 9, feet - 11), 5.4,
-        Paint()..color = c(const Color(0xFF8A5A33)));
+        Paint()..color = c(VaultColors.apricot));
     canvas.drawCircle(Offset(cx - 9, feet - 13), 2.2,
         Paint()..color = c(VaultColors.goldBright));
     // Arm.
@@ -798,7 +919,7 @@ class VaultPainter extends CustomPainter {
     );
     // Hood + masked face.
     canvas.drawCircle(Offset(cx + 1, feet - 36), 11.5,
-        Paint()..color = c(const Color(0xFF1E3448)));
+        Paint()..color = c(VaultColors.emerald));
     canvas.drawCircle(Offset(cx + 3.5, feet - 35), 8.2,
         Paint()..color = c(const Color(0xFFF0C8A0)));
     // Mask band.
@@ -807,7 +928,7 @@ class VaultPainter extends CustomPainter {
       ..addOval(
           Rect.fromCircle(center: Offset(cx + 3.5, feet - 35), radius: 8.2)));
     canvas.drawRect(Rect.fromLTWH(cx - 6, feet - 40, 20, 7),
-        Paint()..color = c(const Color(0xFF14202F)));
+        Paint()..color = c(VaultColors.ink));
     canvas.restore();
     // Eyes.
     final eyePaint = Paint()..color = c(Colors.white);
@@ -831,7 +952,7 @@ class VaultPainter extends CustomPainter {
       ..moveTo(cx - 8, feet - 43)
       ..quadraticBezierTo(cx - 14, feet - 52, cx - 4, feet - 47)
       ..close();
-    canvas.drawPath(hoodPoint, Paint()..color = c(const Color(0xFF1E3448)));
+    canvas.drawPath(hoodPoint, Paint()..color = c(VaultColors.emerald));
     canvas.restore();
   }
 
@@ -852,7 +973,7 @@ class VaultPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           radius: 0.95,
-          colors: [Colors.transparent, Colors.black.withOpacity(0.38)],
+          colors: [Colors.transparent, VaultColors.ink.withOpacity(0.16)],
           stops: const [0.62, 1.0],
         ).createShader(rect),
     );

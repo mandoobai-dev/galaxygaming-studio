@@ -38,6 +38,16 @@ Future<void> loadRealFonts() async {
     icons.addFont(
         Future.value(ByteData.view(Uint8List.fromList(iconBytes).buffer)));
     await icons.load();
+    final serif = FontLoader('serif');
+    for (final f in [
+      '/usr/share/fonts/truetype/noto/NotoSerif-Regular.ttf',
+      '/usr/share/fonts/truetype/noto/NotoSerif-Bold.ttf',
+    ]) {
+      final bytes = File(f).readAsBytesSync();
+      serif.addFont(
+          Future.value(ByteData.view(Uint8List.fromList(bytes).buffer)));
+    }
+    await serif.load();
   } catch (_) {
     // Fonts unavailable: screenshots fall back to the test font.
   }
@@ -90,8 +100,6 @@ void main() {
     await pumpFrames(tester, 30);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('../shots/world_select.png'));
-    await tester.tap(find.textContaining('World 1'));
-    await pumpFrames(tester, 30);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('../shots/level_select.png'));
   });
@@ -109,6 +117,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
       home: GameScreen(
+        key: UniqueKey(),
         level: level1,
         sound: SilentSoundService(),
         hasNextLevel: true,
@@ -190,17 +199,6 @@ void main() {
         find.byType(MaterialApp), matchesGoldenFile('../shots/splash.png'));
   });
 
-  testWidgets('shot: story intro', (tester) async {
-    await setSurface(tester);
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      home: StoryIntroScreen(sound: SilentSoundService(), onDone: () {}),
-    ));
-    await pumpFrames(tester, 40);
-    await expectLater(
-        find.byType(MaterialApp), matchesGoldenFile('../shots/story.png'));
-  });
-
   testWidgets('shot: gameplay short phone 800x360', (tester) async {
     tester.view.physicalSize = const Size(800, 360);
     tester.view.devicePixelRatio = 1.0;
@@ -214,6 +212,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
       home: GameScreen(
+        key: UniqueKey(),
         level: level1,
         sound: SilentSoundService(),
         hasNextLevel: true,
@@ -240,6 +239,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
       home: GameScreen(
+        key: UniqueKey(),
         level: level1,
         sound: SilentSoundService(),
         hasNextLevel: true,
@@ -269,11 +269,57 @@ void main() {
     await pumpFrames(tester, 30);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('../shots/menu_phone_landscape.png'));
-    await tester.ensureVisible(find.text('Settings'));
-    await pumpFrames(tester, 3);
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byTooltip('Settings'));
     await pumpFrames(tester, 30);
-    await expectLater(find.byType(MaterialApp),
-        matchesGoldenFile('../shots/settings.png'));
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('../shots/settings.png'));
+  });
+
+  testWidgets('shot: pause and complete on a short phone', (tester) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding =
+        const FakeViewPadding(left: 24, right: 24, bottom: 20);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: GameScreen(
+        level: level1,
+        sound: SilentSoundService(),
+        hasNextLevel: true,
+        initiallyPaused: true,
+        onComplete: (_) {},
+        onExit: () {},
+        onNextLevel: () {},
+      ),
+    ));
+    await pumpFrames(tester, 6);
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('../shots/pause.png'));
+
+    final world = World(level1);
+    world.px = 820;
+    world.py = 200;
+    world.collectedGold.addAll([0, 1, 2, 3, 4, 5, 6, 7]);
+    world.collectedTreasures.add(0);
+    for (var i = 0; i < 600 && !world.completed; i++) {
+      world.step(const Input(right: true));
+    }
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: GameScreen(
+        key: UniqueKey(),
+        level: level1,
+        sound: SilentSoundService(),
+        hasNextLevel: true,
+        debugInitialWorld: world,
+        onComplete: (_) {},
+        onExit: () {},
+        onNextLevel: () {},
+      ),
+    ));
+    await pumpFrames(tester, 6);
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('../shots/complete.png'));
   });
 }

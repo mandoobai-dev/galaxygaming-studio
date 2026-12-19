@@ -33,7 +33,7 @@ void main() {
   ));
 }
 
-enum _Screen { splash, story, menu, worlds, levels, settings, game }
+enum _Screen { splash, menu, worlds, settings, game }
 
 class ThiefVaultApp extends StatefulWidget {
   const ThiefVaultApp({
@@ -50,7 +50,7 @@ class ThiefVaultApp extends StatefulWidget {
   /// Injected in tests to skip the async load.
   final Progress? initialProgress;
 
-  /// Splash + story on launch (tests may skip straight to the menu).
+  /// Splash on launch (tests may skip straight to the menu).
   final bool showIntro;
 
   @override
@@ -62,10 +62,6 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
   late _Screen _screen = widget.showIntro ? _Screen.splash : _Screen.menu;
   int _currentLevel = 1;
   int _currentWorldId = 1;
-
-  /// Where the story returns to (launch flow and menu both land on menu,
-  /// kept explicit so back behaviour is testable).
-  _Screen _storyReturn = _Screen.menu;
 
   @override
   void initState() {
@@ -130,17 +126,9 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
   bool _handleBack() {
     switch (_screen) {
       case _Screen.splash:
-        _go(_Screen.menu);
-        return true;
-      case _Screen.story:
-        _go(_storyReturn);
-        return true;
       case _Screen.worlds:
       case _Screen.settings:
         _go(_Screen.menu);
-        return true;
-      case _Screen.levels:
-        _go(_Screen.worlds);
         return true;
       case _Screen.menu:
       case _Screen.game:
@@ -155,18 +143,13 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
     if (progress == null) {
       home = const Scaffold(
         body: Center(
-          child: CircularProgressIndicator(color: VaultColors.gold),
+          child: CircularProgressIndicator(color: VaultColors.coral),
         ),
       );
     } else {
       home = switch (_screen) {
         _Screen.splash => SplashScreen(
-            onDone: () => _go(_Screen.story),
-          ),
-        _Screen.story => StoryIntroScreen(
-            sound: widget.sound,
-            onDone: () => _go(_storyReturn),
-            onBack: () => _go(_storyReturn),
+            onDone: () => _go(_Screen.menu),
           ),
         _Screen.menu => MenuScreen(
             progress: progress,
@@ -175,39 +158,19 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
                 _playLevel(progress.unlockedLevels.clamp(1, allLevels.length)),
             onLevels: () => _go(_Screen.worlds),
             onToggleMute: _toggleMute,
-            onStory: () {
-              _storyReturn = _Screen.menu;
-              _go(_Screen.story);
-            },
             onSettings: () => _go(_Screen.settings),
           ),
         _Screen.worlds => WorldSelectScreen(
             progress: progress,
             sound: widget.sound,
-            onPick: (world) {
-              setState(() {
-                _currentWorldId = world.id;
-                _screen = _Screen.levels;
-              });
-            },
+            initialWorldId: _currentWorldId,
+            onPickLevel: _playLevel,
             onBack: () => _go(_Screen.menu),
-          ),
-        _Screen.levels => LevelSelectScreen(
-            progress: progress,
-            sound: widget.sound,
-            world: allWorlds.firstWhere((w) => w.id == _currentWorldId,
-                orElse: () => allWorlds.first),
-            onPick: _playLevel,
-            onBack: () => _go(_Screen.worlds),
           ),
         _Screen.settings => SettingsScreen(
             progress: progress,
             sound: widget.sound,
             onToggleMute: _toggleMute,
-            onStory: () {
-              _storyReturn = _Screen.settings;
-              _go(_Screen.story);
-            },
             onBack: () => _go(_Screen.menu),
           ),
         _Screen.game => GameScreen(
@@ -222,7 +185,7 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
               _save();
               setState(() {});
             },
-            onExit: () => _go(_Screen.levels),
+            onExit: () => _go(_Screen.worlds),
             onHome: () => _go(_Screen.menu),
             onNextLevel: () => _playLevel(_currentLevel + 1),
           ),
@@ -233,12 +196,12 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         fontFamily: 'Roboto',
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: VaultColors.bgDeep,
-        colorScheme: const ColorScheme.dark(
-          primary: VaultColors.gold,
-          secondary: VaultColors.teal,
-          surface: Color(0xFF171E33),
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: VaultColors.ivory,
+        colorScheme: const ColorScheme.light(
+          primary: VaultColors.coral,
+          secondary: VaultColors.emerald,
+          surface: VaultColors.paper,
         ),
         useMaterial3: true,
       ),

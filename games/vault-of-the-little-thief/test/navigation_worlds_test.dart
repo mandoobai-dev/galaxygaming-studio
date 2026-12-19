@@ -113,53 +113,41 @@ void main() {
     await tester.pumpWidget(app(showIntro: true));
     await pumpFrames(tester, 5);
     expect(find.text('Tap to continue'), findsOneWidget);
-    expect(find.text('Sneak. Wall-jump. Empty every vault.'), findsOneWidget);
+    expect(find.textContaining('THREE VAULTS'), findsOneWidget);
     await systemBack(tester);
     expect(find.text('Start heist'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('story: in-app back steps scenes, system back leaves',
-      (tester) async {
+  testWidgets('no story or tutorial anywhere in the app', (tester) async {
     setPhone(tester);
     await tester.pumpWidget(app());
     await pumpFrames(tester, 5);
-    await tapText(tester, 'Story');
-    expect(find.text('The legend of the three vaults'), findsOneWidget);
-    await tapText(tester, 'Next');
-    expect(find.text('One little thief'), findsOneWidget);
-    await tapText(tester, 'Back');
-    expect(find.text('The legend of the three vaults'), findsOneWidget);
+    expect(find.text('Story'), findsNothing);
+    expect(find.text('How to play'), findsNothing);
+    await tester.tap(find.byTooltip('Settings'));
+    await pumpFrames(tester, 5);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.textContaining('story'), findsNothing);
+    expect(find.byType(Scrollable), findsNothing);
     await systemBack(tester);
     expect(find.text('Start heist'), findsOneWidget);
-    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('worlds -> levels -> back -> back -> menu (system + buttons)',
+  testWidgets('worlds+levels -> back -> menu (system + buttons)',
       (tester) async {
     setPhone(tester);
     await tester.pumpWidget(app());
     await pumpFrames(tester, 5);
     await tapText(tester, 'Choose world');
-    expect(find.text('Choose your world'), findsOneWidget);
-    expect(find.textContaining('World 1'), findsOneWidget);
-    expect(find.textContaining('Coming soon'), findsWidgets);
-    await tester.tap(find.textContaining('World 1'));
-    await pumpFrames(tester, 5);
+    expect(find.text('Worlds & levels'), findsOneWidget);
+    expect(find.text('Golden Vaults'), findsOneWidget);
     expect(find.text('Training Vault'), findsOneWidget);
-    // System back: levels -> worlds.
-    await systemBack(tester);
-    expect(find.text('Choose your world'), findsOneWidget);
-    // System back: worlds -> menu.
+    expect(find.textContaining('Coming soon'), findsWidgets);
+    expect(find.byType(Scrollable), findsNothing);
     await systemBack(tester);
     expect(find.text('Start heist'), findsOneWidget);
-    // In-app back buttons walk the same path.
     await tapText(tester, 'Choose world');
-    await tester.tap(find.textContaining('World 1'));
-    await pumpFrames(tester, 5);
-    await tester.tap(find.byTooltip('Back to worlds'));
-    await pumpFrames(tester, 5);
-    expect(find.text('Choose your world'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to menu'));
     await pumpFrames(tester, 5);
     expect(find.text('Start heist'), findsOneWidget);
@@ -171,9 +159,9 @@ void main() {
     await tester.pumpWidget(app());
     await pumpFrames(tester, 5);
     await tapText(tester, 'Choose world');
-    await tester.tap(find.textContaining('World 2'));
+    await tester.tap(find.text('Crystal Caves'));
     await pumpFrames(tester, 5);
-    expect(find.text('Choose your world'), findsOneWidget);
+    expect(find.text('Worlds & levels'), findsOneWidget);
     expect(find.textContaining('coming soon'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -182,27 +170,15 @@ void main() {
     setPhone(tester);
     await tester.pumpWidget(app());
     await pumpFrames(tester, 5);
-    await tapText(tester, 'Settings');
-    expect(find.text('Settings'), findsWidgets);
+    await tester.tap(find.byTooltip('Settings'));
+    await pumpFrames(tester, 5);
+    expect(find.text('Settings'), findsOneWidget);
     await systemBack(tester);
     expect(find.text('Start heist'), findsOneWidget);
-    await tapText(tester, 'Settings');
+    await tester.tap(find.byTooltip('Settings'));
+    await pumpFrames(tester, 5);
     await tester.tap(find.byTooltip('Back to menu'));
     await pumpFrames(tester, 5);
-    expect(find.text('Start heist'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('help dialog: system back closes dialog, menu stays',
-      (tester) async {
-    setPhone(tester);
-    await tester.pumpWidget(app());
-    await pumpFrames(tester, 5);
-    await tapText(tester, 'How to play');
-    expect(find.text('Got it'), findsOneWidget);
-    await systemBack(tester);
-    await pumpFrames(tester, 10);
-    expect(find.text('Got it'), findsNothing);
     expect(find.text('Start heist'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -221,7 +197,7 @@ void main() {
     // Pause overlay exit goes to the world's levels.
     await systemBack(tester);
     expect(find.text('Paused'), findsOneWidget);
-    await tapText(tester, 'World levels');
+    await tapText(tester, 'Levels');
     expect(find.text('Training Vault'), findsOneWidget);
     // HUD back button exits straight to levels.
     await tester.tap(find.text('Training Vault'));

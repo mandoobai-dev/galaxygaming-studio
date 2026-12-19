@@ -37,7 +37,7 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('menu shows title, play, levels, help and sound toggle',
+  testWidgets('menu shows title, play, worlds, settings and sound toggle',
       (tester) async {
     await setSurface(tester);
     final sound = SilentSoundService();
@@ -47,49 +47,41 @@ void main() {
     expect(find.text('Vault of the\nLittle Thief'), findsOneWidget);
     expect(find.text('Start heist'), findsOneWidget);
     expect(find.text('Choose world'), findsOneWidget);
-    expect(find.text('How to play'), findsOneWidget);
-    expect(find.text('Sound: on'), findsOneWidget);
+    expect(find.text('Story'), findsNothing);
+    expect(find.text('How to play'), findsNothing);
+    expect(find.byTooltip('Sound: on'), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byType(Scrollable), findsNothing);
     expect(sound.musicPlaying, isTrue);
 
-    await tester.tap(find.text('Sound: on'));
+    await tester.tap(find.byTooltip('Sound: on'));
     await pumpFrames(tester, 3);
-    expect(find.text('Sound: off'), findsOneWidget);
+    expect(find.byTooltip('Sound: off'), findsOneWidget);
     expect(sound.muted, isTrue);
     expect(sound.musicPlaying, isFalse);
-
-    await tester.tap(find.text('How to play'));
-    await pumpFrames(tester, 10);
-    expect(find.textContaining('wall-jump'), findsWidgets);
-    await tester.tap(find.text('Got it'));
-    await pumpFrames(tester, 10);
-    expect(find.text('Start heist'), findsOneWidget);
   });
 
-  testWidgets('level select locks later vaults until unlocked', (tester) async {
+  testWidgets('worlds and levels together lock later vaults', (tester) async {
     await setSurface(tester);
     await tester.pumpWidget(app());
     await pumpFrames(tester, 5);
     await tester.tap(find.text('Choose world'));
     await pumpFrames(tester, 5);
-    expect(find.text('Choose your world'), findsOneWidget);
-    await tester.tap(find.textContaining('World 1'));
-    await pumpFrames(tester, 5);
-
-    expect(find.textContaining('World 1'), findsOneWidget);
+    expect(find.text('Worlds & levels'), findsOneWidget);
+    expect(find.text('Golden Vaults'), findsOneWidget);
+    expect(find.text('Crystal Caves'), findsOneWidget);
     expect(find.text('Training Vault'), findsOneWidget);
     expect(find.text('Trap Room'), findsOneWidget);
     expect(find.text('Master Vault'), findsOneWidget);
-    expect(find.byIcon(Icons.lock), findsNWidgets(2));
+    // Three coming-soon worlds + two locked levels.
+    expect(find.byIcon(Icons.lock), findsNWidgets(5));
+    expect(find.byType(Scrollable), findsNothing);
 
     await tester.tap(find.text('Master Vault'));
     await pumpFrames(tester, 5);
     expect(find.textContaining('Locked'), findsWidgets);
-    // Still on level select, not in the game.
-    expect(find.textContaining('World 1'), findsOneWidget);
+    expect(find.text('Worlds & levels'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back to worlds'));
-    await pumpFrames(tester, 5);
-    expect(find.text('Choose your world'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to menu'));
     await pumpFrames(tester, 5);
     expect(find.text('Start heist'), findsOneWidget);
@@ -106,10 +98,9 @@ void main() {
     expect(find.text('Continue heist'), findsOneWidget);
     await tester.tap(find.text('Choose world'));
     await pumpFrames(tester, 5);
-    await tester.tap(find.textContaining('World 1'));
-    await pumpFrames(tester, 5);
-    expect(find.byIcon(Icons.lock), findsNothing);
-    expect(find.textContaining('Best: 8/12 gold'), findsOneWidget);
+    // Only the three coming-soon worlds stay locked.
+    expect(find.byIcon(Icons.lock), findsNWidgets(3));
+    expect(find.textContaining('8/12 gold'), findsOneWidget);
   });
 
   testWidgets('game HUD, touch controls, pause and resume', (tester) async {
@@ -130,8 +121,9 @@ void main() {
     await pumpFrames(tester, 5);
     expect(find.text('Paused'), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
-    expect(find.text('Restart level'), findsOneWidget);
-    expect(find.text('World levels'), findsOneWidget);
+    expect(find.text('Restart'), findsOneWidget);
+    expect(find.text('Levels'), findsOneWidget);
+    expect(find.text('Main menu'), findsOneWidget);
 
     await tester.tap(find.text('Resume'));
     await pumpFrames(tester, 5);
@@ -154,9 +146,9 @@ void main() {
     await pumpFrames(tester, 5);
 
     expect(find.text('Caught!'), findsOneWidget);
-    expect(find.text('Retry now'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
 
-    await tester.tap(find.text('Retry now'));
+    await tester.tap(find.text('Try again'));
     await pumpFrames(tester, 10);
     expect(find.text('Caught!'), findsNothing);
   });
@@ -227,9 +219,10 @@ void main() {
     await gesture.up();
     await pumpFrames(tester, 10);
 
-    expect(find.text('Vault Cracked!'), findsOneWidget);
+    expect(find.text('Vault cracked!'), findsOneWidget);
     expect(find.text('Next level'), findsOneWidget);
-    expect(find.text('Replay level'), findsOneWidget);
+    expect(find.text('Replay'), findsOneWidget);
+    expect(find.text('Main menu'), findsOneWidget);
     expect(reported, isNotNull);
     expect(reported!.gold, 1);
 
@@ -263,7 +256,8 @@ void main() {
     ));
     await pumpFrames(tester, 10);
     expect(find.text('Master Thief!'), findsOneWidget);
-    expect(find.textContaining('crown jewel'), findsOneWidget);
+    expect(find.text('Replay'), findsOneWidget);
+    expect(find.text('Main menu'), findsOneWidget);
     expect(find.text('Next level'), findsNothing);
   });
 

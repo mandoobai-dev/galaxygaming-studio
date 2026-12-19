@@ -197,6 +197,45 @@ class GuardDef {
   final int startDir;
 }
 
+/// A platform that shakes while stood on, drops away, then resets.
+/// Introduced in level 2 as an optional shortcut and combined with
+/// other traps in level 3, so new hazards arrive gradually.
+class CrumblingPlatformDef {
+  const CrumblingPlatformDef({
+    required this.x,
+    required this.y,
+    required this.w,
+    this.h = 16,
+    this.shakeTime = 0.55,
+    this.resetTime = 2.2,
+  });
+  final double x;
+  final double y;
+  final double w;
+  final double h;
+  final double shakeTime;
+  final double resetTime;
+  Aabb get box => Aabb(x, y, w, h);
+}
+
+/// A quiet museum alcove hiding a treasure or bonus gold. The arch and
+/// keyhole are visual language only; the reward stays reachable.
+class SecretAlcoveDef {
+  const SecretAlcoveDef({
+    required this.x,
+    required this.y,
+    required this.w,
+    required this.h,
+    required this.label,
+  });
+  final double x;
+  final double y;
+  final double w;
+  final double h;
+  final String label;
+  Aabb get box => Aabb(x, y, w, h);
+}
+
 class GoldDef {
   const GoldDef(this.cx, this.cy);
   final double cx;
@@ -243,6 +282,8 @@ class LevelDef {
     this.gold = const [],
     this.treasures = const [],
     this.checkpoints = const [],
+    this.crumbling = const [],
+    this.secrets = const [],
   });
 
   final int id;
@@ -264,6 +305,8 @@ class LevelDef {
   final List<GoldDef> gold;
   final List<TreasureDef> treasures;
   final List<CheckpointDef> checkpoints;
+  final List<CrumblingPlatformDef> crumbling;
+  final List<SecretAlcoveDef> secrets;
   final ExitDef exit;
 
   int get totalGold => gold.length;

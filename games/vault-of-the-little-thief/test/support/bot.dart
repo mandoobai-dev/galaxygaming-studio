@@ -217,6 +217,9 @@ class Bot {
     for (var i = 0; i < w.level.movers.length; i++) {
       if (w.moverBox(i).containsPoint(x, y)) return true;
     }
+    for (final c in w.crumbling) {
+      if (c.isSolid && c.box.containsPoint(x, y)) return true;
+    }
     return false;
   }
 

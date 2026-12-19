@@ -1,33 +1,28 @@
-# Screen patterns — competitor study (no assets or identity copied)
+# UI patterns applied (Ivory Museum, v1.4.0)
 
-Studied the common screen language of nearby mobile puzzle-platform /
-trap-and-treasure games (King of Thieves' map-and-dungeons flow and
-genre-standard mobile game UI guides) and applied the shared pattern,
-keeping every asset, name, colour and layout detail original.
+Original identity: warm ivory paper, deep emerald, coral, apricot and
+lavender; editorial serif headings; a repeated vault-arch + keyhole motif;
+small soft capsule buttons and circular icon buttons. No copied assets,
+identity or levels from any reference game.
 
-## What was taken from the common pattern
-- Splash -> short story/tutorial -> main menu hub, one dominant Play
-  button, progress stats (gold / treasures / vaults / worlds) as chips
-  near the top, secondary actions (worlds, story, help, settings,
-  sound) smaller below.
-- Worlds (chapters) first, then levels inside the world; locked and
-  coming-soon worlds visible so the road ahead is clear; per-world
-  progress and total stars on the card.
-- Level cards: number badge, name, best result, 1-3 star rating,
-  lock state with the reason.
-- Gameplay HUD: status top-left, collectibles and timer top, pause
-  top-right; two-thumb controls — move left/right side by side on the
-  left, big jump button on the right.
-- Pause: Resume primary, then Restart, World levels, Main menu.
-- Complete: star rating first, result chips, Next level primary,
-  then Replay, World levels, Main menu. Death: cause, Retry primary.
-
-## What stayed original / different on purpose
-- All art is drawn in code (vault, thief, guards, traps); no competitor
-  assets, characters, names, level layouts or colour identity.
-- Controls live in reserved bars/columns OUTSIDE the play area, so
-  buttons never hide the thief, traps, gold or goal — competitors
-  usually overlay translucent buttons on the playfield.
-- No ads, no energy/keys, no shop, no PvP, no account: progression is
-  purely finishing vaults, and progress is saved on-device only.
-- Landscape is locked from the splash, with safe areas respected.
+- Landscape from the first frame; splash -> main menu directly.
+  No story screen and no tutorial screen.
+- Menu hub: progress chips and sound/settings icons on top, one dominant
+  Play action, secondary Choose world, live vault scene card.
+- Worlds and their levels share one screen: compact world cards on top,
+  the selected world's level cards below with stars and best gold.
+  Coming-soon worlds and locked levels explain themselves with a message.
+- Every screen and card fits a short landscape phone with no scrolling;
+  completion shows Replay, Next level and Main menu together.
+- Gameplay: framed play area, small HUD chips outside it, left/right
+  buttons side by side on the left and jump on the right, raised and
+  inset from the edges, never covering the play area or characters.
+- Pause, death and completion are compact cards; system back works on
+  every screen (game: pause/resume, overlays exit to levels).
+- Movement feel: coyote time, jump buffering, variable jump height,
+  wall slide/jump, asymmetric gravity with an apex hang, landing and
+  running dust, squash/stretch and a light impact shake.
+- Traps arrive gradually: spikes and saws first, then lasers, falling
+  blocks, guards and crumbling platforms; every level hides one treasure
+  in a secret alcove and uses its own colour theme.
+- American English only, everywhere.

@@ -16,6 +16,8 @@ LevelDef room({
   List<GoldDef> gold = const [],
   List<TreasureDef> treasures = const [],
   List<CheckpointDef> checkpoints = const [],
+  List<CrumblingPlatformDef> crumbling = const [],
+  List<SecretAlcoveDef> secrets = const [],
   double spawnX = 100,
   double spawnFeetY = 492,
   Aabb exit = const Aabb(880, 440, 52, 52),
@@ -44,6 +46,8 @@ LevelDef room({
     gold: gold,
     treasures: treasures,
     checkpoints: checkpoints,
+    crumbling: crumbling,
+    secrets: secrets,
     exit: ExitDef(exit),
   );
 }
@@ -150,6 +154,20 @@ void main() {
       expect(w.vy, lessThan(-600));
       final events = w.drainEvents();
       expect(events.any((e) => e.type == GameEventType.wallJump), isTrue);
+    });
+
+    test('coyote time: jumping just after leaving a ledge still jumps', () {
+      final w = World(room(extraPlatforms: const [
+        PlatformDef(Aabb(0, 420, 180, 18)),
+      ], spawnX: 150, spawnFeetY: 420));
+      run(w, 0.2);
+      expect(w.grounded, isTrue);
+      // Run off the ledge, then press jump inside the coyote window.
+      for (var i = 0; i < 240 && w.grounded; i++) {
+        w.step(const Input(right: true));
+      }
+      w.step(const Input(right: true, jumpPressed: true, jumpHeld: true));
+      expect(w.vy, lessThan(-500));
     });
 
     test('jump buffering: pressing just before landing still jumps', () {
@@ -270,6 +288,28 @@ void main() {
       run(w, 1.6, const Input(right: true));
       expect(w.deaths, 0);
       expect(w.centerX, greaterThan(500));
+    });
+
+    test('crumbling platform shakes, drops away and resets', () {
+      final w = World(room(
+        spawnX: 300,
+        spawnFeetY: 420,
+        crumbling: const [CrumblingPlatformDef(x: 254, y: 420, w: 92)],
+      ));
+      run(w, 0.25);
+      expect(w.standingCrumble, 0);
+      expect(w.crumbling[0].state, CrumbleState.shaking);
+      run(w, 0.75);
+      expect(w.crumbling[0].state, CrumbleState.gone);
+      expect(w.crumbling[0].isSolid, isFalse);
+      // Move the thief away and let the platform reset.
+      w.px = 80;
+      w.py = 100;
+      run(w, 2.6);
+      expect(w.crumbling[0].state, CrumbleState.solid);
+      final types = w.drainEvents().map((e) => e.type).toList();
+      expect(types, contains(GameEventType.crumbleShake));
+      expect(types, contains(GameEventType.crumbleDrop));
     });
 
     test('guard patrols between bounds, flips, and kills on touch', () {
@@ -394,6 +434,14 @@ void main() {
       expect(allLevels.any((l) => l.lasers.isNotEmpty), isTrue);
       expect(allLevels.any((l) => l.fallers.isNotEmpty), isTrue);
       expect(allLevels.any((l) => l.guards.isNotEmpty), isTrue);
+      // New traps arrive gradually: none in level 1, crumbling from
+      // level 2 onward; every level hides a secret alcove treasure.
+      expect(level1.crumbling, isEmpty);
+      expect(level2.crumbling, isNotEmpty);
+      expect(level3.crumbling, isNotEmpty);
+      for (final level in allLevels) {
+        expect(level.secrets, isNotEmpty, reason: level.name);
+      }
       for (final level in allLevels) {
         expect(level.treasures.length, 1, reason: level.name);
         expect(level.totalGold, greaterThanOrEqualTo(10), reason: level.name);

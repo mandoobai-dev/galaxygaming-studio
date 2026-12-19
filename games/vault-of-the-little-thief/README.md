@@ -1,8 +1,11 @@
 # Vault of the Little Thief
 
-An original 2D puzzle-platformer built with Flutter. Sneak through three
-trap-filled vaults, wall-jump up shafts, ride moving platforms, time the
-lasers, dodge guards and falling stone — and empty every vault.
+An original 2D puzzle-platformer built with Flutter, presented as a bright
+"Ivory Museum" of vaults: warm ivory, deep emerald, coral and apricot.
+Sneak through three trap-filled vaults, wall-jump up shafts, ride moving
+platforms, time the lasers, cross crumbling platforms, dodge guards and
+falling stone — and empty every vault. Each level has its own colour
+theme and a secret alcove hiding its treasure.
 
 Everything is original and drawn/generated in code: no image assets, no
 sampled audio, no copied levels or names.
@@ -22,7 +25,9 @@ sampled audio, no copied levels or names.
 
 ## Controls
 
-- **Touch:** ◀ ▶ buttons to move, big gold button to jump.
+- **Touch:** left/right buttons side by side on the left, raised and inset
+  from the edges; big coral jump button on the right. Controls always sit
+  outside the play area and never hide the thief or the traps.
 - **Keyboard:** A/D or ←/→ to move, Space/W/↑ to jump, P pause, R restart.
 - **Hold jump** to leap higher; **tap** for a short hop.
 - Slide down a wall and jump to **wall-jump** up shafts.
@@ -51,7 +56,8 @@ lib/
     vault_painter.dart    All art drawn in code (vault, thief, guards…)
     particles.dart        Gold sparkles, death poofs, landing dust
     game_screen.dart      Ticker loop, HUD, touch/keyboard, overlays
-    menu_screens.dart     Main menu + level select over a live vault scene
+    menu_screens.dart     Main menu + worlds/levels over a live vault scene
+    intro_screens.dart    Splash + Ivory Museum backdrop and arch mark
   main.dart          App shell, navigation, progress wiring
 assets/audio/        Procedurally generated WAV SFX + 8 s music loop
 shots/               Golden-test screenshots (menu, levels, gameplay, victory)
@@ -73,9 +79,9 @@ tool/
 flutter analyze        # clean
 flutter test           # engine + bot + widget + golden tests
 dart run tool/bot_probe.dart
-# Level 1 "Training Vault": COMPLETED in 7.1s, deaths=0, gold=8/12, treasures=1/1
-# Level 2 "Trap Room":      COMPLETED in 16.1s, deaths=0, gold=10/10, treasures=1/1
-# Level 3 "Master Vault":   COMPLETED in 16.6s, deaths=0, gold=9/12, treasures=1/1
+# Level 1 "Training Vault": COMPLETED in 7.3s, deaths=0, gold=8/12, treasures=1/1
+# Level 2 "Trap Room":      COMPLETED in 15.5s, deaths=0, gold=10/11, treasures=1/1
+# Level 3 "Master Vault":   COMPLETED in 20.5s, deaths=0, gold=9/13, treasures=1/1
 ```
 
 The bot drives the pure-Dart engine with ordinary inputs (run, jump,

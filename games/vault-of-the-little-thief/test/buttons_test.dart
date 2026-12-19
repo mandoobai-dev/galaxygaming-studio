@@ -40,8 +40,7 @@ World completedWorld() {
 }
 
 void main() {
-  testWidgets('splash -> story next/next/start -> menu, story replay',
-      (tester) async {
+  testWidgets('splash -> menu directly, no story or tutorial', (tester) async {
     setPhone(tester);
     await tester.pumpWidget(ThiefVaultApp(
       store: MemoryProgressStore(),
@@ -51,22 +50,14 @@ void main() {
     await pumpFrames(tester, 5);
     expect(find.text('Vault of the Little Thief'), findsOneWidget);
     await tapText(tester, 'Tap to continue');
-    expect(find.text('The legend of the three vaults'), findsOneWidget);
-    await tapText(tester, 'Next');
-    expect(find.text('One little thief'), findsOneWidget);
-    await tapText(tester, 'Next');
-    expect(find.text('How to play'), findsWidgets);
-    await tapText(tester, 'Start the heist');
     expect(find.text('Start heist'), findsOneWidget);
-    // Replay story from menu, then skip.
-    await tapText(tester, 'Story');
-    expect(find.text('Skip story'), findsOneWidget);
-    await tapText(tester, 'Skip story');
-    expect(find.text('Start heist'), findsOneWidget);
+    expect(find.text('Story'), findsNothing);
+    expect(find.text('How to play'), findsNothing);
+    expect(find.byType(Scrollable), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('menu buttons: sound, how to play, levels, back, play',
+  testWidgets('menu buttons: sound, settings, worlds, back, play',
       (tester) async {
     setPhone(tester);
     final sound = SilentSoundService();
@@ -77,15 +68,23 @@ void main() {
       showIntro: false,
     ));
     await pumpFrames(tester, 5);
-    await tapText(tester, 'Sound: on');
-    expect(find.text('Sound: off'), findsOneWidget);
-    await tapText(tester, 'Sound: off');
-    expect(find.text('Sound: on'), findsOneWidget);
-    await tapText(tester, 'How to play');
-    expect(find.text('Got it'), findsOneWidget);
-    await tapText(tester, 'Got it');
+    await tester.tap(find.byTooltip('Sound: on'));
+    await pumpFrames(tester, 5);
+    expect(find.byTooltip('Sound: off'), findsOneWidget);
+    expect(sound.muted, isTrue);
+    await tester.tap(find.byTooltip('Sound: off'));
+    await pumpFrames(tester, 5);
+    expect(find.byTooltip('Sound: on'), findsOneWidget);
+    await tester.tap(find.byTooltip('Settings'));
+    await pumpFrames(tester, 5);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Story'), findsNothing);
+    await tester.tap(find.byTooltip('Back to menu'));
+    await pumpFrames(tester, 5);
     await tapText(tester, 'Choose world');
-    expect(find.text('Choose your world'), findsOneWidget);
+    expect(find.text('Worlds & levels'), findsOneWidget);
+    expect(find.text('Training Vault'), findsOneWidget);
+    expect(find.byType(Scrollable), findsNothing);
     await tester.tap(find.byTooltip('Back to menu'));
     await pumpFrames(tester, 5);
     await tapText(tester, 'Start heist');
@@ -114,12 +113,12 @@ void main() {
     expect(find.text('Paused'), findsNothing);
     await tester.tap(find.byTooltip('Pause'));
     await pumpFrames(tester, 5);
-    await tapText(tester, 'Restart level');
+    await tapText(tester, 'Restart');
     expect(find.text('Paused'), findsNothing);
     expect(find.text('0s'), findsOneWidget); // timer reset by restart
     await tester.tap(find.byTooltip('Pause'));
     await pumpFrames(tester, 5);
-    await tapText(tester, 'World levels');
+    await tapText(tester, 'Levels');
     expect(exited, isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -170,7 +169,7 @@ void main() {
     await gesture.up();
     await pumpFrames(tester, 5);
     expect(find.text('Caught!'), findsOneWidget);
-    await tapText(tester, 'Retry now');
+    await tapText(tester, 'Try again');
     expect(find.text('Caught!'), findsNothing);
     // Die again, then leave via level select.
     final g2 = await tester
@@ -181,7 +180,7 @@ void main() {
     await g2.up();
     await pumpFrames(tester, 5);
     if (find.text('Caught!').evaluate().isNotEmpty) {
-      await tapText(tester, 'World levels');
+      await tapText(tester, 'Levels');
       expect(exited, isTrue);
     }
     expect(tester.takeException(), isNull);
@@ -201,24 +200,29 @@ void main() {
             debugInitialWorld: completedWorld(),
             onComplete: (_) {},
             onExit: () => exited++,
+            onHome: () => exited++,
             onNextLevel: () => next++,
           ),
         );
     await tester.pumpWidget(screen());
     await pumpFrames(tester, 5);
-    expect(find.text('Vault Cracked!'), findsOneWidget);
+    expect(find.text('Vault cracked!'), findsOneWidget);
     await tapText(tester, 'Next level');
     expect(next, 1);
 
     await tester.pumpWidget(screen());
     await pumpFrames(tester, 5);
-    await tapText(tester, 'Replay level');
-    expect(find.text('Vault Cracked!'), findsNothing);
+    await tapText(tester, 'Replay');
+    expect(find.text('Vault cracked!'), findsNothing);
     expect(find.textContaining('Level 1'), findsOneWidget);
 
     await tester.pumpWidget(screen());
     await pumpFrames(tester, 5);
-    await tapText(tester, 'World levels');
+    expect(find.text('Replay'), findsOneWidget);
+    expect(find.text('Next level'), findsOneWidget);
+    expect(find.text('Main menu'), findsOneWidget);
+    expect(find.byType(Scrollable), findsNothing);
+    await tapText(tester, 'Main menu');
     expect(exited, 1);
     expect(tester.takeException(), isNull);
   });

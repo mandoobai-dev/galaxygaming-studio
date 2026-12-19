@@ -42,6 +42,8 @@ enum GameEventType {
   complete,
   fallerDrop,
   fallerLand,
+  crumbleShake,
+  crumbleDrop,
 }
 
 class GameEvent {
@@ -71,6 +73,28 @@ class FallerRuntime {
     timer = 0;
     state = FallerState.idle;
   }
+}
+
+enum CrumbleState { solid, shaking, gone }
+
+class CrumbleRuntime {
+  CrumbleRuntime(this.def);
+  final CrumblingPlatformDef def;
+  CrumbleState state = CrumbleState.solid;
+  double timer = 0;
+  bool get isSolid => state != CrumbleState.gone;
+  Aabb get box => def.box;
+  void reset() {
+    state = CrumbleState.solid;
+    timer = 0;
+  }
+}
+
+class _Solid {
+  const _Solid(this.box, {this.moverIndex, this.crumbleIndex});
+  final Aabb box;
+  final int? moverIndex;
+  final int? crumbleIndex;
 }
 
 class GuardRuntime {
@@ -109,6 +133,7 @@ class World {
   World(this.level) {
     fallers = level.fallers.map(FallerRuntime.new).toList();
     guards = level.guards.map(GuardRuntime.new).toList();
+    crumbling = level.crumbling.map(CrumbleRuntime.new).toList();
     resetAll();
   }
 
@@ -119,6 +144,9 @@ class World {
   static const double playerW = 26;
   static const double playerH = 36;
   static const double gravity = 2000;
+  static const double gravityUp = 1960;
+  static const double gravityDown = 2080;
+  static const double apexHangGravity = 1500;
   static const double runSpeed = 262;
   static const double groundAccel = 3200;
   static const double airAccel = 2100;
@@ -168,9 +196,15 @@ class World {
 
   late final List<FallerRuntime> fallers;
   late final List<GuardRuntime> guards;
+  late final List<CrumbleRuntime> crumbling;
+
+  /// Landing squash / jump stretch timers read by the painter (juice).
+  double landSquash = 0;
+  double jumpStretch = 0;
 
   /// Index of the moving platform the player is standing on, if any.
   int? standingMover;
+  int? standingCrumble;
   List<Aabb> _moverBoxes = const [];
 
   final List<GameEvent> _events = [];
@@ -213,6 +247,11 @@ class World {
     for (final g in guards) {
       g.reset();
     }
+    for (final c in crumbling) {
+      c.reset();
+    }
+    landSquash = 0;
+    jumpStretch = 0;
     _moverBoxes = level.movers.map((m) => m.boxAt(0)).toList();
     _placeAtRespawn();
     _events.clear();
@@ -227,6 +266,7 @@ class World {
     wallDir = 0;
     wallSliding = false;
     standingMover = null;
+    standingCrumble = null;
     _coyote = 0;
     _jumpBuffer = 0;
     _wallJumpLock = 0;
@@ -247,6 +287,9 @@ class World {
     }
     for (final g in guards) {
       g.reset();
+    }
+    for (final c in crumbling) {
+      c.reset();
     }
     _placeAtRespawn();
     _emit(GameEventType.respawn);
@@ -292,6 +335,9 @@ class World {
       g.update(fixedDt);
     }
     _updateFallers();
+    _updateCrumbling();
+    landSquash = math.max(0, landSquash - fixedDt * 5.5);
+    jumpStretch = math.max(0, jumpStretch - fixedDt * 4.5);
 
     if (dead) {
       _deadTimer -= fixedDt;
@@ -300,12 +346,23 @@ class World {
     }
 
     _stepPlayer(input);
+    if (grounded && standingCrumble != null) {
+      final c = crumbling[standingCrumble!];
+      if (c.state == CrumbleState.solid) {
+        c.state = CrumbleState.shaking;
+        c.timer = c.def.shakeTime;
+        _emit(GameEventType.crumbleShake, x: c.box.centerX, y: c.box.top);
+      }
+    }
     _checkInteractions();
   }
 
-  List<Aabb> get _solids => [
-        for (final p in level.platforms) p.box,
-        ..._moverBoxes,
+  List<_Solid> get _solids => [
+        for (final p in level.platforms) _Solid(p.box),
+        for (var i = 0; i < _moverBoxes.length; i++)
+          _Solid(_moverBoxes[i], moverIndex: i),
+        for (var i = 0; i < crumbling.length; i++)
+          if (crumbling[i].isSolid) _Solid(crumbling[i].box, crumbleIndex: i),
       ];
 
   void _stepPlayer(Input input) {
@@ -352,6 +409,8 @@ class World {
         _coyote = 0;
         _jumpBuffer = 0;
         standingMover = null;
+        standingCrumble = null;
+        jumpStretch = 1;
         _emit(GameEventType.jump);
       } else if (wallDir != 0) {
         vy = -wallJumpVelocityY;
@@ -359,12 +418,14 @@ class World {
         facing = -wallDir;
         _wallJumpLock = 0.14;
         _jumpBuffer = 0;
+        jumpStretch = 0.8;
         _emit(GameEventType.wallJump);
       }
     }
 
-    // --- gravity ---
-    vy += gravity * dt;
+    // --- gravity: gentler rise, snappier fall, brief apex hang ---
+    final g = vy < -90 ? gravityUp : (vy > 90 ? gravityDown : apexHangGravity);
+    vy += g * dt;
     final cap = wallSliding ? wallSlideSpeed : maxFallSpeed;
     if (vy > cap) vy = cap;
     _fallSpeedAtLand = vy;
@@ -372,7 +433,8 @@ class World {
     // --- integrate X, resolve ---
     px += vx * dt;
     wallDir = 0;
-    for (final s in _solids) {
+    for (final solid in _solids) {
+      final s = solid.box;
       if (!playerBox.overlaps(s)) continue;
       if (vx > 0) {
         px = s.left - playerW;
@@ -398,9 +460,9 @@ class World {
     if (wallDir == 0 && !grounded) {
       final probeL = Aabb(px - 2, py + 4, 2, playerH - 8);
       final probeR = Aabb(px + playerW, py + 4, 2, playerH - 8);
-      for (final s in _solids) {
-        if (probeL.overlaps(s)) wallDir = -1;
-        if (probeR.overlaps(s)) wallDir = 1;
+      for (final solid in _solids) {
+        if (probeL.overlaps(solid.box)) wallDir = -1;
+        if (probeR.overlaps(solid.box)) wallDir = 1;
       }
     }
 
@@ -409,18 +471,21 @@ class World {
     final wasAirborne = !grounded;
     grounded = false;
     standingMover = null;
-    for (var i = 0; i < _solids.length; i++) {
-      final s = _solids[i];
+    standingCrumble = null;
+    final solids = _solids;
+    for (var i = 0; i < solids.length; i++) {
+      final s = solids[i].box;
       if (!playerBox.overlaps(s)) continue;
       if (vy >= 0 && (py + playerH) - s.top < s.bottom - py) {
         py = s.top - playerH;
         if (wasAirborne && _fallSpeedAtLand > 260) {
           _emit(GameEventType.land, y: feetY);
+          landSquash = (_fallSpeedAtLand / 900).clamp(0.35, 1.0);
         }
         vy = 0;
         grounded = true;
-        final moverIndex = i - level.platforms.length;
-        if (moverIndex >= 0) standingMover = moverIndex;
+        standingMover = solids[i].moverIndex;
+        standingCrumble = solids[i].crumbleIndex;
       } else if (vy < 0) {
         py = s.bottom;
         vy = 0;
@@ -470,6 +535,26 @@ class World {
           if (f.y <= f.def.y) {
             f.reset();
           }
+      }
+    }
+  }
+
+  void _updateCrumbling() {
+    for (final c in crumbling) {
+      switch (c.state) {
+        case CrumbleState.solid:
+          break;
+        case CrumbleState.shaking:
+          c.timer -= fixedDt;
+          if (c.timer <= 0) {
+            c.state = CrumbleState.gone;
+            c.timer = c.def.resetTime;
+            _emit(GameEventType.crumbleDrop,
+                x: c.box.centerX, y: c.box.centerY);
+          }
+        case CrumbleState.gone:
+          c.timer -= fixedDt;
+          if (c.timer <= 0) c.reset();
       }
     }
   }

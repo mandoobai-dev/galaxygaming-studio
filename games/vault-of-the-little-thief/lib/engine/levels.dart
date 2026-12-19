@@ -58,6 +58,9 @@ final LevelDef level1 = LevelDef(
     GoldDef(620, 390), GoldDef(760, 318), GoldDef(848, 246), // stairs
   ],
   treasures: const [TreasureDef(92, 258, 'Emerald of the First Vault')],
+  secrets: const [
+    SecretAlcoveDef(x: 34, y: 190, w: 118, h: 98, label: 'Emerald alcove'),
+  ],
   exit: const ExitDef(Aabb(872, 224, 52, 52)),
 );
 
@@ -96,12 +99,20 @@ final LevelDef level2 = LevelDef(
   checkpoints: const [CheckpointDef(534, 492)],
   gold: const [
     GoldDef(300, 390), GoldDef(388, 390), GoldDef(472, 428), // over the pit
+    GoldDef(508, 338), // crumbling shortcut
     GoldDef(598, 466), // treasure tunnel
     GoldDef(656, 466), GoldDef(724, 466), // around the laser
     GoldDef(909, 382), GoldDef(909, 292), GoldDef(909, 206), // shaft
     GoldDef(812, 120), // chest platform
   ],
   treasures: const [TreasureDef(638, 466, 'Ruby of the Trap Room')],
+  crumbling: const [
+    // Optional shortcut from the mover landing to the tunnel roof.
+    CrumblingPlatformDef(x: 462, y: 366, w: 92),
+  ],
+  secrets: const [
+    SecretAlcoveDef(x: 574, y: 404, w: 100, h: 88, label: 'Ruby alcove'),
+  ],
   exit: const ExitDef(Aabb(722, 98, 52, 52)),
 );
 
@@ -163,6 +174,7 @@ final LevelDef level3 = LevelDef(
     GoldDef(186, 378), // treasure approach
     GoldDef(300, 386), GoldDef(392, 386), // over the pit
     GoldDef(480, 466), GoldDef(575, 466), // floor B
+    GoldDef(538, 328), // crumbling bridge
     GoldDef(750, 362), GoldDef(750, 262), // shaft
     GoldDef(605, 76), // saw jump arc
     GoldDef(475, 100), // laser gap arc
@@ -170,6 +182,13 @@ final LevelDef level3 = LevelDef(
     GoldDef(122, 122), // chest platform, guard's nose
   ],
   treasures: const [TreasureDef(60, 296, 'Crown Jewel of the Master Vault')],
+  crumbling: const [
+    // Optional bridge over the floor guard toward the shaft.
+    CrumblingPlatformDef(x: 492, y: 356, w: 92),
+  ],
+  secrets: const [
+    SecretAlcoveDef(x: 14, y: 238, w: 102, h: 88, label: 'Crown alcove'),
+  ],
   exit: const ExitDef(Aabb(58, 98, 52, 52)),
 );
 
@@ -210,7 +229,7 @@ const List<WorldDef> allWorlds = [
   WorldDef(
     id: 1,
     name: 'World 1 · Golden Vaults',
-    subtitle: 'The three vaults under the old city',
+    subtitle: 'Ivory halls, emerald doors, coral alarms',
     theme: 'gold',
     levelIds: [1, 2, 3],
     plannedLevels: 20,
@@ -218,7 +237,7 @@ const List<WorldDef> allWorlds = [
   WorldDef(
     id: 2,
     name: 'World 2 · Crystal Caves',
-    subtitle: 'Coming soon — slippery stone and glowing gems',
+    subtitle: 'Coming soon — pale blue stone and glowing gems',
     theme: 'crystal',
     levelIds: [],
     plannedLevels: 20,
@@ -226,7 +245,7 @@ const List<WorldDef> allWorlds = [
   WorldDef(
     id: 3,
     name: 'World 3 · Sky Fortress',
-    subtitle: 'Coming soon — rooftops, wind and watchtowers',
+    subtitle: 'Coming soon — apricot rooftops and watchtowers',
     theme: 'sky',
     levelIds: [],
     plannedLevels: 20,
@@ -234,7 +253,7 @@ const List<WorldDef> allWorlds = [
   WorldDef(
     id: 4,
     name: 'World 4 · Midnight Museum',
-    subtitle: 'Coming soon — alarms, lasers and priceless art',
+    subtitle: 'Coming soon — lavender halls, lasers and art',
     theme: 'midnight',
     levelIds: [],
     plannedLevels: 20,
