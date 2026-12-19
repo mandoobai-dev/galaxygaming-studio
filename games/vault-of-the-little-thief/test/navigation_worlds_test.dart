@@ -47,14 +47,21 @@ Widget app({bool showIntro = false, Progress? progress}) => ThiefVaultApp(
     );
 
 void main() {
-  test('worlds structure: world 1 holds the 3 levels, ready for 200', () {
-    expect(allWorlds.first.levelIds, [1, 2, 3]);
-    expect(allWorlds.first.levels.map((l) => l.id), [1, 2, 3]);
+  test('worlds structure: 10 worlds x 20 levels = 200', () {
+    expect(allWorlds.length, 10);
+    expect(allWorlds.first.levelIds, [for (var i = 1; i <= 20; i++) i]);
+    expect(allWorlds.first.levels.map((l) => l.id),
+        [for (var i = 1; i <= 20; i++) i]);
     expect(worldForLevel(2).id, 1);
-    expect(allWorlds.length, greaterThanOrEqualTo(4));
+    expect(worldForLevel(21).id, 2);
+    expect(worldForLevel(200).id, 10);
+    for (final world in allWorlds) {
+      expect(world.levelIds.length, 20, reason: world.name);
+      expect(world.plannedLevels, 20, reason: world.name);
+    }
     expect(
       allWorlds.fold<int>(0, (s, w) => s + w.plannedLevels),
-      greaterThanOrEqualTo(80),
+      200,
     );
     // Every playable level belongs to exactly one world.
     final ids = [for (final w in allWorlds) ...w.levelIds];
@@ -113,7 +120,7 @@ void main() {
     await tester.pumpWidget(app(showIntro: true));
     await pumpFrames(tester, 5);
     expect(find.text('Tap to continue'), findsOneWidget);
-    expect(find.textContaining('THREE VAULTS'), findsOneWidget);
+    expect(find.textContaining('200 VAULTS'), findsOneWidget);
     await systemBack(tester);
     expect(find.text('Start heist'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -142,8 +149,8 @@ void main() {
     await tapText(tester, 'Choose world');
     expect(find.text('Worlds & levels'), findsOneWidget);
     expect(find.text('Golden Vaults'), findsOneWidget);
-    expect(find.text('Training Vault'), findsOneWidget);
-    expect(find.textContaining('Coming soon'), findsWidgets);
+    expect(find.byTooltip('Training Vault'), findsOneWidget);
+    expect(find.textContaining('Coming soon'), findsNothing);
     expect(find.byType(Scrollable), findsNothing);
     await systemBack(tester);
     expect(find.text('Start heist'), findsOneWidget);
@@ -154,7 +161,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('locked coming-soon world does not open', (tester) async {
+  testWidgets('second world opens with its locked levels', (tester) async {
     setPhone(tester);
     await tester.pumpWidget(app());
     await pumpFrames(tester, 5);
@@ -162,7 +169,8 @@ void main() {
     await tester.tap(find.text('Crystal Caves'));
     await pumpFrames(tester, 5);
     expect(find.text('Worlds & levels'), findsOneWidget);
-    expect(find.textContaining('coming soon'), findsWidgets);
+    expect(find.textContaining('CRYSTAL CAVES — LEVELS'), findsOneWidget);
+    expect(find.byIcon(Icons.lock), findsNWidgets(20));
     expect(tester.takeException(), isNull);
   });
 
@@ -198,14 +206,14 @@ void main() {
     await systemBack(tester);
     expect(find.text('Paused'), findsOneWidget);
     await tapText(tester, 'Levels');
-    expect(find.text('Training Vault'), findsOneWidget);
+    expect(find.byTooltip('Training Vault'), findsOneWidget);
     // HUD back button exits straight to levels.
-    await tester.tap(find.text('Training Vault'));
+    await tester.tap(find.byTooltip('Training Vault'));
     await pumpFrames(tester, 10);
     expect(find.textContaining('Level 1'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to levels'));
     await pumpFrames(tester, 5);
-    expect(find.text('Training Vault'), findsOneWidget);
+    expect(find.byTooltip('Training Vault'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

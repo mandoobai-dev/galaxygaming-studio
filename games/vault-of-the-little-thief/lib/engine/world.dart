@@ -44,6 +44,7 @@ enum GameEventType {
   fallerLand,
   crumbleShake,
   crumbleDrop,
+  shieldSaved,
 }
 
 class GameEvent {
@@ -129,8 +130,40 @@ class GuardRuntime {
   }
 }
 
+/// Shop upgrades applied to the thief. Levels come from the saved
+/// progress; zero everywhere is the original balanced thief, which is
+/// what the playtester bot proves completable with zero deaths.
+class PlayerUpgrades {
+  const PlayerUpgrades({
+    this.swiftBoots = 0,
+    this.springSoles = 0,
+    this.guardianCharm = 0,
+    this.goldMagnet = 0,
+    this.secretLens = 0,
+  });
+
+  factory PlayerUpgrades.fromOwned(Map<String, int> owned) =>
+      PlayerUpgrades(
+        swiftBoots: owned['swift_boots'] ?? 0,
+        springSoles: owned['spring_soles'] ?? 0,
+        guardianCharm: owned['guardian_charm'] ?? 0,
+        goldMagnet: owned['gold_magnet'] ?? 0,
+        secretLens: owned['secret_lens'] ?? 0,
+      );
+
+  final int swiftBoots;
+  final int springSoles;
+  final int guardianCharm;
+  final int goldMagnet;
+  final int secretLens;
+
+  double get runSpeedMultiplier => 1 + swiftBoots * 0.08;
+  double get jumpMultiplier => 1 + springSoles * 0.06;
+  double get goldMagnetRadius => 30 + goldMagnet * 42;
+}
+
 class World {
-  World(this.level) {
+  World(this.level, {this.upgrades = const PlayerUpgrades()}) {
     fallers = level.fallers.map(FallerRuntime.new).toList();
     guards = level.guards.map(GuardRuntime.new).toList();
     crumbling = level.crumbling.map(CrumbleRuntime.new).toList();
@@ -138,6 +171,7 @@ class World {
   }
 
   final LevelDef level;
+  final PlayerUpgrades upgrades;
 
   // ---- tuning -------------------------------------------------------------
   static const double fixedDt = 1 / 120;
@@ -181,6 +215,9 @@ class World {
   double _fallSpeedAtLand = 0;
 
   int deaths = 0;
+  int shieldCharges = 0;
+  double _invulnerable = 0;
+  bool get shieldActive => shieldCharges > 0;
   bool dead = false;
   double _deadTimer = 0;
   static const double respawnDelay = 0.9;
@@ -232,6 +269,8 @@ class World {
     time = 0;
     _accumulator = 0;
     deaths = 0;
+    shieldCharges = upgrades.guardianCharm;
+    _invulnerable = 0;
     dead = false;
     _deadTimer = 0;
     completed = false;
@@ -296,7 +335,16 @@ class World {
   }
 
   void _die(String cause) {
-    if (dead || completed) return;
+    if (dead || completed || _invulnerable > 0) return;
+    // Guardian Charm: survive one fatal trap per owned level, returning
+    // to the checkpoint briefly untouchable instead of dying.
+    if (shieldCharges > 0 && cause != 'fall') {
+      shieldCharges--;
+      _invulnerable = 2.0;
+      _emit(GameEventType.shieldSaved, label: cause);
+      _placeAtRespawn();
+      return;
+    }
     dead = true;
     deaths++;
     _deadTimer = respawnDelay;
@@ -336,6 +384,7 @@ class World {
     }
     _updateFallers();
     _updateCrumbling();
+    _invulnerable = math.max(0, _invulnerable - fixedDt);
     landSquash = math.max(0, landSquash - fixedDt * 5.5);
     jumpStretch = math.max(0, jumpStretch - fixedDt * 4.5);
 
@@ -391,7 +440,8 @@ class World {
     final accel = grounded ? groundAccel : airAccel;
     final control = _wallJumpLock > 0 ? 0.25 : 1.0;
     if (dir != 0) {
-      vx = _approach(vx, dir * runSpeed, accel * control * dt);
+      vx = _approach(vx, dir * runSpeed * upgrades.runSpeedMultiplier,
+          accel * control * dt);
     } else {
       final friction = grounded ? groundAccel : airAccel * 0.35;
       vx = _approach(vx, 0, friction * dt);
@@ -404,7 +454,7 @@ class World {
         ((wallDir < 0 && input.left) || (wallDir > 0 && input.right));
     if (_jumpBuffer > 0) {
       if (grounded || _coyote > 0) {
-        vy = -jumpVelocity;
+        vy = -jumpVelocity * upgrades.jumpMultiplier;
         grounded = false;
         _coyote = 0;
         _jumpBuffer = 0;
@@ -413,7 +463,7 @@ class World {
         jumpStretch = 1;
         _emit(GameEventType.jump);
       } else if (wallDir != 0) {
-        vy = -wallJumpVelocityY;
+        vy = -wallJumpVelocityY * upgrades.jumpMultiplier;
         vx = -wallDir * wallJumpVelocityX;
         facing = -wallDir;
         _wallJumpLock = 0.14;
@@ -629,7 +679,8 @@ class World {
     for (var i = 0; i < level.gold.length; i++) {
       if (collectedGold.contains(i)) continue;
       final g = level.gold[i];
-      if (_dist2(centerX, centerY, g.cx, g.cy) < 30 * 30) {
+      final magnetR = upgrades.goldMagnetRadius;
+      if (_dist2(centerX, centerY, g.cx, g.cy) < magnetR * magnetR) {
         collectedGold.add(i);
         _emit(GameEventType.gold, x: g.cx, y: g.cy);
       }

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'engine/levels.dart';
+import 'engine/world.dart';
 import 'services/progress_store.dart';
 import 'services/sound_service.dart';
 import 'ui/game_screen.dart';
@@ -33,7 +34,7 @@ void main() {
   ));
 }
 
-enum _Screen { splash, menu, worlds, settings, game }
+enum _Screen { splash, menu, worlds, settings, shop, game }
 
 class ThiefVaultApp extends StatefulWidget {
   const ThiefVaultApp({
@@ -62,6 +63,7 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
   late _Screen _screen = widget.showIntro ? _Screen.splash : _Screen.menu;
   int _currentLevel = 1;
   int _currentWorldId = 1;
+  int _lastCoinsAwarded = 0;
 
   @override
   void initState() {
@@ -72,10 +74,12 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
         if (!mounted) return;
         setState(() => _progress = p);
         widget.sound.muted = p.muted;
+        widget.sound.musicMuted = p.musicMuted;
         widget.sound.startMusic();
       });
     } else {
       widget.sound.muted = _progress!.muted;
+      widget.sound.musicMuted = _progress!.musicMuted;
       widget.sound.startMusic();
     }
   }
@@ -98,22 +102,44 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
     final p = _progress!;
     setState(() => p.muted = !p.muted);
     widget.sound.muted = p.muted;
-    if (p.muted) {
+    _save();
+  }
+
+  void _toggleMusic() {
+    final p = _progress!;
+    setState(() => p.musicMuted = !p.musicMuted);
+    widget.sound.musicMuted = p.musicMuted;
+    if (p.musicMuted) {
       widget.sound.stopMusic();
     } else {
-      widget.sound.startMusic();
+      widget.sound.startMusic(_screen == _Screen.game
+          ? MusicTrack.forLevel(_currentLevel)
+          : MusicTrack.menu);
     }
     _save();
   }
 
-  void _go(_Screen screen) => setState(() => _screen = screen);
+  void _musicForScreen(_Screen screen) {
+    if (screen == _Screen.game) {
+      widget.sound.startMusic(MusicTrack.forLevel(_currentLevel));
+    } else {
+      widget.sound.startMusic(MusicTrack.menu);
+    }
+  }
+
+  void _go(_Screen screen) {
+    setState(() => _screen = screen);
+    _musicForScreen(screen);
+  }
 
   void _playLevel(int levelId) {
     setState(() {
       _currentLevel = levelId;
       _currentWorldId = worldForLevel(levelId).id;
       _screen = _Screen.game;
+      _lastCoinsAwarded = 0;
     });
+    widget.sound.startMusic(MusicTrack.forLevel(levelId));
   }
 
   /// System-back behaviour for every non-game screen. (The game screen
@@ -128,6 +154,7 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
       case _Screen.splash:
       case _Screen.worlds:
       case _Screen.settings:
+      case _Screen.shop:
         _go(_Screen.menu);
         return true;
       case _Screen.menu:
@@ -159,6 +186,7 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
             onLevels: () => _go(_Screen.worlds),
             onToggleMute: _toggleMute,
             onSettings: () => _go(_Screen.settings),
+            onShop: () => _go(_Screen.shop),
           ),
         _Screen.worlds => WorldSelectScreen(
             progress: progress,
@@ -171,6 +199,20 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
             progress: progress,
             sound: widget.sound,
             onToggleMute: _toggleMute,
+            onToggleMusic: _toggleMusic,
+            onBack: () => _go(_Screen.menu),
+          ),
+        _Screen.shop => ShopScreen(
+            progress: progress,
+            sound: widget.sound,
+            onBuyUpgrade: (def) {
+              final ok = progress.buyUpgrade(def);
+              if (ok) {
+                _save();
+                setState(() {});
+              }
+              return ok;
+            },
             onBack: () => _go(_Screen.menu),
           ),
         _Screen.game => GameScreen(
@@ -179,8 +221,10 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
             level: allLevels[_currentLevel - 1],
             sound: widget.sound,
             hasNextLevel: _currentLevel < allLevels.length,
+            upgrades: PlayerUpgrades.fromOwned(progress.upgrades),
+            coinsAwarded: _lastCoinsAwarded,
             onComplete: (result) {
-              progress.recordCompletion(
+              _lastCoinsAwarded = progress.recordCompletion(
                   _currentLevel, result, allLevels.length);
               _save();
               setState(() {});

@@ -38,22 +38,56 @@ class VaultColors {
   static const cream = ink;
 }
 
-/// Per-level museum palette so rooms never repeat one colour story:
-/// level 1 mint/emerald, level 2 apricot/coral, level 3 lavender/ink.
+/// Per-world museum palettes so the ten worlds never repeat one colour
+/// story. The first three levels keep their hand-tuned shades.
 class LevelPalette {
   const LevelPalette(this.top, this.bottom, this.arch, this.accent);
   final Color top;
   final Color bottom;
   final Color arch;
   final Color accent;
-  static LevelPalette forLevel(int id) => switch (id) {
-        2 => const LevelPalette(Color(0xFFFFF3DF), Color(0xFFF7DFC8),
-            Color(0xFFF0C9A8), VaultColors.coral),
-        3 => const LevelPalette(Color(0xFFF1EEFA), Color(0xFFDDD8F0),
-            Color(0xFFC9C2E6), Color(0xFF7A6FC0)),
-        _ => const LevelPalette(Color(0xFFF7F3E8), Color(0xFFDCEEE6),
-            Color(0xFFBFDCD0), VaultColors.emerald),
-      };
+
+  static const List<LevelPalette> _worlds = [
+    // 1 Golden Vaults
+    LevelPalette(Color(0xFFF7F3E8), Color(0xFFDCEEE6), Color(0xFFBFDCD0),
+        VaultColors.emerald),
+    // 2 Crystal Caves
+    LevelPalette(Color(0xFFEFF7FA), Color(0xFFD8EDF5), Color(0xFFB9DCEC),
+        Color(0xFF2E7FA8)),
+    // 3 Sky Fortress
+    LevelPalette(Color(0xFFFFF6E8), Color(0xFFF3E2C8), Color(0xFFE8CBA4),
+        Color(0xFFC47B3A)),
+    // 4 Midnight Museum
+    LevelPalette(Color(0xFFF1EEFA), Color(0xFFDDD8F0), Color(0xFFC9C2E6),
+        Color(0xFF7A6FC0)),
+    // 5 Desert Tombs
+    LevelPalette(Color(0xFFFBF0DC), Color(0xFFF0DDB8), Color(0xFFE2C48F),
+        Color(0xFFB06A2A)),
+    // 6 Ocean Vaults
+    LevelPalette(Color(0xFFEAF6F4), Color(0xFFCDE8E2), Color(0xFFA8D4CC),
+        Color(0xFF1F7A72)),
+    // 7 Forest Ruins
+    LevelPalette(Color(0xFFF2F7E8), Color(0xFFDEEFDA), Color(0xFFBFDDB4),
+        Color(0xFF4E8A4A)),
+    // 8 Volcano Forge
+    LevelPalette(Color(0xFFFDF0E9), Color(0xFFF7DCD4), Color(0xFFF0BBA8),
+        Color(0xFFC24B3A)),
+    // 9 Frost Gallery
+    LevelPalette(Color(0xFFF4FAFD), Color(0xFFE2F0F8), Color(0xFFC4DFEF),
+        Color(0xFF6FA8C8)),
+    // 10 Royal Crown Vaults
+    LevelPalette(Color(0xFFFAF2FB), Color(0xFFEADFF2), Color(0xFFD6BEE6),
+        Color(0xFF8A5FA8)),
+  ];
+
+  static LevelPalette forLevel(int id) {
+    if (id == 2) {
+      return const LevelPalette(Color(0xFFFFF3DF), Color(0xFFF7DFC8),
+          Color(0xFFF0C9A8), VaultColors.coral);
+    }
+    if (id == 3) return _worlds[3];
+    return _worlds[((id - 1) ~/ 20).clamp(0, _worlds.length - 1)];
+  }
 }
 
 class VaultPainter extends CustomPainter {
@@ -66,8 +100,23 @@ class VaultPainter extends CustomPainter {
   final World world;
   final ParticleSystem particles;
 
+  Rect _visible = const Rect.fromLTWH(0, 0, kWorldWidth, kWorldHeight);
+
   LevelDef get level => world.level;
   double get t => world.time;
+
+  /// Visible world rect for a canvas of [size]: the whole 960x540 room
+  /// always fits, and wider/taller screens simply reveal more museum
+  /// hall around it. The picture is never stretched and never cropped,
+  /// so physics, jumps and traps look identical on every phone while
+  /// the game fills the full screen edge to edge.
+  static Rect visibleRect(Size size) {
+    final scale =
+        math.min(size.width / kWorldWidth, size.height / kWorldHeight);
+    final w = size.width / scale;
+    final h = size.height / scale;
+    return Rect.fromLTWH((kWorldWidth - w) / 2, (kWorldHeight - h) / 2, w, h);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -75,11 +124,11 @@ class VaultPainter extends CustomPainter {
         math.min(size.width / kWorldWidth, size.height / kWorldHeight);
     final dx = (size.width - kWorldWidth * scale) / 2;
     final dy = (size.height - kWorldHeight * scale) / 2;
-    canvas.drawRect(Offset.zero & size, Paint()..color = VaultColors.bgDeep);
     canvas.save();
     canvas.translate(dx + shake.dx, dy + shake.dy);
     canvas.scale(scale);
-    canvas.clipRect(const Rect.fromLTWH(0, 0, kWorldWidth, kWorldHeight));
+    _visible = visibleRect(size);
+    canvas.clipRect(_visible);
 
     _background(canvas);
     for (final secret in level.secrets) {
@@ -125,6 +174,16 @@ class VaultPainter extends CustomPainter {
     for (final g in world.guards) {
       _guard(canvas, g);
     }
+    if (world.shieldActive && !world.completed) {
+      canvas.drawCircle(
+        Offset(world.centerX, world.centerY),
+        34 + 3 * math.sin(t * 4),
+        Paint()
+          ..color = VaultColors.apricot.withOpacity(0.55)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+    }
     if (!world.completed) _thief(canvas);
     _particles(canvas);
     _vignette(canvas);
@@ -133,7 +192,7 @@ class VaultPainter extends CustomPainter {
 
   // ---- background ---------------------------------------------------------
   void _background(Canvas canvas) {
-    const rect = Rect.fromLTWH(0, 0, kWorldWidth, kWorldHeight);
+    final rect = _visible.inflate(4);
     canvas.drawRect(
       rect,
       Paint()
@@ -149,7 +208,7 @@ class VaultPainter extends CustomPainter {
     // Distant arches.
     final archPaint = Paint()
       ..color = LevelPalette.forLevel(level.id).arch.withOpacity(0.55);
-    for (var i = 0; i < 4; i++) {
+    for (var i = -2; i < 6; i++) {
       final x = 70.0 + i * 240;
       final path = Path()
         ..moveTo(x, 540)
@@ -163,13 +222,14 @@ class VaultPainter extends CustomPainter {
     final seam = Paint()
       ..color = VaultColors.ink.withOpacity(0.045)
       ..strokeWidth = 1.4;
-    for (var y = 56.0; y < kWorldHeight; y += 44) {
-      canvas.drawLine(Offset(0, y), Offset(kWorldWidth, y), seam);
+    for (var y = -44.0; y < _visible.bottom + 44; y += 44) {
+      canvas.drawLine(
+          Offset(_visible.left - 4, y), Offset(_visible.right + 4, y), seam);
     }
-    for (var row = 0; row < 12; row++) {
+    for (var row = -2; row < 14; row++) {
       final y = 56.0 + row * 44;
       final offset = row.isEven ? 0.0 : 44.0;
-      for (var x = offset; x < kWorldWidth; x += 88) {
+      for (var x = offset - 176; x < _visible.right + 88; x += 88) {
         canvas.drawLine(Offset(x, y), Offset(x, y + 44), seam);
       }
     }
@@ -504,6 +564,16 @@ class VaultPainter extends CustomPainter {
           box.centerX, box.y - box.h * 0.18, box.right, box.y + box.h * 0.34)
       ..lineTo(box.right, box.bottom)
       ..close();
+    if (world.upgrades.secretLens > 0) {
+      final pulse = 0.20 + 0.10 * math.sin(t * 3.2);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = VaultColors.apricot.withOpacity(pulse)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 14,
+      );
+    }
     canvas.drawPath(path, Paint()..color = VaultColors.paper.withOpacity(0.55));
     canvas.drawPath(
       path,
@@ -967,7 +1037,7 @@ class VaultPainter extends CustomPainter {
   }
 
   void _vignette(Canvas canvas) {
-    const rect = Rect.fromLTWH(0, 0, kWorldWidth, kWorldHeight);
+    final rect = _visible.inflate(4);
     canvas.drawRect(
       rect,
       Paint()

@@ -1,4 +1,6 @@
-/// The three hand-built vault rooms. Pure Dart (engine layer).
+/// The 200 vault rooms: three hand-built tutorial rooms, then 197
+/// procedurally generated rooms (see level_generator.dart) across ten
+/// themed worlds of 20 levels each. Pure Dart (engine layer).
 ///
 /// Design notes (all coordinates in the 960x540 room):
 ///  * Jump apex is ~145 px and a full-speed jump travels ~200 px, so every
@@ -11,6 +13,7 @@
 library;
 
 import 'level.dart';
+import 'level_generator.dart';
 
 PlatformDef _p(double x, double y, double w, double h) =>
     PlatformDef(Aabb(x, y, w, h));
@@ -192,12 +195,20 @@ final LevelDef level3 = LevelDef(
   exit: const ExitDef(Aabb(58, 98, 52, 52)),
 );
 
-final List<LevelDef> allLevels = [level1, level2, level3];
+/// All 200 levels in global order. Levels 1-3 are the hand-built rooms
+/// above; 4-200 come from the deterministic generator (seeded by level
+/// id, validator-checked), so saved progress keyed by global level id
+/// keeps working exactly as before.
+final List<LevelDef> allLevels = [
+  level1,
+  level2,
+  level3,
+  for (var id = 4; id <= 200; id++) generateLevel(id).level,
+];
 
-/// A themed world grouping levels. Structure is ready to scale toward
-/// 200 levels: add level ids to a world (or new worlds) and the world /
-/// level-select screens, progressive locking and saved progress (keyed by
-/// global level id) keep working unchanged.
+/// A themed world grouping 20 levels. Ten worlds x 20 = 200 levels,
+/// all playable; progressive locking and saved progress (keyed by
+/// global level id) work unchanged.
 class WorldDef {
   const WorldDef({
     required this.id,
@@ -212,52 +223,31 @@ class WorldDef {
   final String name;
   final String subtitle;
 
-  /// Theme key the UI maps to colours/icons (gold, crystal, sky, midnight).
+  /// Theme key the UI maps to colours/icons. Shipped keys: gold,
+  /// crystal, sky, midnight. New keys for worlds 5-10: ember, tide,
+  /// verdant, clockwork, frost, cosmos.
   final String theme;
 
   /// Playable level ids in this world (global, 1-based).
   final List<int> levelIds;
 
-  /// Levels planned for this world on the road to 200.
+  /// Levels planned for this world (20; all of them now exist).
   final int plannedLevels;
 
   bool get isPlayable => levelIds.isNotEmpty;
   List<LevelDef> get levels => [for (final id in levelIds) allLevels[id - 1]];
 }
 
-const List<WorldDef> allWorlds = [
-  WorldDef(
-    id: 1,
-    name: 'World 1 · Golden Vaults',
-    subtitle: 'Ivory halls, emerald doors, coral alarms',
-    theme: 'gold',
-    levelIds: [1, 2, 3],
-    plannedLevels: 20,
-  ),
-  WorldDef(
-    id: 2,
-    name: 'World 2 · Crystal Caves',
-    subtitle: 'Coming soon — pale blue stone and glowing gems',
-    theme: 'crystal',
-    levelIds: [],
-    plannedLevels: 20,
-  ),
-  WorldDef(
-    id: 3,
-    name: 'World 3 · Sky Fortress',
-    subtitle: 'Coming soon — apricot rooftops and watchtowers',
-    theme: 'sky',
-    levelIds: [],
-    plannedLevels: 20,
-  ),
-  WorldDef(
-    id: 4,
-    name: 'World 4 · Midnight Museum',
-    subtitle: 'Coming soon — lavender halls, lasers and art',
-    theme: 'midnight',
-    levelIds: [],
-    plannedLevels: 20,
-  ),
+final List<WorldDef> allWorlds = [
+  for (var w = 0; w < worldThemes.length; w++)
+    WorldDef(
+      id: w + 1,
+      name: worldThemes[w].name,
+      subtitle: worldThemes[w].subtitle,
+      theme: worldThemes[w].key,
+      levelIds: [for (var i = 1; i <= 20; i++) w * 20 + i],
+      plannedLevels: 20,
+    ),
 ];
 
 /// The world containing [levelId] (falls back to the first world).

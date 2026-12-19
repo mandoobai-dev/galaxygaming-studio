@@ -162,4 +162,50 @@ music = (music + [0.0] * target)[:target]
 for i in range(400):
     music[-1 - i] *= i / 400
 write_wav("music.wav", music)
+
+# --- per-level music: same sneaky family, distinct mood per vault ------
+def level_music(name, bass_notes, melody, beat, shaker_vol):
+    notes = []
+    for i, f in enumerate(bass_notes):
+        notes.append((i * beat, pluck(f, beat * 0.92, 0.5)))
+    for start, f in melody:
+        notes.append((start, pluck(f, 0.4, 0.26)))
+    steps = int(8 / (beat / 2))
+    for i in range(steps):
+        if i % 2 == 1:
+            notes.append((i * beat / 2, noise(0.05, shaker_vol, 0.8)))
+    track = sequence(notes)
+    target = SR * 8
+    track = (track + [0.0] * target)[:target]
+    for i in range(400):
+        track[-1 - i] *= i / 400
+    write_wav(name, track)
+
+# Level 1 Training Vault: bright C major bounce, relaxed.
+level_music(
+    "music_level1.wav",
+    [65.4, 65.4, 98.0, 65.4, 87.3, 87.3, 98.0, 110.0,
+     65.4, 65.4, 98.0, 65.4, 130.8, 110.0, 98.0, 87.3],
+    [(0.0, 523), (0.75, 659), (1.5, 784), (2.25, 659),
+     (3.0, 587), (3.75, 659), (4.5, 784), (5.25, 880),
+     (6.0, 784), (6.75, 659), (7.25, 587)],
+    0.5, 0.05)
+# Level 2 Trap Room: tenser A minor, quicker pulse.
+level_music(
+    "music_level2.wav",
+    [55.0, 55.0, 55.0, 65.4, 55.0, 55.0, 82.4, 73.4,
+     55.0, 55.0, 55.0, 65.4, 98.0, 82.4, 73.4, 65.4],
+    [(0.0, 440), (0.5, 523), (1.0, 659), (1.75, 523),
+     (2.5, 440), (3.25, 392), (4.0, 440), (4.75, 587),
+     (5.5, 659), (6.25, 587), (7.0, 523), (7.5, 440)],
+    0.5, 0.09)
+# Level 3 Master Vault: grand E minor, driving.
+level_music(
+    "music_level3.wav",
+    [41.2, 41.2, 61.7, 41.2, 49.0, 49.0, 61.7, 73.4,
+     41.2, 41.2, 61.7, 41.2, 82.4, 73.4, 61.7, 49.0],
+    [(0.0, 659), (0.75, 784), (1.5, 988), (2.25, 784),
+     (3.0, 880), (3.75, 784), (4.5, 659), (5.25, 587),
+     (6.0, 659), (6.75, 880), (7.25, 988)],
+    0.5, 0.11)
 print("done")

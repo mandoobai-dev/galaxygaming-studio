@@ -19,7 +19,8 @@ void main() {
       expect(result.completed, isTrue,
           reason: '${result.failureReason}\n${result.trace.join('\n')}');
       expect(result.deaths, 0);
-      expect(result.treasures, 1, reason: 'hidden treasure collected');
+      expect(result.treasures, level.totalTreasures,
+          reason: 'every hidden treasure collected');
       expect(result.gold, greaterThanOrEqualTo(level.totalGold * 2 ~/ 3),
           reason: 'bot collects most of the gold');
       expect(result.seconds, lessThan(30));

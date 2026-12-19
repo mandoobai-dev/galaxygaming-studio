@@ -72,7 +72,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'THREE VAULTS · ONE VERY SMALL THIEF',
+                      '200 VAULTS · TEN WORLDS · ONE VERY SMALL THIEF',
                       style: TextStyle(
                         color: VaultColors.coral,
                         fontSize: 12,

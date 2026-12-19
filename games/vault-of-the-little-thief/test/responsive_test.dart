@@ -112,7 +112,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('touch buttons never cover play area at $size', (tester) async {
+    testWidgets('full-screen play with translucent raised controls at $size',
+        (tester) async {
       setView(tester, size,
           padding: const EdgeInsets.only(left: 24, right: 24, bottom: 20));
       await tester.pumpWidget(MaterialApp(
@@ -127,32 +128,34 @@ void main() {
       ));
       await pumpFrames(tester, 5);
       expect(tester.takeException(), isNull);
+      expect(find.byType(Scrollable), findsNothing);
+      // The vault painter fills the whole screen edge to edge.
       final paint = tester.getRect(find.byWidgetPredicate(
           (w) => w is CustomPaint && w.painter is VaultPainter));
-      for (final label in ['Move left', 'Move right', 'Jump']) {
-        final button = tester.getRect(find.bySemanticsLabel(label));
-        expect(button.overlaps(paint), isFalse,
-            reason: '$label must sit outside the play area at $size');
-        expect(button.bottom, lessThanOrEqualTo(size.height));
-      }
-      if (size.width >= 760) {
-        final left = tester.getRect(find.bySemanticsLabel('Move left'));
-        final right = tester.getRect(find.bySemanticsLabel('Move right'));
-        final jump = tester.getRect(find.bySemanticsLabel('Jump'));
-        // Left/right side by side, jump opposite, raised and inset.
-        expect(right.left - left.right, lessThan(24));
-        expect(jump.left, greaterThan(paint.right));
-        expect(left.left, greaterThan(10));
-        expect(size.width - jump.right, greaterThan(10));
-        expect(size.height - left.bottom, greaterThan(24));
-        expect(size.height - jump.bottom, greaterThan(24));
-      }
-      // Restart + pause HUD buttons also outside (above) the play area.
-      for (final tip in ['Restart level', 'Pause']) {
-        final button = tester.getRect(find.byTooltip(tip));
-        expect(button.overlaps(paint), isFalse,
-            reason: '$tip must sit outside the play area at $size');
-      }
+      expect(paint, Rect.fromLTWH(0, 0, size.width, size.height));
+      // The whole room stays visible: wider screens reveal more hall,
+      // never a stretched or cropped room.
+      final visible = VaultPainter.visibleRect(size);
+      expect(visible.left, lessThanOrEqualTo(0));
+      expect(visible.right, greaterThanOrEqualTo(960));
+      expect(visible.top, lessThanOrEqualTo(0));
+      expect(visible.bottom, greaterThanOrEqualTo(540));
+      // Controls float translucent, raised and inset; left/right side
+      // by side, jump opposite.
+      final left = tester.getRect(find.bySemanticsLabel('Move left'));
+      final right = tester.getRect(find.bySemanticsLabel('Move right'));
+      final jump = tester.getRect(find.bySemanticsLabel('Jump'));
+      expect(right.left - left.right, lessThan(24));
+      expect(jump.left, greaterThan(right.right));
+      expect(left.left, greaterThanOrEqualTo(24));
+      expect(size.width - jump.right, greaterThanOrEqualTo(24));
+      expect(size.height - left.bottom, greaterThanOrEqualTo(24));
+      expect(size.height - jump.bottom, greaterThanOrEqualTo(24));
+      final opacities = tester
+          .widgetList<Opacity>(find.byType(Opacity))
+          .map((o) => o.opacity);
+      expect(opacities.any((o) => o < 1), isTrue,
+          reason: 'controls are translucent over the full-screen vault');
     });
   }
 }

@@ -58,7 +58,8 @@ void main() {
     await pumpFrames(tester, 3);
     expect(find.byTooltip('Sound: off'), findsOneWidget);
     expect(sound.muted, isTrue);
-    expect(sound.musicPlaying, isFalse);
+    expect(sound.musicPlaying, isTrue,
+        reason: 'sound toggle mutes effects; music has its own toggle');
   });
 
   testWidgets('worlds and levels together lock later vaults', (tester) async {
@@ -70,14 +71,14 @@ void main() {
     expect(find.text('Worlds & levels'), findsOneWidget);
     expect(find.text('Golden Vaults'), findsOneWidget);
     expect(find.text('Crystal Caves'), findsOneWidget);
-    expect(find.text('Training Vault'), findsOneWidget);
-    expect(find.text('Trap Room'), findsOneWidget);
-    expect(find.text('Master Vault'), findsOneWidget);
-    // Three coming-soon worlds + two locked levels.
-    expect(find.byIcon(Icons.lock), findsNWidgets(5));
+    expect(find.byTooltip('Training Vault'), findsOneWidget);
+    expect(find.byTooltip('Trap Room'), findsNothing,
+        reason: 'locked tiles show a lock, not the level name');
+    // Levels 2-20 of world 1 are locked; all ten worlds are open.
+    expect(find.byIcon(Icons.lock), findsNWidgets(19));
     expect(find.byType(Scrollable), findsNothing);
 
-    await tester.tap(find.text('Master Vault'));
+    await tester.tap(find.byIcon(Icons.lock).first);
     await pumpFrames(tester, 5);
     expect(find.textContaining('Locked'), findsWidgets);
     expect(find.text('Worlds & levels'), findsOneWidget);
@@ -98,9 +99,9 @@ void main() {
     expect(find.text('Continue heist'), findsOneWidget);
     await tester.tap(find.text('Choose world'));
     await pumpFrames(tester, 5);
-    // Only the three coming-soon worlds stay locked.
-    expect(find.byIcon(Icons.lock), findsNWidgets(3));
-    expect(find.textContaining('8/12 gold'), findsOneWidget);
+    // Levels 4-20 of world 1 stay locked.
+    expect(find.byIcon(Icons.lock), findsNWidgets(17));
+    expect(find.textContaining('coins'), findsWidgets);
   });
 
   testWidgets('game HUD, touch controls, pause and resume', (tester) async {

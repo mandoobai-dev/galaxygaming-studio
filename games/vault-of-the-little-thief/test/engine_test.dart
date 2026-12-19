@@ -423,9 +423,10 @@ void main() {
       expect(a.centerX, closeTo(b.centerX, 1.5));
     });
 
-    test('the three shipped levels have the required content', () {
-      expect(allLevels.length, 3);
-      expect(allLevels.map((l) => l.name),
+    test('the 200 shipped levels have the required content', () {
+      expect(allLevels.length, 200);
+      // The three hand-designed levels still open world 1.
+      expect(allLevels.take(3).map((l) => l.name),
           ['Training Vault', 'Trap Room', 'Master Vault']);
       // Every trap type appears somewhere in the game.
       expect(allLevels.any((l) => l.saws.isNotEmpty), isTrue);
@@ -443,7 +444,9 @@ void main() {
         expect(level.secrets, isNotEmpty, reason: level.name);
       }
       for (final level in allLevels) {
-        expect(level.treasures.length, 1, reason: level.name);
+        // Keystone levels (every 10th) hide a second treasure.
+        expect(level.treasures.length, level.id % 10 == 0 ? 2 : 1,
+            reason: level.name);
         expect(level.totalGold, greaterThanOrEqualTo(10), reason: level.name);
         expect(level.checkpoints, isNotEmpty, reason: level.name);
       }

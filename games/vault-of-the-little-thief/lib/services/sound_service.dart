@@ -26,11 +26,38 @@ enum Sfx {
   final String file;
 }
 
+/// Background music tracks, all procedurally generated originals:
+/// a calm menu loop and one loop per vault with its own mood/tempo.
+enum MusicTrack {
+  menu('music.wav'),
+  level1('music_level1.wav'),
+  level2('music_level2.wav'),
+  level3('music_level3.wav');
+
+  const MusicTrack(this.file);
+  final String file;
+
+  /// One mood per world, cycling the three vault loops across worlds;
+  /// the hand-built first three levels keep their own tracks.
+  static MusicTrack forLevel(int levelId) {
+    if (levelId == 2) return MusicTrack.level2;
+    if (levelId == 3) return MusicTrack.level3;
+    return switch (((levelId - 1) ~/ 20) % 3) {
+      1 => MusicTrack.level2,
+      2 => MusicTrack.level3,
+      _ => MusicTrack.level1,
+    };
+  }
+}
+
 abstract class SoundService {
   bool get muted;
   set muted(bool value);
+  bool get musicMuted;
+  set musicMuted(bool value);
+  MusicTrack? get currentTrack;
   void play(Sfx sfx);
-  void startMusic();
+  void startMusic([MusicTrack track = MusicTrack.menu]);
   void stopMusic();
   void dispose();
 }
@@ -44,15 +71,27 @@ class SilentSoundService implements SoundService {
   bool muted = false;
 
   @override
+  bool musicMuted = false;
+
+  @override
+  MusicTrack? currentTrack;
+
+  @override
   void play(Sfx sfx) {
     if (!muted) played.add(sfx);
   }
 
   @override
-  void startMusic() => musicPlaying = true;
+  void startMusic([MusicTrack track = MusicTrack.menu]) {
+    currentTrack = track;
+    musicPlaying = !musicMuted;
+  }
 
   @override
-  void stopMusic() => musicPlaying = false;
+  void stopMusic() {
+    musicPlaying = false;
+    currentTrack = null;
+  }
 
   @override
   void dispose() {}
@@ -68,10 +107,15 @@ class AudioPlayersSoundService implements SoundService {
   final List<AudioPlayer> _pool = List.generate(4, (_) => AudioPlayer());
   final AudioPlayer _music = AudioPlayer();
   int _next = 0;
-  bool _musicStarted = false;
 
   @override
   bool muted = false;
+
+  @override
+  bool musicMuted = false;
+
+  @override
+  MusicTrack? currentTrack;
 
   @override
   void play(Sfx sfx) {
@@ -84,17 +128,17 @@ class AudioPlayersSoundService implements SoundService {
   }
 
   @override
-  void startMusic() {
-    if (_musicStarted) return;
-    _musicStarted = true;
-    if (muted) return;
+  void startMusic([MusicTrack track = MusicTrack.menu]) {
+    if (currentTrack == track && !musicMuted) return;
+    currentTrack = track;
+    if (musicMuted) return;
     // ignore: discarded_futures
-    _music.play(AssetSource('audio/music.wav')).catchError((Object _) {});
+    _music.play(AssetSource('audio/${track.file}')).catchError((Object _) {});
   }
 
   @override
   void stopMusic() {
-    _musicStarted = false;
+    currentTrack = null;
     // ignore: discarded_futures
     _music.stop().catchError((Object _) {});
   }

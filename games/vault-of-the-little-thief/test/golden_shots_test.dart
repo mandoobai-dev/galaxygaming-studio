@@ -18,6 +18,7 @@ import 'package:thief_vault/services/progress_store.dart';
 import 'package:thief_vault/services/sound_service.dart';
 import 'package:thief_vault/ui/game_screen.dart';
 import 'package:thief_vault/ui/intro_screens.dart';
+import 'package:thief_vault/ui/menu_screens.dart';
 
 Future<void> loadRealFonts() async {
   const dir = '/home/hatch/flutter/bin/cache/artifacts/material_fonts';
@@ -321,5 +322,57 @@ void main() {
     await pumpFrames(tester, 6);
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('../shots/complete.png'));
+  });
+
+  testWidgets('shot: shop on a landscape phone', (tester) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding =
+        const FakeViewPadding(left: 24, right: 24, bottom: 20);
+    addTearDown(tester.view.reset);
+    final progress = Progress(coins: 740, unlockedLevels: 4);
+    progress.upgrades['swift_boots'] = 1;
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: ShopScreen(
+        progress: progress,
+        sound: SilentSoundService(),
+        onBuyUpgrade: progress.buyUpgrade,
+        onBack: () {},
+      ),
+    ));
+    await pumpFrames(tester, 10);
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('../shots/shop.png'));
+  });
+
+  testWidgets('shot: full-screen gameplay wide phone 915x412',
+      (tester) async {
+    tester.view.physicalSize = const Size(915, 412);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding =
+        const FakeViewPadding(left: 24, right: 24, bottom: 20);
+    addTearDown(tester.view.reset);
+    final world = World(level1,
+        upgrades: const PlayerUpgrades(guardianCharm: 1));
+    world.time = 3.7;
+    world.px = 712;
+    world.py = 348 - World.playerH;
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: GameScreen(
+        key: UniqueKey(),
+        level: level1,
+        sound: SilentSoundService(),
+        hasNextLevel: true,
+        debugInitialWorld: world,
+        onComplete: (_) {},
+        onExit: () {},
+        onNextLevel: () {},
+      ),
+    ));
+    await pumpFrames(tester, 6);
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('../shots/game_fullscreen_915x412.png'));
   });
 }

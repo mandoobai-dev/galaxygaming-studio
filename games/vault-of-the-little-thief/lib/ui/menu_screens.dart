@@ -9,6 +9,8 @@ import 'package:flutter/scheduler.dart';
 import '../engine/levels.dart';
 import '../engine/world.dart';
 import '../services/progress_store.dart';
+import '../services/monetization.dart';
+import '../services/shop.dart';
 import '../services/sound_service.dart';
 import 'intro_screens.dart';
 import 'particles.dart';
@@ -216,6 +218,7 @@ class MenuScreen extends StatelessWidget {
     required this.onLevels,
     required this.onToggleMute,
     this.onSettings,
+    this.onShop,
   });
 
   final Progress progress;
@@ -224,6 +227,7 @@ class MenuScreen extends StatelessWidget {
   final VoidCallback onLevels;
   final VoidCallback onToggleMute;
   final VoidCallback? onSettings;
+  final VoidCallback? onShop;
 
   @override
   Widget build(BuildContext context) {
@@ -241,12 +245,12 @@ class MenuScreen extends StatelessWidget {
                   children: [
                     Flexible(
                       child: museumChip(Icons.star,
-                          'World 1 · ${totalStars(progress)}/${allLevels.length * 3} stars'),
+                          '${totalStars(progress)}/${allLevels.length * 3} stars'),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
                       child: museumChip(
-                          Icons.monetization_on, '${progress.totalGold} gold'),
+                          Icons.monetization_on, '${progress.coins} coins'),
                     ),
                     const Spacer(),
                     museumIconButton(
@@ -308,14 +312,19 @@ class MenuScreen extends StatelessWidget {
                             ),
                           ),
                           SizedBox(height: compact ? 5 : 8),
-                          Text(
-                            progress.best.length >= allLevels.length
-                                ? 'Master Thief — all vaults emptied!'
-                                : 'Three vaults. One very small thief.',
-                            style: TextStyle(
-                              color: VaultColors.ink.withOpacity(0.66),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              progress.best.length >= allLevels.length
+                                  ? 'Master Thief — all 200 vaults emptied!'
+                                  : '200 vaults. Ten worlds. One very small thief.',
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: VaultColors.ink.withOpacity(0.66),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                           SizedBox(height: compact ? 9 : 12),
@@ -332,14 +341,34 @@ class MenuScreen extends StatelessWidget {
                             },
                           ),
                           const SizedBox(height: 10),
-                          museumButton(
-                            label: 'Choose world',
-                            icon: Icons.public,
-                            height: compact ? 42 : 46,
-                            onTap: () {
-                              sound.play(Sfx.click);
-                              onLevels();
-                            },
+                          Row(
+                            children: [
+                              Expanded(
+                                child: museumButton(
+                                  label: 'Choose world',
+                                  icon: Icons.public,
+                                  height: compact ? 42 : 46,
+                                  onTap: () {
+                                    sound.play(Sfx.click);
+                                    onLevels();
+                                  },
+                                ),
+                              ),
+                              if (onShop != null) ...[
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: museumButton(
+                                    label: 'Shop',
+                                    icon: Icons.storefront,
+                                    height: compact ? 42 : 46,
+                                    onTap: () {
+                                      sound.play(Sfx.click);
+                                      onShop!();
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                         ],
                       );
@@ -385,6 +414,36 @@ class MenuScreen extends StatelessWidget {
           soft: const Color(0xFFE4DEF5),
           icon: Icons.nightlight_round
         ),
+      'ember' => (
+          accent: const Color(0xFFC47B3A),
+          soft: const Color(0xFFF6E3C8),
+          icon: Icons.wb_sunny
+        ),
+      'tide' => (
+          accent: const Color(0xFF2E7FA8),
+          soft: const Color(0xFFD8EDF5),
+          icon: Icons.waves
+        ),
+      'verdant' => (
+          accent: const Color(0xFF4E8A4A),
+          soft: const Color(0xFFDEEFDA),
+          icon: Icons.park
+        ),
+      'clockwork' => (
+          accent: const Color(0xFFC24B3A),
+          soft: const Color(0xFFF7DCD4),
+          icon: Icons.settings
+        ),
+      'frost' => (
+          accent: const Color(0xFF6FA8C8),
+          soft: const Color(0xFFE2F0F8),
+          icon: Icons.ac_unit
+        ),
+      'cosmos' => (
+          accent: const Color(0xFF8A5FA8),
+          soft: const Color(0xFFEADFF2),
+          icon: Icons.auto_awesome
+        ),
       _ => (
           accent: VaultColors.emerald,
           soft: VaultColors.emeraldSoft,
@@ -392,8 +451,9 @@ class MenuScreen extends StatelessWidget {
         ),
     };
 
-/// Worlds and the selected world's levels together on one compact
-/// screen, exactly like the approved mockup. No scrolling anywhere.
+/// All worlds and the selected world's levels on one compact screen:
+/// ten world cards (5 x 2) over twenty level tiles (10 x 2), scaled to
+/// fit a short landscape phone with no scrolling anywhere.
 class WorldSelectScreen extends StatefulWidget {
   const WorldSelectScreen({
     super.key,
@@ -429,90 +489,110 @@ class _WorldSelectScreenState extends State<WorldSelectScreen> {
       backgroundColor: VaultColors.ivory,
       body: MuseumBackdrop(
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 780,
+              height: 336,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    museumIconButton(
-                      icon: Icons.arrow_back,
-                      tooltip: 'Back to menu',
-                      onTap: () {
-                        widget.sound.play(Sfx.click);
-                        widget.onBack();
-                      },
+                    Row(
+                      children: [
+                        museumIconButton(
+                          icon: Icons.arrow_back,
+                          tooltip: 'Back to menu',
+                          onTap: () {
+                            widget.sound.play(Sfx.click);
+                            widget.onBack();
+                          },
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'CHOOSE YOUR WORLD',
+                                style: TextStyle(
+                                  color: VaultColors.coral,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 2.4,
+                                ),
+                              ),
+                              Text(
+                                'Worlds & levels',
+                                style: TextStyle(
+                                  color: VaultColors.ink,
+                                  fontFamily: 'serif',
+                                  fontSize: 25,
+                                  height: 1.05,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        museumChip(Icons.star,
+                            '${totalStars(widget.progress)}/${allLevels.length * 3} stars'),
+                        const SizedBox(width: 8),
+                        museumChip(Icons.savings,
+                            '${widget.progress.coins} coins'),
+                      ],
                     ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'CHOOSE YOUR WORLD',
-                            style: TextStyle(
-                              color: VaultColors.coral,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 2.4,
-                            ),
-                          ),
-                          Text(
-                            'Worlds & levels',
-                            style: TextStyle(
-                              color: VaultColors.ink,
-                              fontFamily: 'serif',
-                              fontSize: 30,
-                              height: 1.05,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
+                    const SizedBox(height: 8),
+                    for (var row = 0; row < 2; row++) ...[
+                      SizedBox(
+                        height: 54,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var col = 0; col < 5; col++) ...[
+                              if (col > 0) const SizedBox(width: 8),
+                              Expanded(
+                                child: _worldCard(
+                                    allWorlds[row * 5 + col]),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(
+                      '${selected.name.split('·').last.trim().toUpperCase()} — LEVELS',
+                      style: const TextStyle(
+                        color: VaultColors.coral,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2.4,
                       ),
                     ),
-                    museumChip(Icons.star,
-                        '${totalStars(widget.progress)}/${allLevels.length * 3} stars'),
+                    const SizedBox(height: 6),
+                    for (var row = 0; row < 2; row++) ...[
+                      SizedBox(
+                        height: 52,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var col = 0; col < 10; col++) ...[
+                              if (col > 0) const SizedBox(width: 6),
+                              Expanded(
+                                child: _levelTile(
+                                    selected.levelIds[row * 10 + col]),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (row == 0) const SizedBox(height: 6),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 104,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < allWorlds.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 12),
-                        Expanded(child: _worldCard(allWorlds[i])),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  '${selected.name.split('·').last.trim().toUpperCase()} — LEVELS',
-                  style: const TextStyle(
-                    color: VaultColors.coral,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2.4,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 92,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0; i < selected.levels.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 12),
-                        Expanded(child: _levelCard(selected.levels[i].id)),
-                      ],
-                    ],
-                  ),
-                ),
-                const Spacer(),
-              ],
+              ),
             ),
           ),
         ),
@@ -529,27 +609,21 @@ class _WorldSelectScreenState extends State<WorldSelectScreen> {
     final shortName = world.name.split('·').last.trim();
     return Material(
       color: selected ? VaultColors.paper : VaultColors.ivory.withOpacity(0.72),
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
           if (playable) {
             widget.sound.play(Sfx.click);
             setState(() => _selectedWorldId = world.id);
           } else {
             widget.sound.play(Sfx.locked);
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('$shortName is coming soon!'),
-                duration: const Duration(seconds: 2),
-              ),
-            );
           }
         },
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          padding: const EdgeInsets.fromLTRB(10, 5, 10, 5),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color:
                   selected ? theme.accent : VaultColors.ink.withOpacity(0.14),
@@ -558,59 +632,57 @@ class _WorldSelectScreenState extends State<WorldSelectScreen> {
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Row(
                 children: [
-                  VaultArchMark(
-                      size: 34, color: playable ? theme.accent : theme.soft),
-                  const Spacer(),
+                  Icon(theme.icon,
+                      size: 16,
+                      color: playable
+                          ? theme.accent
+                          : VaultColors.ink.withOpacity(0.4)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      shortName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: playable
+                            ? VaultColors.ink
+                            : VaultColors.ink.withOpacity(0.55),
+                        fontSize: 11.8,
+                        height: 1.05,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
                   Text(
-                    world.id.toString().padLeft(2, '0'),
+                    '${world.id}',
                     style: TextStyle(
-                      color: VaultColors.ink.withOpacity(0.55),
+                      color: VaultColors.ink.withOpacity(0.5),
                       fontFamily: 'serif',
-                      fontSize: 15,
+                      fontSize: 13,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
               ),
-              const Spacer(),
+              const SizedBox(height: 3),
               Text(
-                shortName,
+                playable
+                    ? '$done of ${world.levelIds.length} cracked'
+                    : 'Coming soon',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: playable
-                      ? VaultColors.ink
-                      : VaultColors.ink.withOpacity(0.55),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
+                      ? theme.accent
+                      : VaultColors.ink.withOpacity(0.5),
+                  fontSize: 11,
+                  height: 1.05,
+                  fontWeight: FontWeight.w700,
                 ),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      playable
-                          ? '$done of ${world.levelIds.length} cracked'
-                          : 'Coming soon',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: playable
-                            ? theme.accent
-                            : VaultColors.ink.withOpacity(0.5),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  if (!playable)
-                    Icon(Icons.lock,
-                        size: 15, color: VaultColors.ink.withOpacity(0.45)),
-                ],
               ),
             ],
           ),
@@ -619,111 +691,337 @@ class _WorldSelectScreenState extends State<WorldSelectScreen> {
     );
   }
 
-  Widget _levelCard(int levelId) {
+  Widget _levelTile(int levelId) {
     final level = allLevels[levelId - 1];
     final unlocked = widget.progress.isUnlocked(levelId);
     final best = widget.progress.best[levelId];
     final stars = starsFor(widget.progress, levelId);
-    return Material(
-      color: unlocked ? VaultColors.paper : VaultColors.ivory.withOpacity(0.66),
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () {
-          if (unlocked) {
-            widget.sound.play(Sfx.click);
-            widget.onPickLevel(levelId);
-          } else {
-            widget.sound.play(Sfx.locked);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Locked — crack the previous vault first!'),
-                duration: Duration(seconds: 2),
+    final inWorld = (levelId - 1) % 20 + 1;
+    return Tooltip(
+      message: unlocked ? level.name : 'Locked',
+      child: Material(
+        color: unlocked ? VaultColors.paper : VaultColors.ivory.withOpacity(0.66),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            if (unlocked) {
+              widget.sound.play(Sfx.click);
+              widget.onPickLevel(levelId);
+            } else {
+              widget.sound.play(Sfx.locked);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Locked — crack the previous vault first!'),
+                  duration: Duration(seconds: 2),
+                ),
+              );
+            }
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: unlocked && best == null
+                    ? VaultColors.coral
+                    : VaultColors.ink.withOpacity(0.14),
+                width: unlocked && best == null ? 1.8 : 1,
               ),
-            );
-          }
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: unlocked && best == null
-                  ? VaultColors.coral
-                  : VaultColors.ink.withOpacity(0.14),
-              width: unlocked && best == null ? 1.8 : 1,
             ),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor:
-                    unlocked ? VaultColors.emerald : const Color(0xFFB9BDB4),
-                child: unlocked
-                    ? Text('$levelId',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontFamily: 'serif',
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                        ))
-                    : const Icon(Icons.lock, color: Colors.white, size: 20),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (unlocked)
+                  Text(
+                    '$inWorld',
+                    style: const TextStyle(
+                      color: VaultColors.ink,
+                      fontFamily: 'serif',
+                      fontSize: 17,
+                      height: 1,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  )
+                else
+                  Icon(Icons.lock,
+                      size: 16, color: VaultColors.ink.withOpacity(0.45)),
+                const SizedBox(height: 3),
+                Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      level.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: unlocked
-                            ? VaultColors.ink
-                            : VaultColors.ink.withOpacity(0.52),
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
+                    for (var i = 0; i < 3; i++)
+                      Icon(
+                        i < stars ? Icons.star : Icons.star_border,
+                        size: 11,
+                        color: i < stars
+                            ? VaultColors.apricot
+                            : VaultColors.ink.withOpacity(0.28),
                       ),
-                    ),
-                    const SizedBox(height: 5),
-                    Row(
-                      children: [
-                        for (var i = 0; i < 3; i++)
-                          Icon(
-                            i < stars ? Icons.star : Icons.star_border,
-                            size: 18,
-                            color: i < stars
-                                ? VaultColors.apricot
-                                : VaultColors.ink.withOpacity(0.28),
-                          ),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            best != null
-                                ? '${best.gold}/${level.totalGold} gold'
-                                : (unlocked ? 'Not played' : 'Locked'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: VaultColors.ink.withOpacity(0.58),
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// Shop: upgrades bought with coins earned in the vaults, plus the
+/// proposed real-money bundles. Bundles stay clearly labelled as coming
+/// with Google Play Billing — tapping one never fakes a payment.
+class ShopScreen extends StatefulWidget {
+  const ShopScreen({
+    super.key,
+    required this.progress,
+    required this.sound,
+    required this.onBuyUpgrade,
+    required this.onBack,
+  });
+
+  final Progress progress;
+  final SoundService sound;
+  final bool Function(UpgradeDef def) onBuyUpgrade;
+  final VoidCallback onBack;
+
+  @override
+  State<ShopScreen> createState() => _ShopScreenState();
+}
+
+class _ShopScreenState extends State<ShopScreen> {
+  String _message = 'Earn coins by cracking vaults. Upgrades apply at once.';
+
+  IconData _iconFor(String id) => switch (id) {
+        'swift_boots' => Icons.directions_run,
+        'spring_soles' => Icons.arrow_upward,
+        'guardian_charm' => Icons.shield,
+        'gold_magnet' => Icons.monetization_on,
+        _ => Icons.visibility,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = widget.progress;
+    return Scaffold(
+      backgroundColor: VaultColors.ivory,
+      body: MuseumBackdrop(
+        child: SafeArea(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: 780,
+              height: 336,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        museumIconButton(
+                          icon: Icons.arrow_back,
+                          tooltip: 'Back to menu',
+                          onTap: () {
+                            widget.sound.play(Sfx.click);
+                            widget.onBack();
+                          },
+                        ),
+                        const SizedBox(width: 12),
+                        const Text(
+                          'Thief Shop',
+                          style: TextStyle(
+                            color: VaultColors.ink,
+                            fontFamily: 'serif',
+                            fontSize: 27,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const Spacer(),
+                        museumChip(Icons.savings, '${progress.coins} coins'),
+                        const SizedBox(width: 8),
+                        museumChip(
+                          Icons.block,
+                          progress.adsRemoved
+                              ? 'Ads removed'
+                              : shippingMonetization.adsConfigured
+                                  ? 'Ads on'
+                                  : 'Ads: not connected',
+                          dot: VaultColors.coral,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      flex: 5,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < upgradeCatalog.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Expanded(child: _upgradeCard(upgradeCatalog[i])),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      flex: 4,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < realMoneyBundles.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 8),
+                            Expanded(child: _bundleCard(realMoneyBundles[i])),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      _message,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: VaultColors.ink.withOpacity(0.66),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _cardShell({required List<Widget> children}) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
+      decoration: BoxDecoration(
+        color: VaultColors.paper,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: VaultColors.ink.withOpacity(0.12)),
+      ),
+      child: Column(children: children),
+    );
+  }
+
+  Widget _upgradeCard(UpgradeDef def) {
+    final owned = widget.progress.upgradeLevel(def.id);
+    final cost = def.costForLevel(owned);
+    final affordable = cost != null && widget.progress.coins >= cost;
+    return _cardShell(children: [
+      Icon(_iconFor(def.id), size: 21, color: VaultColors.emerald),
+      const SizedBox(height: 3),
+      Text(
+        def.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: VaultColors.ink,
+          fontSize: 13,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      Text(
+        'Level $owned/${def.maxLevel}',
+        style: TextStyle(
+          color: VaultColors.ink.withOpacity(0.55),
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(height: 3),
+      Expanded(
+        child: Text(
+          def.description,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: VaultColors.ink.withOpacity(0.66),
+            fontSize: 11,
+            height: 1.25,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      museumButton(
+        label: cost == null ? 'MAX' : '$cost coins',
+        icon: cost == null ? Icons.check : Icons.savings,
+        primary: affordable,
+        height: 34,
+        compact: true,
+        onTap: () {
+          if (cost == null) return;
+          final ok = widget.onBuyUpgrade(def);
+          widget.sound.play(ok ? Sfx.treasure : Sfx.locked);
+          setState(() {
+            _message = ok
+                ? '${def.name} upgraded to level ${owned + 1}.'
+                : 'Not enough coins yet — crack another vault.';
+          });
+        },
+      ),
+    ]);
+  }
+
+  Widget _bundleCard(RealMoneyBundle bundle) {
+    return _cardShell(children: [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.card_giftcard, size: 16, color: VaultColors.coral),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              bundle.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: VaultColors.ink,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+        ],
+      ),
+      Text(
+        bundle.priceLabel,
+        style: const TextStyle(
+          color: VaultColors.emerald,
+          fontSize: 16,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      Expanded(
+        child: Text(
+          bundle.contents,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: VaultColors.ink.withOpacity(0.66),
+            fontSize: 11,
+            height: 1.25,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      museumButton(
+        label: 'Soon',
+        icon: Icons.lock_clock,
+        height: 32,
+        compact: true,
+        onTap: () {
+          widget.sound.play(Sfx.locked);
+          setState(() {
+            _message =
+                'Real purchases need Google Play Billing products on the owner account.';
+          });
+        },
+      ),
+    ]);
   }
 }
 
@@ -734,12 +1032,14 @@ class SettingsScreen extends StatelessWidget {
     required this.sound,
     required this.onToggleMute,
     required this.onBack,
+    this.onToggleMusic,
   });
 
   final Progress progress;
   final SoundService sound;
   final VoidCallback onToggleMute;
   final VoidCallback onBack;
+  final VoidCallback? onToggleMusic;
 
   @override
   Widget build(BuildContext context) {
@@ -751,7 +1051,7 @@ class SettingsScreen extends StatelessWidget {
             child: Container(
               width: 520,
               margin: const EdgeInsets.all(18),
-              padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 14),
               decoration: BoxDecoration(
                 color: VaultColors.paper,
                 borderRadius: BorderRadius.circular(26),
@@ -806,11 +1106,19 @@ class SettingsScreen extends StatelessWidget {
                       const VaultArchMark(size: 44),
                     ],
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 12),
                   _row(
                     icon: progress.muted ? Icons.volume_off : Icons.volume_up,
                     label: progress.muted ? 'Sound: off' : 'Sound: on',
                     onTap: onToggleMute,
+                  ),
+                  const SizedBox(height: 10),
+                  _row(
+                    icon: progress.musicMuted
+                        ? Icons.music_off
+                        : Icons.music_note,
+                    label: progress.musicMuted ? 'Music: off' : 'Music: on',
+                    onTap: onToggleMusic ?? onToggleMute,
                   ),
                   const SizedBox(height: 10),
                   _row(
@@ -819,15 +1127,16 @@ class SettingsScreen extends StatelessWidget {
                         'Worlds: ${allWorlds.where((w) => w.isPlayable).length} open · ${allWorlds.length} planned',
                     onTap: onBack,
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   Text(
                     'Landscape stays locked for the best heist view. '
-                    'Progress is saved on this device.',
+                    'Progress is saved on this device. Ads are not connected yet; '
+                    'Remove Ads arrives with Google Play Billing.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: VaultColors.ink.withOpacity(0.62),
-                      fontSize: 13.5,
-                      height: 1.4,
+                      fontSize: 12.5,
+                      height: 1.3,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -855,7 +1164,7 @@ class SettingsScreen extends StatelessWidget {
           onTap();
         },
         child: Container(
-          height: 48,
+          height: 42,
           padding: const EdgeInsets.symmetric(horizontal: 18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(99),

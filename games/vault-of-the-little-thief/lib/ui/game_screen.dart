@@ -7,10 +7,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../engine/level.dart';
+import '../engine/levels.dart';
 import '../engine/world.dart';
 import '../services/progress_store.dart';
 import '../services/sound_service.dart';
-import 'intro_screens.dart';
 import 'menu_screens.dart';
 import 'particles.dart';
 import 'vault_painter.dart';
@@ -27,6 +27,8 @@ class GameScreen extends StatefulWidget {
     required this.hasNextLevel,
     this.initiallyPaused = false,
     this.debugInitialWorld,
+    this.upgrades = const PlayerUpgrades(),
+    this.coinsAwarded = 0,
   });
 
   final LevelDef level;
@@ -48,6 +50,12 @@ class GameScreen extends StatefulWidget {
 
   /// Test/screenshot hook: start from a prepared world state.
   final World? debugInitialWorld;
+
+  /// Shop upgrades owned by the player, applied to the thief.
+  final PlayerUpgrades upgrades;
+
+  /// Coins awarded for the completion being celebrated (from progress).
+  final int coinsAwarded;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -75,7 +83,8 @@ class _GameScreenState extends State<GameScreen>
   @override
   void initState() {
     super.initState();
-    _world = widget.debugInitialWorld ?? World(widget.level);
+    _world = widget.debugInitialWorld ??
+        World(widget.level, upgrades: widget.upgrades);
     _paused = widget.initiallyPaused;
     _ticker = createTicker(_onTick)..start();
   }
@@ -89,7 +98,7 @@ class _GameScreenState extends State<GameScreen>
 
   void _restart() {
     setState(() {
-      _world = World(widget.level);
+      _world = World(widget.level, upgrades: widget.upgrades);
       _particles.clear();
       _paused = false;
       _completionReported = false;
@@ -188,6 +197,11 @@ class _GameScreenState extends State<GameScreen>
           widget.sound.play(Sfx.trap);
           _particles.burst(e.x, e.y,
               count: 18, color: VaultColors.apricot, speed: 150, life: 0.65);
+        case GameEventType.shieldSaved:
+          widget.sound.play(Sfx.checkpoint);
+          _shake = _shake < 0.35 ? 0.35 : _shake;
+          _particles.burst(e.x, e.y,
+              count: 26, color: VaultColors.apricot, speed: 180, life: 0.7);
         case GameEventType.complete:
           widget.sound.play(Sfx.door);
           widget.sound.play(Sfx.complete);
@@ -282,97 +296,48 @@ class _GameScreenState extends State<GameScreen>
         onKeyEvent: _onKey,
         child: Scaffold(
           backgroundColor: VaultColors.ivory,
-          // HUD and touch controls live in reserved bars OUTSIDE the play
-          // area, so buttons can never hide the thief, traps, gold or goal
-          // on any phone size or orientation.
-          body: MuseumBackdrop(
-            child: SafeArea(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final sideControls =
-                      constraints.maxWidth > constraints.maxHeight &&
-                          constraints.maxWidth >= 640;
-                  final playArea = Expanded(
-                    child: Container(
-                      margin: const EdgeInsets.fromLTRB(4, 2, 4, 10),
-                      decoration: BoxDecoration(
-                        color: VaultColors.paper,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                            color: VaultColors.ink.withOpacity(0.12)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: VaultColors.ink.withOpacity(0.08),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: VaultPainter(
-                                world: _world,
-                                particles: _particles,
-                                shake: Offset(
-                                  _shake *
-                                      5 *
-                                      ((_world.time * 47).floor().isEven
-                                          ? 1
-                                          : -1),
-                                  _shake *
-                                      3 *
-                                      ((_world.time * 39).floor().isEven
-                                          ? -1
-                                          : 1),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+          // Full-screen play: the vault fills the whole display edge to
+          // edge (the painter widens the visible hall instead of
+          // stretching). HUD and touch controls float above it as
+          // translucent, raised, inset controls, so the thief, traps,
+          // gold and goal stay visible through and around them.
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: VaultPainter(
+                    world: _world,
+                    particles: _particles,
+                    shake: Offset(
+                      _shake * 5 * ((_world.time * 47).floor().isEven ? 1 : -1),
+                      _shake * 3 * ((_world.time * 39).floor().isEven ? -1 : 1),
                     ),
-                  );
-                  final content = sideControls
-                      ? Column(
-                          children: [
-                            _hud(),
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  _sideControls(left: true),
-                                  playArea,
-                                  _sideControls(left: false),
-                                ],
-                              ),
-                            ),
-                          ],
-                        )
-                      : Column(
-                          children: [
-                            _hud(),
-                            playArea,
-                            _touchControls(),
-                          ],
-                        );
-                  // Overlays cover the whole screen (not just the play
-                  // frame) so every button fits on a short phone with
-                  // no scrolling.
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      content,
-                      if (_world.dead && !_world.completed) _deathOverlay(),
-                      if (_paused && !_world.completed) _pauseOverlay(),
-                      if (_world.completed) _completeOverlay(),
-                    ],
-                  );
-                },
+                  ),
+                ),
               ),
-            ),
+              SafeArea(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned(top: 0, left: 0, right: 0, child: _hud()),
+                    Positioned(
+                      left: 26,
+                      bottom: 34,
+                      child: _controlCluster(leftSide: true),
+                    ),
+                    Positioned(
+                      right: 26,
+                      bottom: 34,
+                      child: _controlCluster(leftSide: false),
+                    ),
+                  ],
+                ),
+              ),
+              if (_world.dead && !_world.completed) _deathOverlay(),
+              if (_paused && !_world.completed) _pauseOverlay(),
+              if (_world.completed) _completeOverlay(),
+            ],
           ),
         ),
       ),
@@ -381,58 +346,37 @@ class _GameScreenState extends State<GameScreen>
 
   bool get _controlsActive => !_world.completed && !_world.dead && !_paused;
 
-  Widget _sideControls({required bool left}) {
-    // Competitor-standard two-thumb layout, kept OUTSIDE the play area:
-    // move-left and move-right side by side in one reserved column on
-    // the left, the big jump button alone in the opposite column.
-    return Container(
-      width: left ? 156 : 96,
-      padding: EdgeInsets.fromLTRB(left ? 16 : 8, 10, left ? 6 : 18, 52),
-      child: Opacity(
-        opacity: _controlsActive ? 1 : 0.35,
-        child: IgnorePointer(
-          ignoring: !_controlsActive,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (left)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _touchButton(
-                      icon: Icons.arrow_back,
-                      label: 'Move left',
-                      onChanged: (v) => _left = v,
-                    ),
-                    const SizedBox(width: 10),
-                    _touchButton(
-                      icon: Icons.arrow_forward,
-                      label: 'Move right',
-                      onChanged: (v) => _right = v,
-                    ),
-                  ],
-                )
-              else ...[
-                _touchButton(
-                  icon: Icons.arrow_upward,
-                  label: 'Jump',
-                  big: true,
-                  onChanged: _setJump,
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  'JUMP',
-                  style: TextStyle(
-                    color: VaultColors.ink,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 2,
+  Widget _controlCluster({required bool leftSide}) {
+    // Two-thumb layout: move-left and move-right side by side on the
+    // left, big jump opposite on the right. Raised and inset from the
+    // edges, translucent so the vault shows through.
+    return Opacity(
+      opacity: _controlsActive ? 0.82 : 0.30,
+      child: IgnorePointer(
+        ignoring: !_controlsActive,
+        child: leftSide
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _touchButton(
+                    icon: Icons.arrow_back,
+                    label: 'Move left',
+                    onChanged: (v) => _left = v,
                   ),
-                ),
-              ],
-            ],
-          ),
-        ),
+                  const SizedBox(width: 12),
+                  _touchButton(
+                    icon: Icons.arrow_forward,
+                    label: 'Move right',
+                    onChanged: (v) => _right = v,
+                  ),
+                ],
+              )
+            : _touchButton(
+                icon: Icons.arrow_upward,
+                label: 'Jump',
+                big: true,
+                onChanged: _setJump,
+              ),
       ),
     );
   }
@@ -441,7 +385,7 @@ class _GameScreenState extends State<GameScreen>
     final level = widget.level;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final narrow = constraints.maxWidth < 860;
+        final narrow = constraints.maxWidth < 1020;
         final veryNarrow = constraints.maxWidth < 430;
         return Container(
           padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
@@ -459,6 +403,11 @@ class _GameScreenState extends State<GameScreen>
                 const SizedBox(width: 8),
                 _chip(Icons.monetization_on,
                     '${_world.goldCount}/${level.totalGold}',
+                    color: VaultColors.apricot),
+              ],
+              if (_world.shieldActive) ...[
+                const SizedBox(width: 8),
+                _chip(Icons.shield, 'Shield x${_world.shieldCharges}',
                     color: VaultColors.apricot),
               ],
               if (!narrow) ...[
@@ -494,7 +443,7 @@ class _GameScreenState extends State<GameScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
-        color: VaultColors.paper,
+        color: VaultColors.paper.withOpacity(0.78),
         borderRadius: BorderRadius.circular(99),
         border: Border.all(color: VaultColors.ink.withOpacity(0.16)),
       ),
@@ -520,7 +469,7 @@ class _GameScreenState extends State<GameScreen>
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: VaultColors.paper,
+        color: VaultColors.paper.withOpacity(0.78),
         shape: CircleBorder(
           side: BorderSide(color: VaultColors.ink.withOpacity(0.16)),
         ),
@@ -533,49 +482,6 @@ class _GameScreenState extends State<GameScreen>
           ),
         ),
       ),
-    );
-  }
-
-  Widget _touchControls() {
-    final active = _controlsActive;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final shortest = constraints.maxWidth < 500;
-        final barHeight = shortest ? 104.0 : 112.0;
-        return Container(
-          height: barHeight,
-          padding: const EdgeInsets.fromLTRB(30, 4, 30, 30),
-          child: Opacity(
-            opacity: active ? 1 : 0.35,
-            child: IgnorePointer(
-              ignoring: !active,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  _touchButton(
-                    icon: Icons.arrow_back,
-                    label: 'Move left',
-                    onChanged: (v) => _left = v,
-                  ),
-                  const SizedBox(width: 12),
-                  _touchButton(
-                    icon: Icons.arrow_forward,
-                    label: 'Move right',
-                    onChanged: (v) => _right = v,
-                  ),
-                  const Spacer(),
-                  _touchButton(
-                    icon: Icons.arrow_upward,
-                    label: 'Jump',
-                    big: true,
-                    onChanged: _setJump,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -598,7 +504,9 @@ class _GameScreenState extends State<GameScreen>
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: big ? VaultColors.coral : VaultColors.paper,
+            color: big
+                ? VaultColors.coral.withOpacity(0.82)
+                : VaultColors.paper.withOpacity(0.72),
             border: Border.all(
               color:
                   big ? VaultColors.coral : VaultColors.ink.withOpacity(0.20),
@@ -623,7 +531,7 @@ class _GameScreenState extends State<GameScreen>
     return Positioned.fill(
       child: Padding(
         // Leave the HUD row tappable above the dimmed card area.
-        padding: const EdgeInsets.only(top: 58),
+        padding: const EdgeInsets.only(top: 52),
         child: Container(
           color: VaultColors.ink.withOpacity(0.42),
           padding: const EdgeInsets.all(12),
@@ -811,6 +719,9 @@ class _GameScreenState extends State<GameScreen>
           museumChip(
               Icons.timer, 'Time ${_world.completedAt.toStringAsFixed(0)}s',
               dot: VaultColors.coral),
+          if (widget.coinsAwarded > 0)
+            museumChip(Icons.savings, '+${widget.coinsAwarded} coins',
+                dot: VaultColors.apricot),
         ],
       ),
       _buttonRow([
@@ -822,7 +733,7 @@ class _GameScreenState extends State<GameScreen>
       ]),
       const SizedBox(height: 8),
       Text(
-        '${level.name} · World 1 — Golden Vaults',
+        '${level.name} · ${worldForLevel(level.id).name}',
         style: TextStyle(
           color: VaultColors.ink.withOpacity(0.55),
           fontSize: 12.5,

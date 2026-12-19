@@ -9,13 +9,15 @@ library;
 // ignore_for_file: avoid_relative_lib_imports
 
 import '../../lib/engine/level.dart';
+import '../../lib/engine/level_generator.dart';
 import '../../lib/engine/levels.dart';
 import '../../lib/engine/world.dart';
 
 enum BotStepKind { go, waitUntil, rideUntil }
 
 class BotStep {
-  const BotStep.go(this.x, this.feetY, {this.shortHop = false})
+  const BotStep.go(this.x, this.feetY,
+      {this.shortHop = false, this.lowArc = false, this.precise = false})
       : kind = BotStepKind.go,
         predicate = null,
         label = '';
@@ -23,12 +25,16 @@ class BotStep {
       : kind = BotStepKind.waitUntil,
         x = 0,
         feetY = 0,
-        shortHop = false;
+        shortHop = false,
+        lowArc = false,
+        precise = false;
   const BotStep.rideUntil(this.predicate, this.label)
       : kind = BotStepKind.rideUntil,
         x = 0,
         feetY = 0,
-        shortHop = false;
+        shortHop = false,
+        lowArc = false,
+        precise = false;
 
   final BotStepKind kind;
   final double x;
@@ -38,6 +44,14 @@ class BotStep {
 
   /// Tap jump instead of holding (low ceilings).
   final bool shortHop;
+
+  /// Generated rooms stack rows ~120px apart, so arcs stay low
+  /// (~66px apex) to clear the row above. Hand-built rooms keep the
+  /// original higher arc their routes were plotted with.
+  final bool lowArc;
+
+  /// Arrive within a few px instead of the usual tolerance.
+  final bool precise;
 }
 
 class BotResult {
@@ -111,7 +125,7 @@ class Bot {
       case BotStepKind.go:
         final dx = step.x - w.centerX;
         final dy = step.feetY - w.feetY; // negative = target is higher
-        if (dx.abs() < 15 && dy.abs() < 42) {
+        if (dx.abs() < (step.precise ? 6 : 15) && dy.abs() < 42) {
           _advance();
           return decide(w);
         }
@@ -155,18 +169,26 @@ class Bot {
           _pressJumpThisTick = true;
           _jumpHoldUntil = w.time + 0.26;
         } else if (w.grounded) {
-          final targetHigher = dy < -26 && dx.abs() < 155;
-          if (targetHigher ||
-              _gapAhead(w, dir) ||
-              _obstacleAhead(w, dir) ||
-              _spikesAhead(w, dir) ||
-              _sawAhead(w, dir) ||
-              _guardAhead(w, dir)) {
+          final targetHigher = dy < -26 && dx.abs() < (step.lowArc ? 144 : 155);
+          final trapHop =
+              _spikesAhead(w, dir) || _sawAhead(w, dir) || _guardAhead(w, dir);
+          // Target roughly below: walk off the edge and drop (treasure
+          // branch return) instead of gap-jumping back onto the ledge.
+          final dropping = step.lowArc && dy > 42 && dx.abs() <= 76;
+          if (!dropping &&
+              (targetHigher ||
+                  trapHop ||
+                  _gapAhead(w, dir) ||
+                  (dx.abs() >= 40 && _obstacleAhead(w, dir)))) {
             _pressJumpThisTick = true;
-            // Same-level hops (gaps, spikes, guards) use a short tap so
-            // the arc stays low; climbing jumps hold for full height.
-            _jumpHoldUntil =
-                w.time + (step.shortHop ? 0.09 : (dy > -30 ? 0.17 : 0.34));
+            _jumpHoldUntil = w.time +
+                (step.shortHop
+                    ? (step.lowArc ? 0.055 : 0.09)
+                    : dy <= -30
+                        ? 0.34
+                        : step.lowArc
+                            ? 0.055
+                            : 0.17);
           }
         }
         return _finish(w, left: left, right: right);
@@ -308,8 +330,58 @@ class Bot {
   }
 }
 
-/// Hand-plotted routes, the way a playtester would walk each room.
+/// Translate a generated route (semantic wait steps emitted with the
+/// geometry) into bot steps with live predicates.
+List<BotStep> _generatedRoute(LevelDef level) {
+  final route = generateLevel(level.id).route;
+  return [
+    for (final step in route)
+      switch (step.kind) {
+        RouteStepKind.go => BotStep.go(step.x, step.feetY,
+            shortHop: step.shortHop, lowArc: true, precise: step.precise),
+        RouteStepKind.waitLaser => BotStep.waitUntil(
+            (w) =>
+                !level.lasers[step.index].isOn(w.time) &&
+                level.lasers[step.index].secondsUntilOn(w.time) > 1.05,
+            'laser ${step.index} off with time to cross'),
+        RouteStepKind.waitGuard => BotStep.waitUntil((w) {
+            final g = w.guards[step.index];
+            return step.dir > 0
+                ? g.x > g.def.maxX - 20 && g.dir < 0
+                : g.x < g.def.minX + 20 && g.dir > 0;
+          }, 'guard ${step.index} at far end, walking toward bot'),
+        RouteStepKind.waitSaw => BotStep.waitUntil((w) {
+            final saw = level.saws[step.index];
+            final c = saw.centerAt(w.time);
+            return step.dir > 0
+                ? c.x > saw.cx + saw.dx - 18
+                : c.x < saw.cx + 18;
+          }, 'saw ${step.index} at far end of patrol'),
+        RouteStepKind.waitMoverBoard => BotStep.waitUntil((w) {
+            final def = level.movers[step.index];
+            final box = w.moverBox(step.index);
+            // Near the boarding edge and still approaching it (or
+            // turning), not already leaving: boarding jump is short.
+            final nextX = def.boxAt(w.time + 0.05).x;
+            return step.dir > 0
+                ? box.x < def.x + 18 && nextX <= box.x + 2
+                : box.x > def.x + def.dx - 18 && nextX >= box.x - 2;
+          }, 'mover ${step.index} at boarding edge'),
+        RouteStepKind.rideMover => BotStep.rideUntil((w) {
+            final def = level.movers[step.index];
+            final box = w.moverBox(step.index);
+            return step.dir > 0
+                ? box.x > def.x + def.dx - 18
+                : box.x < def.x + 18;
+          }, 'mover ${step.index} at far edge'),
+      },
+  ];
+}
+
+/// Hand-plotted routes for levels 1-3, generated routes for 4-200:
+/// the way a playtester would walk each room.
 List<BotStep> routeFor(LevelDef level) {
+  if (level.id >= 4) return _generatedRoute(level);
   switch (level.id) {
     case 1:
       return [

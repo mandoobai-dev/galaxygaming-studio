@@ -83,7 +83,7 @@ void main() {
     await pumpFrames(tester, 5);
     await tapText(tester, 'Choose world');
     expect(find.text('Worlds & levels'), findsOneWidget);
-    expect(find.text('Training Vault'), findsOneWidget);
+    expect(find.byTooltip('Training Vault'), findsOneWidget);
     expect(find.byType(Scrollable), findsNothing);
     await tester.tap(find.byTooltip('Back to menu'));
     await pumpFrames(tester, 5);

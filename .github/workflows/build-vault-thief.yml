@@ -33,7 +33,7 @@ jobs:
       - name: Analyze
         run: flutter analyze
       - name: Test (engine, bot, widget)
-        run: flutter test test/engine_test.dart test/bot_test.dart test/widget_test.dart
+        run: flutter test test/engine_test.dart test/bot_test.dart test/generator_test.dart test/widget_test.dart test/buttons_test.dart test/navigation_worlds_test.dart test/responsive_test.dart test/shop_test.dart
       - name: Build APK
         run: flutter build apk --release
       - name: Build AAB

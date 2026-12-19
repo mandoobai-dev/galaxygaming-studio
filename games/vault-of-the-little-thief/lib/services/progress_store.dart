@@ -8,6 +8,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'shop.dart';
+
 class LevelResult {
   const LevelResult({
     required this.gold,
@@ -46,16 +48,36 @@ class LevelResult {
 }
 
 class Progress {
-  Progress(
-      {this.unlockedLevels = 1,
-      Map<int, LevelResult>? best,
-      this.muted = false})
-      : best = best ?? {};
+  Progress({
+    this.unlockedLevels = 1,
+    Map<int, LevelResult>? best,
+    this.muted = false,
+    this.musicMuted = false,
+    this.coins = 0,
+    Map<String, int>? upgrades,
+    this.adsRemoved = false,
+    this.completions = 0,
+  })  : best = best ?? {},
+        upgrades = upgrades ?? {};
 
   /// Highest level number the player may enter (1-based).
   int unlockedLevels;
   final Map<int, LevelResult> best;
   bool muted;
+  bool musicMuted;
+
+  /// Spendable shop currency earned by completing vaults.
+  int coins;
+
+  /// Owned upgrade levels by [UpgradeDef.id].
+  final Map<String, int> upgrades;
+
+  /// Entitlement granted only by a verified future Play Billing purchase
+  /// (or restore), never by tapping a bundle in an unlinked build.
+  bool adsRemoved;
+
+  /// Lifetime completions, used only to cap future ad frequency.
+  int completions;
 
   bool isUnlocked(int levelId) => levelId <= unlockedLevels;
   bool isCompleted(int levelId) => best.containsKey(levelId);
@@ -63,17 +85,50 @@ class Progress {
   int get totalGold => best.values.fold(0, (s, r) => s + r.gold);
   int get totalTreasures => best.values.fold(0, (s, r) => s + r.treasures);
 
-  void recordCompletion(int levelId, LevelResult result, int totalLevels) {
+  int upgradeLevel(String id) => upgrades[id] ?? 0;
+
+  /// Buy the next level of [def] with earned coins. Returns false when
+  /// maxed out or unaffordable; coins are only spent on success.
+  bool buyUpgrade(UpgradeDef def) {
+    final owned = upgradeLevel(def.id);
+    final cost = def.costForLevel(owned);
+    if (cost == null || coins < cost) return false;
+    coins -= cost;
+    upgrades[def.id] = owned + 1;
+    return true;
+  }
+
+  /// Record a completion and award shop coins. First clears pay for the
+  /// gold/treasure found plus a bonus; replays pay a small completion
+  /// amount plus any improvement over the previous best, so the shop is
+  /// reachable without endless grinding. Returns coins awarded.
+  int recordCompletion(int levelId, LevelResult result, int totalLevels) {
     final prev = best[levelId];
     best[levelId] = prev == null ? result : prev.better(result);
     if (levelId >= unlockedLevels && unlockedLevels < totalLevels) {
       unlockedLevels = levelId + 1;
     }
+    completions++;
+    final int award;
+    if (prev == null) {
+      award = 150 + result.gold * 20 + result.treasures * 100;
+    } else {
+      final goldGain = (result.gold - prev.gold).clamp(0, 99);
+      final treasureGain = (result.treasures - prev.treasures).clamp(0, 9);
+      award = 40 + goldGain * 20 + treasureGain * 100;
+    }
+    coins += award;
+    return award;
   }
 
   Map<String, dynamic> toJson() => {
         'unlockedLevels': unlockedLevels,
         'muted': muted,
+        'musicMuted': musicMuted,
+        'coins': coins,
+        'upgrades': upgrades,
+        'adsRemoved': adsRemoved,
+        'completions': completions,
         'best': {
           for (final e in best.entries) '${e.key}': e.value.toJson(),
         },
@@ -90,9 +145,25 @@ class Progress {
         }
       });
     }
+    final upgrades = <String, int>{};
+    final rawUpgrades = j['upgrades'];
+    if (rawUpgrades is Map) {
+      rawUpgrades.forEach((k, v) {
+        if (v is num) upgrades['$k'] = v.toInt();
+      });
+    }
+    // Players upgrading from before the shop keep the value of the gold
+    // they already stole instead of starting from zero.
+    final seededCoins =
+        best.values.fold(0, (sum, r) => sum + r.gold * 20 + r.treasures * 100);
     return Progress(
       unlockedLevels: (j['unlockedLevels'] as num?)?.toInt() ?? 1,
       muted: j['muted'] == true,
+      musicMuted: j['musicMuted'] == true,
+      coins: (j['coins'] as num?)?.toInt() ?? seededCoins,
+      upgrades: upgrades,
+      adsRemoved: j['adsRemoved'] == true,
+      completions: (j['completions'] as num?)?.toInt() ?? best.length,
       best: best,
     );
   }
