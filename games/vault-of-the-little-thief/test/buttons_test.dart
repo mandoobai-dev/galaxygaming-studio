@@ -84,8 +84,8 @@ void main() {
     await tapText(tester, 'How to play');
     expect(find.text('Got it'), findsOneWidget);
     await tapText(tester, 'Got it');
-    await tapText(tester, 'Choose vault');
-    expect(find.text('Choose your vault'), findsOneWidget);
+    await tapText(tester, 'Choose world');
+    expect(find.text('Choose your world'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to menu'));
     await pumpFrames(tester, 5);
     await tapText(tester, 'Start heist');
@@ -119,7 +119,7 @@ void main() {
     expect(find.text('0s'), findsOneWidget); // timer reset by restart
     await tester.tap(find.byTooltip('Pause'));
     await pumpFrames(tester, 5);
-    await tapText(tester, 'Level select');
+    await tapText(tester, 'World levels');
     expect(exited, isTrue);
     expect(tester.takeException(), isNull);
   });
@@ -181,7 +181,7 @@ void main() {
     await g2.up();
     await pumpFrames(tester, 5);
     if (find.text('Caught!').evaluate().isNotEmpty) {
-      await tapText(tester, 'Level select');
+      await tapText(tester, 'World levels');
       expect(exited, isTrue);
     }
     expect(tester.takeException(), isNull);
@@ -218,7 +218,7 @@ void main() {
 
     await tester.pumpWidget(screen());
     await pumpFrames(tester, 5);
-    await tapText(tester, 'Level select');
+    await tapText(tester, 'World levels');
     expect(exited, 1);
     expect(tester.takeException(), isNull);
   });

@@ -79,6 +79,7 @@ class MenuScreen extends StatelessWidget {
     required this.onLevels,
     required this.onToggleMute,
     this.onStory,
+    this.onSettings,
   });
 
   final Progress progress;
@@ -87,10 +88,14 @@ class MenuScreen extends StatelessWidget {
   final VoidCallback onLevels;
   final VoidCallback onToggleMute;
   final VoidCallback? onStory;
+  final VoidCallback? onSettings;
 
   @override
   Widget build(BuildContext context) {
     final allDone = progress.best.length >= allLevels.length;
+    // Landscape phones are short: shrink the hero block so the main
+    // actions are visible without scrolling on a 800x360 screen.
+    final compact = MediaQuery.sizeOf(context).height < 430;
     return Scaffold(
       backgroundColor: VaultColors.bgDeep,
       body: VaultBackdrop(
@@ -101,35 +106,41 @@ class MenuScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.vpn_key,
-                      size: 54, color: VaultColors.goldBright),
+                  Icon(Icons.vpn_key,
+                      size: compact ? 34 : 54, color: VaultColors.goldBright),
                   const SizedBox(height: 10),
-                  const FittedBox(
+                  FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      'Vault of the\nLittle Thief',
+                      compact
+                          ? 'Vault of the Little Thief'
+                          : 'Vault of the\nLittle Thief',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: VaultColors.goldBright,
-                        fontSize: 52,
+                        fontSize: compact ? 34 : 52,
                         height: 1.04,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.5,
-                        shadows: [
+                        shadows: const [
                           Shadow(color: Colors.black, blurRadius: 18),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 10),
-                  const Text(
-                    'Sneak. Wall-jump. Dodge the traps.\nEmpty every vault.',
+                  Text(
+                    compact
+                        ? 'Sneak. Wall-jump. Dodge the traps. Empty every vault.'
+                        : 'Sneak. Wall-jump. Dodge the traps.\nEmpty every vault.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: VaultColors.cream,
-                      fontSize: 17,
+                      fontSize: compact ? 14.5 : 17,
                       height: 1.35,
-                      shadows: [Shadow(color: Colors.black, blurRadius: 10)],
+                      shadows: const [
+                        Shadow(color: Colors.black, blurRadius: 10)
+                      ],
                     ),
                   ),
                   if (allDone) ...[
@@ -156,7 +167,7 @@ class MenuScreen extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 26),
+                  SizedBox(height: compact ? 14 : 26),
                   _bigButton(
                     context,
                     label: progress.best.isEmpty
@@ -169,8 +180,8 @@ class MenuScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   _bigButton(
                     context,
-                    label: 'Choose vault',
-                    icon: Icons.grid_view,
+                    label: 'Choose world',
+                    icon: Icons.public,
                     onTap: onLevels,
                   ),
                   const SizedBox(height: 12),
@@ -192,6 +203,13 @@ class MenuScreen extends StatelessWidget {
                         icon: Icons.help_outline,
                         onTap: () => _showHowToPlay(context),
                       ),
+                      if (onSettings != null)
+                        _smallButton(
+                          context,
+                          label: 'Settings',
+                          icon: Icons.settings,
+                          onTap: onSettings!,
+                        ),
                       _smallButton(
                         context,
                         label: progress.muted ? 'Sound: off' : 'Sound: on',
@@ -201,20 +219,22 @@ class MenuScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Gold stolen: ${progress.totalGold}   ·   '
-                    'Treasures: ${progress.totalTreasures}   ·   '
-                    'Vaults cracked: ${progress.best.length}/${allLevels.length}',
-                    style: TextStyle(
-                      color: VaultColors.cream.withOpacity(0.85),
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w600,
-                      shadows: const [
-                        Shadow(color: Colors.black, blurRadius: 8)
-                      ],
+                  if (!compact) ...[
+                    const SizedBox(height: 20),
+                    Text(
+                      'Gold stolen: ${progress.totalGold}   ·   '
+                      'Treasures: ${progress.totalTreasures}   ·   '
+                      'Vaults cracked: ${progress.best.length}/${allLevels.length} · Worlds: ${allWorlds.where((w) => w.isPlayable).length}/${allWorlds.length}',
+                      style: TextStyle(
+                        color: VaultColors.cream.withOpacity(0.85),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 8)
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -244,7 +264,8 @@ class MenuScreen extends StatelessWidget {
             onTap();
           },
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 17),
+            padding: EdgeInsets.symmetric(
+                vertical: MediaQuery.sizeOf(context).height < 430 ? 11 : 17),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
@@ -377,15 +398,20 @@ class LevelSelectScreen extends StatelessWidget {
     required this.sound,
     required this.onPick,
     required this.onBack,
+    this.world,
   });
 
   final Progress progress;
   final SoundService sound;
+
+  /// The world whose levels are shown (defaults to the first world).
+  final WorldDef? world;
   final void Function(int levelId) onPick;
   final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
+    final world = this.world ?? allWorlds.first;
     return Scaffold(
       backgroundColor: VaultColors.bgDeep,
       body: VaultBackdrop(
@@ -403,14 +429,14 @@ class LevelSelectScreen extends StatelessWidget {
                       },
                       icon: const Icon(Icons.arrow_back,
                           color: VaultColors.cream, size: 28),
-                      tooltip: 'Back to menu',
+                      tooltip: 'Back to worlds',
                     ),
                     const SizedBox(width: 6),
-                    const Flexible(
+                    Flexible(
                       child: Text(
-                        'Choose your vault',
+                        world.name,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: VaultColors.goldBright,
                           fontSize: 32,
                           fontWeight: FontWeight.w900,
@@ -428,7 +454,7 @@ class LevelSelectScreen extends StatelessWidget {
                     builder: (context, constraints) {
                       final wide = constraints.maxWidth > 760;
                       final cards = [
-                        for (final level in allLevels)
+                        for (final level in world.levels)
                           _levelCard(context, level.id),
                       ];
                       if (wide) {
@@ -561,6 +587,349 @@ class LevelSelectScreen extends StatelessWidget {
                   ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Theme colours/icons per world theme key.
+({Color accent, IconData icon}) worldTheme(String theme) => switch (theme) {
+      'crystal' => (accent: const Color(0xFF7DE8FF), icon: Icons.diamond),
+      'sky' => (accent: const Color(0xFF8EC5FF), icon: Icons.cloud),
+      'midnight' => (
+          accent: const Color(0xFFB78CFF),
+          icon: Icons.nightlight_round
+        ),
+      _ => (accent: VaultColors.gold, icon: Icons.vpn_key),
+    };
+
+/// Worlds first, then the levels inside the chosen world. Locked
+/// "coming soon" worlds show the road to 200 levels without faking
+/// playable content.
+class WorldSelectScreen extends StatelessWidget {
+  const WorldSelectScreen({
+    super.key,
+    required this.progress,
+    required this.sound,
+    required this.onPick,
+    required this.onBack,
+  });
+
+  final Progress progress;
+  final SoundService sound;
+  final void Function(WorldDef world) onPick;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: VaultColors.bgDeep,
+      body: VaultBackdrop(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () {
+                        sound.play(Sfx.click);
+                        onBack();
+                      },
+                      icon: const Icon(Icons.arrow_back,
+                          color: VaultColors.cream, size: 28),
+                      tooltip: 'Back to menu',
+                    ),
+                    const SizedBox(width: 6),
+                    const Flexible(
+                      child: Text(
+                        'Choose your world',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: VaultColors.goldBright,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w900,
+                          shadows: [
+                            Shadow(color: Colors.black, blurRadius: 12)
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final cards = [
+                        for (final world in allWorlds)
+                          _worldCard(context, world),
+                      ];
+                      if (constraints.maxWidth >= 700) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < cards.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 14),
+                              Expanded(child: cards[i]),
+                            ],
+                          ],
+                        );
+                      }
+                      return ListView.separated(
+                        itemCount: cards.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 14),
+                        itemBuilder: (_, i) =>
+                            SizedBox(height: 150, child: cards[i]),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _worldCard(BuildContext context, WorldDef world) {
+    final theme = worldTheme(world.theme);
+    final playable = world.isPlayable;
+    final done = world.levelIds.where((id) => progress.isCompleted(id)).length;
+    final unlocked =
+        playable && world.levelIds.any((id) => progress.isUnlocked(id));
+    return Material(
+      color: const Color(0xFF171E33).withOpacity(unlocked ? 0.94 : 0.72),
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () {
+          if (unlocked) {
+            sound.play(Sfx.click);
+            onPick(world);
+          } else {
+            sound.play(Sfx.locked);
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(playable
+                    ? 'Locked — finish the previous world first!'
+                    : '${world.name} is coming soon!'),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+        },
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: unlocked ? theme.accent : theme.accent.withOpacity(0.3),
+              width: 1.8,
+            ),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor:
+                          unlocked ? theme.accent : const Color(0xFF333B55),
+                      child: Icon(
+                        unlocked ? theme.icon : Icons.lock,
+                        color: unlocked
+                            ? const Color(0xFF241A05)
+                            : VaultColors.cream,
+                        size: 24,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (playable && done == world.levelIds.length)
+                      const Icon(Icons.emoji_events,
+                          color: VaultColors.goldBright, size: 26),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  world.name,
+                  style: TextStyle(
+                    color: unlocked
+                        ? VaultColors.goldBright
+                        : VaultColors.cream.withOpacity(0.55),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  world.subtitle,
+                  style: TextStyle(
+                    color: VaultColors.cream.withOpacity(unlocked ? 0.9 : 0.5),
+                    fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  playable
+                      ? 'Levels cracked: $done/${world.levelIds.length}'
+                          ' · ${world.plannedLevels} planned'
+                      : '${world.plannedLevels} levels planned · Coming soon',
+                  style: TextStyle(
+                    color: theme.accent.withOpacity(unlocked ? 1 : 0.6),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Simple settings: sound, story replay, how to play — with a working
+/// back button (and system back, routed by the app shell).
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({
+    super.key,
+    required this.progress,
+    required this.sound,
+    required this.onToggleMute,
+    required this.onStory,
+    required this.onBack,
+  });
+
+  final Progress progress;
+  final SoundService sound;
+  final VoidCallback onToggleMute;
+  final VoidCallback onStory;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: VaultColors.bgDeep,
+      body: VaultBackdrop(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            sound.play(Sfx.click);
+                            onBack();
+                          },
+                          icon: const Icon(Icons.arrow_back,
+                              color: VaultColors.cream, size: 28),
+                          tooltip: 'Back to menu',
+                        ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'Settings',
+                          style: TextStyle(
+                            color: VaultColors.goldBright,
+                            fontSize: 28,
+                            fontWeight: FontWeight.w900,
+                            shadows: [
+                              Shadow(color: Colors.black, blurRadius: 12)
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _row(
+                      icon: progress.muted ? Icons.volume_off : Icons.volume_up,
+                      label: progress.muted ? 'Sound: off' : 'Sound: on',
+                      onTap: onToggleMute,
+                    ),
+                    const SizedBox(height: 12),
+                    _row(
+                      icon: Icons.auto_stories,
+                      label: 'Watch the story again',
+                      onTap: onStory,
+                    ),
+                    const SizedBox(height: 12),
+                    _row(
+                      icon: Icons.public,
+                      label:
+                          'Worlds: ${allWorlds.where((w) => w.isPlayable).length} open · ${allWorlds.length} planned',
+                      onTap: onBack,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Landscape mode is locked for the best heist view. '
+                      'Progress is saved on this device.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: VaultColors.cream.withOpacity(0.8),
+                        fontSize: 14,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: const Color(0xFF171E33).withOpacity(0.94),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () {
+          sound.play(Sfx.click);
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+                color: VaultColors.gold.withOpacity(0.55), width: 1.4),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: VaultColors.goldBright, size: 24),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: VaultColors.cream,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

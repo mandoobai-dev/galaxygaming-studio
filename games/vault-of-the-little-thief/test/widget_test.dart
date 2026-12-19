@@ -46,7 +46,7 @@ void main() {
 
     expect(find.text('Vault of the\nLittle Thief'), findsOneWidget);
     expect(find.text('Start heist'), findsOneWidget);
-    expect(find.text('Choose vault'), findsOneWidget);
+    expect(find.text('Choose world'), findsOneWidget);
     expect(find.text('How to play'), findsOneWidget);
     expect(find.text('Sound: on'), findsOneWidget);
     expect(sound.musicPlaying, isTrue);
@@ -69,10 +69,13 @@ void main() {
     await setSurface(tester);
     await tester.pumpWidget(app());
     await pumpFrames(tester, 5);
-    await tester.tap(find.text('Choose vault'));
+    await tester.tap(find.text('Choose world'));
+    await pumpFrames(tester, 5);
+    expect(find.text('Choose your world'), findsOneWidget);
+    await tester.tap(find.textContaining('World 1'));
     await pumpFrames(tester, 5);
 
-    expect(find.text('Choose your vault'), findsOneWidget);
+    expect(find.textContaining('World 1'), findsOneWidget);
     expect(find.text('Training Vault'), findsOneWidget);
     expect(find.text('Trap Room'), findsOneWidget);
     expect(find.text('Master Vault'), findsOneWidget);
@@ -82,8 +85,11 @@ void main() {
     await pumpFrames(tester, 5);
     expect(find.textContaining('Locked'), findsWidgets);
     // Still on level select, not in the game.
-    expect(find.text('Choose your vault'), findsOneWidget);
+    expect(find.textContaining('World 1'), findsOneWidget);
 
+    await tester.tap(find.byTooltip('Back to worlds'));
+    await pumpFrames(tester, 5);
+    expect(find.text('Choose your world'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to menu'));
     await pumpFrames(tester, 5);
     expect(find.text('Start heist'), findsOneWidget);
@@ -98,7 +104,9 @@ void main() {
     await tester.pumpWidget(app(progress: progress));
     await pumpFrames(tester, 5);
     expect(find.text('Continue heist'), findsOneWidget);
-    await tester.tap(find.text('Choose vault'));
+    await tester.tap(find.text('Choose world'));
+    await pumpFrames(tester, 5);
+    await tester.tap(find.textContaining('World 1'));
     await pumpFrames(tester, 5);
     expect(find.byIcon(Icons.lock), findsNothing);
     expect(find.textContaining('Best: 8/12 gold'), findsOneWidget);
@@ -123,7 +131,7 @@ void main() {
     expect(find.text('Paused'), findsOneWidget);
     expect(find.text('Resume'), findsOneWidget);
     expect(find.text('Restart level'), findsOneWidget);
-    expect(find.text('Level select'), findsOneWidget);
+    expect(find.text('World levels'), findsOneWidget);
 
     await tester.tap(find.text('Resume'));
     await pumpFrames(tester, 5);

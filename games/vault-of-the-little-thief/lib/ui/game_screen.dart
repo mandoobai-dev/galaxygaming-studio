@@ -221,65 +221,84 @@ class _GameScreenState extends State<GameScreen>
         _ => 'The vault got you this time.',
       };
 
+  /// System back inside the game: completed/dead -> exit to the
+  /// world's levels; paused -> resume; playing -> pause (never a
+  /// surprise exit mid-heist).
+  void _handleSystemBack() {
+    if (_world.completed || _world.dead) {
+      widget.onExit();
+    } else if (_paused) {
+      setState(() => _paused = false);
+    } else {
+      setState(() => _paused = true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Focus(
-      focusNode: _focusNode,
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: Scaffold(
-        backgroundColor: VaultColors.bgDeep,
-        // HUD and touch controls live in reserved bars OUTSIDE the play
-        // area, so buttons can never hide the thief, traps, gold or goal
-        // on any phone size or orientation.
-        body: SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final sideControls =
-                  constraints.maxWidth > constraints.maxHeight &&
-                      constraints.maxWidth >= 640;
-              final playArea = Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter:
-                            VaultPainter(world: _world, particles: _particles),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleSystemBack();
+      },
+      child: Focus(
+        focusNode: _focusNode,
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: Scaffold(
+          backgroundColor: VaultColors.bgDeep,
+          // HUD and touch controls live in reserved bars OUTSIDE the play
+          // area, so buttons can never hide the thief, traps, gold or goal
+          // on any phone size or orientation.
+          body: SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final sideControls =
+                    constraints.maxWidth > constraints.maxHeight &&
+                        constraints.maxWidth >= 640;
+                final playArea = Expanded(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(
+                          painter: VaultPainter(
+                              world: _world, particles: _particles),
+                        ),
                       ),
-                    ),
-                    if (_world.dead && !_world.completed) _deathOverlay(),
-                    if (_paused && !_world.completed) _pauseOverlay(),
-                    if (_world.completed) _completeOverlay(),
-                  ],
-                ),
-              );
-              if (sideControls) {
-                // Wide landscape: controls in side columns using the
-                // letterbox space, play area keeps almost full height.
+                      if (_world.dead && !_world.completed) _deathOverlay(),
+                      if (_paused && !_world.completed) _pauseOverlay(),
+                      if (_world.completed) _completeOverlay(),
+                    ],
+                  ),
+                );
+                if (sideControls) {
+                  // Wide landscape: controls in side columns using the
+                  // letterbox space, play area keeps almost full height.
+                  return Column(
+                    children: [
+                      _hud(),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            _sideControls(left: true),
+                            playArea,
+                            _sideControls(left: false),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                }
                 return Column(
                   children: [
                     _hud(),
-                    Expanded(
-                      child: Row(
-                        children: [
-                          _sideControls(left: true),
-                          playArea,
-                          _sideControls(left: false),
-                        ],
-                      ),
-                    ),
+                    playArea,
+                    _touchControls(),
                   ],
                 );
-              }
-              return Column(
-                children: [
-                  _hud(),
-                  playArea,
-                  _touchControls(),
-                ],
-              );
-            },
+              },
+            ),
           ),
         ),
       ),
@@ -331,13 +350,15 @@ class _GameScreenState extends State<GameScreen>
     final level = widget.level;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final narrow = constraints.maxWidth < 640;
+        final narrow = constraints.maxWidth < 860;
         final veryNarrow = constraints.maxWidth < 430;
         return Container(
           color: VaultColors.bgDeep,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(
             children: [
+              _hudButton(Icons.arrow_back, 'Back to levels', widget.onExit),
+              const SizedBox(width: 8),
               Flexible(
                   child: _chip(
                       Icons.vpn_key,
@@ -356,7 +377,7 @@ class _GameScreenState extends State<GameScreen>
                     '${_world.treasureCount}/${level.totalTreasures}',
                     color: const Color(0xFFB78CFF)),
               ],
-              if (!narrow) ...[
+              if (constraints.maxWidth >= 700) ...[
                 const Spacer(),
                 _chip(Icons.timer, '${_world.time.toStringAsFixed(0)}s'),
                 const SizedBox(width: 8),
@@ -618,7 +639,7 @@ class _GameScreenState extends State<GameScreen>
           'Resume', Icons.play_arrow, () => setState(() => _paused = false),
           primary: true),
       _menuButton('Restart level', Icons.restart_alt, _restart),
-      _menuButton('Level select', Icons.grid_view, widget.onExit),
+      _menuButton('World levels', Icons.grid_view, widget.onExit),
     ]);
   }
 
@@ -631,7 +652,7 @@ class _GameScreenState extends State<GameScreen>
       _menuButton('Retry now', Icons.replay, () {
         setState(() => _world.skipDeathPause());
       }, primary: true),
-      _menuButton('Level select', Icons.grid_view, widget.onExit),
+      _menuButton('World levels', Icons.grid_view, widget.onExit),
     ]);
   }
 
@@ -669,7 +690,7 @@ class _GameScreenState extends State<GameScreen>
         _menuButton('Next level', Icons.arrow_forward, widget.onNextLevel,
             primary: true),
       _menuButton('Replay level', Icons.replay, _restart, primary: isFinal),
-      _menuButton('Level select', Icons.grid_view, widget.onExit),
+      _menuButton('World levels', Icons.grid_view, widget.onExit),
     ]);
   }
 }

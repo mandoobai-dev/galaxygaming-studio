@@ -174,3 +174,75 @@ final LevelDef level3 = LevelDef(
 );
 
 final List<LevelDef> allLevels = [level1, level2, level3];
+
+/// A themed world grouping levels. Structure is ready to scale toward
+/// 200 levels: add level ids to a world (or new worlds) and the world /
+/// level-select screens, progressive locking and saved progress (keyed by
+/// global level id) keep working unchanged.
+class WorldDef {
+  const WorldDef({
+    required this.id,
+    required this.name,
+    required this.subtitle,
+    required this.theme,
+    required this.levelIds,
+    required this.plannedLevels,
+  });
+
+  final int id;
+  final String name;
+  final String subtitle;
+
+  /// Theme key the UI maps to colours/icons (gold, crystal, sky, midnight).
+  final String theme;
+
+  /// Playable level ids in this world (global, 1-based).
+  final List<int> levelIds;
+
+  /// Levels planned for this world on the road to 200.
+  final int plannedLevels;
+
+  bool get isPlayable => levelIds.isNotEmpty;
+  List<LevelDef> get levels => [for (final id in levelIds) allLevels[id - 1]];
+}
+
+const List<WorldDef> allWorlds = [
+  WorldDef(
+    id: 1,
+    name: 'World 1 · Golden Vaults',
+    subtitle: 'The three vaults under the old city',
+    theme: 'gold',
+    levelIds: [1, 2, 3],
+    plannedLevels: 20,
+  ),
+  WorldDef(
+    id: 2,
+    name: 'World 2 · Crystal Caves',
+    subtitle: 'Coming soon — slippery stone and glowing gems',
+    theme: 'crystal',
+    levelIds: [],
+    plannedLevels: 20,
+  ),
+  WorldDef(
+    id: 3,
+    name: 'World 3 · Sky Fortress',
+    subtitle: 'Coming soon — rooftops, wind and watchtowers',
+    theme: 'sky',
+    levelIds: [],
+    plannedLevels: 20,
+  ),
+  WorldDef(
+    id: 4,
+    name: 'World 4 · Midnight Museum',
+    subtitle: 'Coming soon — alarms, lasers and priceless art',
+    theme: 'midnight',
+    levelIds: [],
+    plannedLevels: 20,
+  ),
+];
+
+/// The world containing [levelId] (falls back to the first world).
+WorldDef worldForLevel(int levelId) => allWorlds.firstWhere(
+      (w) => w.levelIds.contains(levelId),
+      orElse: () => allWorlds.first,
+    );

@@ -149,9 +149,12 @@ const _scenes = [
 
 class StoryIntroScreen extends StatefulWidget {
   const StoryIntroScreen(
-      {super.key, required this.sound, required this.onDone});
+      {super.key, required this.sound, required this.onDone, this.onBack});
   final SoundService sound;
   final VoidCallback onDone;
+
+  /// Leave the story (first scene's back button). Defaults to [onDone].
+  final VoidCallback? onBack;
 
   @override
   State<StoryIntroScreen> createState() => _StoryIntroScreenState();
@@ -175,6 +178,16 @@ class _StoryIntroScreenState extends State<StoryIntroScreen>
   void _armTimer() {
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 5), _next);
+  }
+
+  void _previous() {
+    if (_index <= 0) {
+      (widget.onBack ?? widget.onDone)();
+      return;
+    }
+    setState(() => _index--);
+    _c.forward(from: 0);
+    _armTimer();
   }
 
   void _next() {
@@ -296,6 +309,11 @@ class _StoryIntroScreenState extends State<StoryIntroScreen>
                             spacing: 12,
                             runSpacing: 10,
                             children: [
+                              _button(
+                                label: 'Back',
+                                icon: Icons.arrow_back,
+                                onTap: _previous,
+                              ),
                               _button(
                                 label: 'Skip story',
                                 icon: Icons.skip_next,

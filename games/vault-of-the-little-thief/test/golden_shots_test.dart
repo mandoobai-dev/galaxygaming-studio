@@ -86,7 +86,11 @@ void main() {
       showIntro: false,
     ));
     await pumpFrames(tester, 10);
-    await tester.tap(find.text('Choose vault'));
+    await tester.tap(find.text('Choose world'));
+    await pumpFrames(tester, 30);
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('../shots/world_select.png'));
+    await tester.tap(find.textContaining('World 1'));
     await pumpFrames(tester, 30);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('../shots/level_select.png'));
@@ -248,5 +252,28 @@ void main() {
     await pumpFrames(tester, 6);
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('../shots/game_portrait.png'));
+  });
+
+  testWidgets('shot: menu + settings on a landscape phone', (tester) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.padding =
+        const FakeViewPadding(left: 24, right: 24, bottom: 20);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ThiefVaultApp(
+      store: MemoryProgressStore(),
+      sound: SilentSoundService(),
+      initialProgress: Progress(unlockedLevels: 2),
+      showIntro: false,
+    ));
+    await pumpFrames(tester, 30);
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('../shots/menu_phone_landscape.png'));
+    await tester.ensureVisible(find.text('Settings'));
+    await pumpFrames(tester, 3);
+    await tester.tap(find.text('Settings'));
+    await pumpFrames(tester, 30);
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('../shots/settings.png'));
   });
 }
