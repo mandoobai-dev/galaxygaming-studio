@@ -59,6 +59,12 @@ abstract class SoundService {
   void play(Sfx sfx);
   void startMusic([MusicTrack track = MusicTrack.menu]);
   void stopMusic();
+
+  /// App moved to background: silence music and effects at once.
+  void pauseForBackground();
+
+  /// App returned to foreground: resume the current track unless muted.
+  void resumeFromBackground();
   void dispose();
 }
 
@@ -66,6 +72,7 @@ abstract class SoundService {
 class SilentSoundService implements SoundService {
   final List<Sfx> played = [];
   bool musicPlaying = false;
+  bool backgroundPaused = false;
 
   @override
   bool muted = false;
@@ -78,19 +85,31 @@ class SilentSoundService implements SoundService {
 
   @override
   void play(Sfx sfx) {
-    if (!muted) played.add(sfx);
+    if (!muted && !backgroundPaused) played.add(sfx);
   }
 
   @override
   void startMusic([MusicTrack track = MusicTrack.menu]) {
     currentTrack = track;
-    musicPlaying = !musicMuted;
+    musicPlaying = !musicMuted && !backgroundPaused;
   }
 
   @override
   void stopMusic() {
     musicPlaying = false;
     currentTrack = null;
+  }
+
+  @override
+  void pauseForBackground() {
+    backgroundPaused = true;
+    musicPlaying = false;
+  }
+
+  @override
+  void resumeFromBackground() {
+    backgroundPaused = false;
+    musicPlaying = currentTrack != null && !musicMuted;
   }
 
   @override
@@ -107,6 +126,7 @@ class AudioPlayersSoundService implements SoundService {
   final List<AudioPlayer> _pool = List.generate(4, (_) => AudioPlayer());
   final AudioPlayer _music = AudioPlayer();
   int _next = 0;
+  bool _backgroundPaused = false;
 
   @override
   bool muted = false;
@@ -119,7 +139,7 @@ class AudioPlayersSoundService implements SoundService {
 
   @override
   void play(Sfx sfx) {
-    if (muted) return;
+    if (muted || _backgroundPaused) return;
     final player = _pool[_next++ % _pool.length];
     // ignore: discarded_futures
     player
@@ -129,9 +149,9 @@ class AudioPlayersSoundService implements SoundService {
 
   @override
   void startMusic([MusicTrack track = MusicTrack.menu]) {
-    if (currentTrack == track && !musicMuted) return;
+    if (currentTrack == track && !musicMuted && !_backgroundPaused) return;
     currentTrack = track;
-    if (musicMuted) return;
+    if (musicMuted || _backgroundPaused) return;
     // ignore: discarded_futures
     _music.play(AssetSource('audio/${track.file}')).catchError((Object _) {});
   }
@@ -141,6 +161,30 @@ class AudioPlayersSoundService implements SoundService {
     currentTrack = null;
     // ignore: discarded_futures
     _music.stop().catchError((Object _) {});
+  }
+
+  @override
+  void pauseForBackground() {
+    _backgroundPaused = true;
+    // ignore: discarded_futures
+    _music.pause().catchError((Object _) {});
+    for (final p in _pool) {
+      // ignore: discarded_futures
+      p.pause().catchError((Object _) {});
+    }
+  }
+
+  @override
+  void resumeFromBackground() {
+    _backgroundPaused = false;
+    final track = currentTrack;
+    if (track == null || musicMuted) return;
+    // Resume the paused loop; if the platform dropped it, restart it.
+    // ignore: discarded_futures
+    _music.resume().catchError((Object _) {
+      // ignore: discarded_futures
+      _music.play(AssetSource('audio/${track.file}')).catchError((Object _) {});
+    });
   }
 
   @override

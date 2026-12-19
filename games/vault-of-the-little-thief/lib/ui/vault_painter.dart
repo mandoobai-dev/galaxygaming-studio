@@ -160,7 +160,7 @@ class VaultPainter extends CustomPainter {
     _exit(canvas);
     for (var i = 0; i < level.gold.length; i++) {
       if (!world.collectedGold.contains(i)) {
-        _coin(canvas, level.gold[i].cx, level.gold[i].cy, i);
+        _coin(canvas, world.goldPositions[i][0], world.goldPositions[i][1], i);
       }
     }
     for (var i = 0; i < level.treasures.length; i++) {

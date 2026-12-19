@@ -258,7 +258,11 @@ class PlayerUpgrades {
 
   double get runSpeedMultiplier => 1 + swiftBoots * 0.08;
   double get jumpMultiplier => 1 + springSoles * 0.06;
-  double get goldMagnetRadius => 30 + goldMagnet * 42;
+  /// Zero without the shop upgrade: coins then collect only on actual
+  /// touch. Owned levels attract from a clear, visible range instead
+  /// of silently collecting at a distance.
+  double get goldMagnetRadius =>
+      goldMagnet == 0 ? 0 : 54 + (goldMagnet - 1) * 30;
 }
 
 class World {
@@ -326,6 +330,11 @@ class World {
   double completedAt = 0;
 
   final Set<int> collectedGold = {};
+
+  /// Live coin centres. Magnet-attracted coins move from their level
+  /// position toward the thief and collect only when they touch him,
+  /// so the player sees why a coin was taken.
+  late List<List<double>> goldPositions;
   final Set<int> collectedTreasures = {};
   final Set<int> activatedCheckpoints = {};
   double respawnX = 0;
@@ -380,6 +389,7 @@ class World {
     completed = false;
     completedAt = 0;
     collectedGold.clear();
+    goldPositions = level.gold.map((g) => [g.cx, g.cy]).toList();
     collectedTreasures.clear();
     activatedCheckpoints.clear();
     respawnX = level.spawnX;
@@ -848,14 +858,35 @@ class World {
       }
     }
 
-    // Gold.
+    // Gold: collect on actual touch only. The drawn coin radius is
+    // 9.5, so its centre must reach the player box expanded by that
+    // radius. The old flat 30-unit centre distance (even with no
+    // magnet owned) took coins up to ~7.5 units before contact.
+    // An owned magnet visibly pulls coins in from its range; they
+    // still collect only on touch.
+    const coinRadius = 9.5;
     for (var i = 0; i < level.gold.length; i++) {
       if (collectedGold.contains(i)) continue;
-      final g = level.gold[i];
+      final pos = goldPositions[i];
       final magnetR = upgrades.goldMagnetRadius;
-      if (_dist2(centerX, centerY, g.cx, g.cy) < magnetR * magnetR) {
+      if (magnetR > 0 &&
+          _dist2(centerX, centerY, pos[0], pos[1]) < magnetR * magnetR) {
+        final dx = centerX - pos[0];
+        final dy = centerY - pos[1];
+        final dist = math.sqrt(dx * dx + dy * dy);
+        if (dist > 0.001) {
+          final step = math.min(dist, 560 * fixedDt);
+          pos[0] += dx / dist * step;
+          pos[1] += dy / dist * step;
+        }
+      }
+      final touching = pos[0] >= px - coinRadius &&
+          pos[0] <= px + playerW + coinRadius &&
+          pos[1] >= py - coinRadius &&
+          pos[1] <= py + playerH + coinRadius;
+      if (touching) {
         collectedGold.add(i);
-        _emit(GameEventType.gold, x: g.cx, y: g.cy);
+        _emit(GameEventType.gold, x: pos[0], y: pos[1]);
       }
     }
 

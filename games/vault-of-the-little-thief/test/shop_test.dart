@@ -56,7 +56,7 @@ void main() {
         swiftBoots: 3, springSoles: 3, guardianCharm: 1, goldMagnet: 2);
     expect(upgrades.runSpeedMultiplier, greaterThan(1.2));
     expect(upgrades.jumpMultiplier, greaterThan(1.15));
-    expect(upgrades.goldMagnetRadius, greaterThan(100));
+    expect(upgrades.goldMagnetRadius, 84);
     final world = World(level1, upgrades: upgrades);
     expect(world.shieldCharges, 1);
     // Walk into the floor spikes: the charm saves the thief once.

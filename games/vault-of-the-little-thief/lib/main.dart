@@ -58,7 +58,8 @@ class ThiefVaultApp extends StatefulWidget {
   State<ThiefVaultApp> createState() => _ThiefVaultAppState();
 }
 
-class _ThiefVaultAppState extends State<ThiefVaultApp> {
+class _ThiefVaultAppState extends State<ThiefVaultApp>
+    with WidgetsBindingObserver {
   Progress? _progress;
   late _Screen _screen = widget.showIntro ? _Screen.splash : _Screen.menu;
   int _currentLevel = 1;
@@ -68,6 +69,7 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _progress = widget.initialProgress;
     if (_progress == null) {
       widget.store.load().then((p) {
@@ -85,7 +87,24 @@ class _ThiefVaultAppState extends State<ThiefVaultApp> {
   }
 
   @override
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    switch (state) {
+      case AppLifecycleState.resumed:
+        widget.sound.resumeFromBackground();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+      case AppLifecycleState.detached:
+        // Leaving the game (home, recents, another app, closing)
+        // must silence music and effects immediately.
+        widget.sound.pauseForBackground();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.sound.dispose();
     super.dispose();
   }
