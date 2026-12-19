@@ -400,15 +400,17 @@ void main() {
       // العقد يسمح باسم مرحلة حتى ٤٠ محرفاً؛ الشريط العلوي بعرض ثابت
       // كان يفيض يميناً باسم طويل فيسقط اختبار اللعبة المولدة ويوقف
       // البناء. الاسم الآن يُختصر بنقاط داخل مساحة متمددة.
-      const longName = 'محطة البريد الفضائي الكبرى عند بوابة النجوم';
+      const longName = 'محطة البريد الفضائي عند بوابة النجوم';
       const output = '{"flagshipContent":true,"title":"ساعي البريد الفضائي",'
           '"heroName":"روبوت البريد","heroKind":"robot","difficulty":4,'
           '"levelCount":7,"soundPack":"soft","colors":{'
           '"skyTop":"#2A0A4A","skyBottom":"#00B4D8","ground":"#3B2A5E",'
           '"grass":"#22D3EE","hero":"#C0C8D8","scarf":"#00B4D8",'
           '"coin":"#FACC15","enemy":"#8B5CF6","gate":"#FFFFFF"},'
-          '"levelNames":["$longName","$longName","$longName","$longName",'
-          '"$longName","$longName","$longName"],'
+          '"levelNames":["$longName","جسر الرسائل المضيئة فوق محطة النقل",'
+          '"برج الهوائيات العالي عند حافة المجرة","$longName ٢",'
+          '"ممر الليزر الأحمر بين أبراج المحطة","$longName ٣",'
+          '"بوابة النقل الأخيرة إلى قلب المجرة"],'
           '"levelHints":["اقفز فوق الفجوات"]}';
       final parsed = parseFlagshipContent(output);
       expect(parsed.ok, isTrue, reason: '${parsed.issues}');
