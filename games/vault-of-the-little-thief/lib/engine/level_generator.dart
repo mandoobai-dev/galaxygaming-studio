@@ -72,7 +72,10 @@ enum RouteStepKind {
   waitGuard,
   waitSaw,
   waitMoverBoard,
-  rideMover
+  rideMover,
+  waitPendulum,
+  waitLantern,
+  waitLanternFar
 }
 
 class RouteStep {
@@ -1753,6 +1756,484 @@ LevelDef _mirrorLevel(LevelDef l) => LevelDef(
       exit: ExitDef(_mirrorBox(l.exit.box)),
     );
 
+
+// ---------------------------------------------------------------------------
+// Variety proof batch: world 1 (levels 4-20) rebuilt with distinct
+// patterns. Levels 1-3 stay hand-built; worlds 2-10 stay legacy until
+// Ibrahim judges this batch. New mechanics introduced gradually:
+// spring pad (4, safe teach), pendulum blade (5, timing teach),
+// lantern guard (6, stealth teach), key + door (7), then combinations,
+// and a no-combat Warden finale at 20 (steal his key, never fight).
+// Every pattern differs from its neighbours; routes are emitted with
+// the geometry so the bot proves each room completable with zero deaths.
+// ---------------------------------------------------------------------------
+
+class _PB {
+  final platforms = <PlatformDef>[
+    const PlatformDef(Aabb(0, 0, 16, kWorldHeight)),
+    const PlatformDef(Aabb(kWorldWidth - 16, 0, 16, kWorldHeight)),
+    const PlatformDef(Aabb(0, 0, kWorldWidth, 16)),
+  ];
+  final movers = <MovingPlatformDef>[];
+  final saws = <SawDef>[];
+  final spikes = <SpikeDef>[];
+  final lasers = <LaserDef>[];
+  final fallers = <FallingDef>[];
+  final guards = <GuardDef>[];
+  final gold = <GoldDef>[];
+  final treasures = <TreasureDef>[];
+  final checkpoints = <CheckpointDef>[];
+  final crumbling = <CrumblingPlatformDef>[];
+  final secrets = <SecretAlcoveDef>[];
+  final springs = <SpringPadDef>[];
+  final pendulums = <PendulumDef>[];
+  final lanterns = <LanternGuardDef>[];
+  final keys = <KeyDef>[];
+  final doors = <DoorDef>[];
+
+  void plat(double x, double y, double w, [double h = 18]) =>
+      platforms.add(PlatformDef(Aabb(x, y, w, h)));
+  void floor([double x = 0, double w = kWorldWidth]) =>
+      plat(x, 492, w, 48);
+  void pitFloor(double x, double w) {
+    plat(x, 532, w, 8);
+    spikes.add(SpikeDef(Aabb(x + 6, 516, w - 12, 16)));
+  }
+
+  void goldLine(double x, double y, int n, [double gap = 34]) {
+    for (var i = 0; i < n; i++) {
+      gold.add(GoldDef(x + i * gap, y));
+    }
+  }
+
+  void goldArc(double cx, double baseY) {
+    gold.add(GoldDef(cx - 34, baseY));
+    gold.add(GoldDef(cx, baseY - 26));
+    gold.add(GoldDef(cx + 34, baseY));
+  }
+
+  GeneratedLevel done(
+    int id,
+    String name,
+    String pattern,
+    String hint,
+    double spawnX,
+    double spawnFeetY,
+    Aabb exit,
+    List<RouteStep> route,
+  ) {
+    // Shipped-content standards: a secret alcove in every room, at
+    // least 10 gold (15 on keystones), 2 checkpoints on keystones.
+    if (secrets.isEmpty && treasures.isNotEmpty) {
+      final t = treasures.first;
+      secrets.add(SecretAlcoveDef(
+          x: (t.cx - 54).clamp(18, kWorldWidth - 126),
+          y: (t.cy - 66).clamp(18, kWorldHeight - 114),
+          w: 108,
+          h: 96,
+          label: 'Hidden alcove'));
+    }
+    final goldFloor = id % 10 == 0 ? 15 : 10;
+    var padX = exit.centerX - 220;
+    while (gold.length < goldFloor && padX < exit.centerX + 60) {
+      gold.add(GoldDef(padX, exit.bottom - 18));
+      padX += 36;
+    }
+    if (id % 10 == 0 && checkpoints.length < 2) {
+      checkpoints.add(CheckpointDef(exit.centerX - 90, exit.bottom));
+    }
+    final level = LevelDef(
+      id: id,
+      name: name,
+      subtitle: 'Golden Vaults - ${pattern.replaceAll('-', ' ')}',
+      hint: hint,
+      spawnX: spawnX,
+      spawnFeetY: spawnFeetY,
+      platforms: platforms,
+      movers: movers,
+      saws: saws,
+      spikes: spikes,
+      lasers: lasers,
+      fallers: fallers,
+      guards: guards,
+      gold: gold,
+      treasures: treasures,
+      checkpoints: checkpoints,
+      crumbling: crumbling,
+      secrets: secrets,
+      springs: springs,
+      pendulums: pendulums,
+      lanterns: lanterns,
+      keys: keys,
+      doors: doors,
+      pattern: pattern,
+      exit: ExitDef(exit),
+    );
+    return GeneratedLevel(
+      level: level,
+      route: route,
+      seed: 0xB001 + id,
+      attempts: 1,
+      archetype: pattern,
+      mirrored: false,
+    );
+  }
+}
+
+RouteStep _go(double x, double feetY, {bool precise = false}) =>
+    RouteStep.go(x, feetY, precise: precise);
+RouteStep _waitPendulum(int index, int dir) =>
+    RouteStep.wait(RouteStepKind.waitPendulum, index, dir);
+RouteStep _waitLantern(int index, int dir) =>
+    RouteStep.wait(RouteStepKind.waitLantern, index, dir);
+RouteStep _waitLanternFar(int index) =>
+    RouteStep.wait(RouteStepKind.waitLanternFar, index, 1);
+RouteStep _waitLaser(int index, int dir) =>
+    RouteStep.wait(RouteStepKind.waitLaser, index, dir);
+RouteStep _waitMover(int index, int dir) =>
+    RouteStep.wait(RouteStepKind.waitMoverBoard, index, dir);
+RouteStep _rideMover(int index, int dir) =>
+    RouteStep.wait(RouteStepKind.rideMover, index, dir);
+
+GeneratedLevel _proofLevel(int id) {
+  final b = _PB();
+  switch (id) {
+    case 4: // spring-teach: safe bounce to the chest ledge
+      b.floor(0, 540);
+      b.plat(580, 300, 380);
+      b.springs.add(const SpringPadDef(x: 472, y: 478));
+      b.spikes.add(const SpikeDef(Aabb(250, 476, 56, 16)));
+      b.checkpoints.add(const CheckpointDef(640, 300));
+      b.goldArc(495, 400);
+      b.goldLine(660, 272, 4);
+      b.treasures.add(const TreasureDef(618, 268, 'Topaz of the Spring Gallery'));
+      b.secrets.add(const SecretAlcoveDef(x: 584, y: 202, w: 110, h: 98, label: 'Topaz alcove'));
+      return b.done(id, 'Spring Gallery', 'spring-teach',
+          'Step on the coral spring pad and steer onto the ledge.',
+          62, 492, const Aabb(872, 248, 52, 52),
+          [_go(618, 300), _go(880, 300)]);
+    case 5: // pendulum-teach: timed dash through a guarded doorway
+      b.floor();
+      b.plat(460, 150, 18, 250); // doorway wall, gap below y400
+      b.pendulums.add(const PendulumDef(pivotX: 469, pivotY: 150, length: 300, swing: 0.6, period: 4.4));
+      b.plat(120, 400, 130);
+      b.plat(700, 400, 130);
+      b.checkpoints.add(const CheckpointDef(560, 492));
+      b.goldLine(150, 464, 3);
+      b.goldArc(469, 470);
+      b.goldLine(720, 372, 3);
+      b.treasures.add(const TreasureDef(765, 368, 'Opal of the Pendulum Hall'));
+      return b.done(id, 'Pendulum Hall', 'pendulum-teach',
+          'The blade guards the doorway. Wait for it to swing away, then dash.',
+          62, 492, const Aabb(872, 440, 52, 52),
+          [_go(238, 492, precise: true), _waitPendulum(0, 1), _go(765, 400), _go(720, 492), _go(880, 492)]);
+    case 6: // lantern-teach: follow behind the vision cone
+      b.saws.add(const SawDef(cx: 240, cy: 462, r: 20, dx: 40, period: 4.2));
+      b.floor();
+      b.plat(120, 420, 140);
+      b.plat(300, 340, 120);
+      b.lanterns.add(const LanternGuardDef(startX: 800, feetY: 492, minX: 560, maxX: 820, speed: 52, startDir: -1));
+      b.plat(672, 446, 90);
+      b.plat(790, 400, 130);
+      b.checkpoints.add(const CheckpointDef(452, 492));
+      b.goldLine(140, 392, 3);
+      b.goldLine(320, 312, 3);
+      b.goldArc(690, 372);
+      b.treasures.add(const TreasureDef(360, 308, 'Pearl of the Lantern Watch'));
+      b.secrets.add(const SecretAlcoveDef(x: 306, y: 244, w: 108, h: 96, label: 'Pearl alcove'));
+      return b.done(id, 'Lantern Watch', 'lantern-teach',
+          'Stay out of the lantern light. Follow behind him, then slip past.',
+          62, 492, const Aabb(872, 348, 52, 52),
+          [_go(185, 420), _go(360, 340), _go(372, 492, precise: true), _waitLantern(0, 1), _go(720, 400), _go(880, 400)]);
+    case 7: // key-return: climb for the key, come back to the door
+      b.pendulums.add(const PendulumDef(pivotX: 760, pivotY: 300, length: 150, swing: 0.6, period: 4.8));
+      b.floor();
+      b.plat(170, 420, 130);
+      b.plat(340, 348, 130);
+      b.plat(510, 276, 150);
+      b.keys.add(const KeyDef(585, 240));
+      b.doors.add(const DoorDef(Aabb(824, 392, 22, 100)));
+      b.spikes.add(const SpikeDef(Aabb(660, 476, 76, 16)));
+      b.checkpoints.add(const CheckpointDef(782, 492));
+      b.goldLine(200, 402, 3);
+      b.goldLine(375, 330, 3);
+      b.goldArc(698, 402);
+      b.treasures.add(const TreasureDef(545, 240, 'Garnet of the Brass Key'));
+      return b.done(id, 'The Brass Key', 'key-return',
+          'The chest door is locked. Climb for the brass key first.',
+          62, 492, const Aabb(872, 440, 52, 52),
+          [_go(235, 420), _go(405, 348), _go(545, 276), _go(585, 276), _go(760, 492), _go(720, 492), _go(880, 492)]);
+    case 8: // platform-ride: vertical then horizontal movers over spikes
+      b.floor(0, 240);
+      b.pitFloor(240, 480);
+      b.floor(720, 240);
+      b.plat(250, 420, 110);
+      b.movers.add(const MovingPlatformDef(x: 400, y: 420, w: 86, dx: 220, period: 5.2));
+      b.plat(716, 362, 90);
+      b.plat(760, 300, 200);
+      b.checkpoints.add(const CheckpointDef(760, 492));
+      b.goldArc(480, 400);
+      b.goldLine(700, 245, 4, 50);
+      b.treasures.add(const TreasureDef(800, 268, 'Emerald of the Sky Ride'));
+      return b.done(id, 'Sky Ride', 'platform-ride',
+          'Ride the lifts across the spike pit. Patience pays.',
+          62, 492, const Aabb(872, 248, 52, 52),
+          [
+            _go(305, 420, precise: true),
+            _waitMover(0, 1),
+            _go(443, 420),
+            _rideMover(0, 1),
+            _go(700, 300, precise: true),
+            _go(880, 300),
+          ]);
+    case 9: // crumble-floor: keep moving across dropping stones
+      b.saws.add(const SawDef(cx: 482, cy: 462, r: 20, dx: 60, period: 4.4));
+      b.floor(0, 220);
+      b.pitFloor(220, 520);
+      b.floor(740, 220);
+      for (var i = 0; i < 5; i++) {
+        b.crumbling.add(CrumblingPlatformDef(x: 238 + i * 102, y: 420, w: 88, shakeTime: 0.85));
+      }
+      b.checkpoints.add(const CheckpointDef(770, 492));
+      b.goldLine(282, 402, 3, 204);
+      b.goldLine(384, 368, 3, 204);
+      b.treasures.add(const TreasureDef(482, 384, 'Topaz of the Dropping Stones'));
+      return b.done(id, 'Dropping Stones', 'crumble-floor',
+          'The stones drop if you linger. Keep moving, little thief.',
+          62, 492, const Aabb(872, 440, 52, 52),
+          [_go(282, 420), _go(486, 420), _go(690, 420), _go(800, 492), _go(880, 492)]);
+    case 10: // keystone: spring + pendulum combined
+      b.floor(0, 460);
+      b.plat(500, 310, 460);
+      b.springs.add(const SpringPadDef(x: 392, y: 478));
+      b.plat(720, 120, 18, 120); // doorway wall, gap below
+      b.pendulums.add(const PendulumDef(pivotX: 729, pivotY: 120, length: 160, swing: 0.6, period: 5.2));
+      b.checkpoints.add(const CheckpointDef(560, 310));
+      b.goldArc(415, 400);
+      b.goldLine(540, 282, 3);
+      b.goldArc(729, 286);
+      b.treasures.add(const TreasureDef(545, 272, 'Opal of the Spring Keystone'));
+      b.treasures.add(const TreasureDef(860, 272, 'Garnet of the Spring Keystone'));
+      return b.done(id, 'Spring Keystone', 'keystone-combo',
+          'Spring up, then time the blade on the ledge.',
+          62, 492, const Aabb(872, 258, 52, 52),
+          [_go(560, 310, precise: true), _waitPendulum(0, 1), _go(880, 310)]);
+    case 11: // chase: get spotted on purpose, spring away
+      b.floor();
+      b.plat(640, 300, 320);
+      b.springs.add(const SpringPadDef(x: 556, y: 478));
+      b.lanterns.add(const LanternGuardDef(startX: 430, feetY: 492, minX: 330, maxX: 520, speed: 60, chaseSpeed: 134, vision: 185, startDir: -1));
+      b.checkpoints.add(const CheckpointDef(700, 300));
+      b.goldLine(180, 464, 3);
+      b.goldArc(579, 400);
+      b.goldLine(700, 272, 3);
+      b.treasures.add(const TreasureDef(680, 268, 'Pearl of the Lantern Chase'));
+      return b.done(id, 'Lantern Chase', 'chase-escape',
+          'He will spot you. Outrun the light and spring to safety.',
+          62, 492, const Aabb(872, 248, 52, 52),
+          [_go(700, 340), _go(880, 300)]);
+    case 12: // timing corridor: laser, pendulum doorway, saw
+      b.floor();
+      b.lasers.add(const LaserDef(x1: 330, y1: 380, x2: 330, y2: 492, period: 2.6, onDuration: 1.4));
+      b.plat(330, 352, 36, 28);
+      b.plat(560, 150, 18, 250);
+      b.pendulums.add(const PendulumDef(pivotX: 569, pivotY: 150, length: 300, swing: 0.6, period: 4.4));
+      b.saws.add(const SawDef(cx: 778, cy: 462, r: 22, dx: 42, period: 3.6));
+      b.checkpoints.add(const CheckpointDef(640, 492));
+      b.goldArc(569, 470);
+      b.goldLine(640, 464, 3);
+      b.treasures.add(const TreasureDef(150, 392, 'Emerald of the Timing Corridor'));
+      b.plat(110, 420, 90, 14);
+      return b.done(id, 'Timing Corridor', 'timing-corridor',
+          'Beam, blade and saw: one rhythm at a time.',
+          62, 492, const Aabb(872, 440, 52, 52),
+          [
+            _go(150, 420),
+            _go(255, 492, precise: true),
+            _waitLaser(0, 1),
+            _go(392, 492, precise: true),
+            _waitPendulum(0, 1),
+            _go(720, 492),
+            _go(880, 492),
+          ]);
+    case 13: // vertical climb: spring into a wall-jump shaft
+      b.crumbling.add(const CrumblingPlatformDef(x: 760, y: 220, w: 90, shakeTime: 0.9));
+      b.floor();
+      b.plat(560, 260, 18, 170); // shaft left wall, entry below
+      b.plat(690, 150, 18, 342); // shaft right wall
+      b.plat(708, 150, 252, 18); // chest platform
+      b.springs.add(const SpringPadDef(x: 596, y: 478));
+      b.spikes.add(const SpikeDef(Aabb(312, 476, 56, 16)));
+      b.checkpoints.add(const CheckpointDef(620, 492));
+      b.goldArc(340, 440);
+      b.gold.add(const GoldDef(634, 380));
+      b.gold.add(const GoldDef(634, 280));
+      b.goldLine(760, 122, 3);
+      b.treasures.add(const TreasureDef(745, 112, 'Topaz of the High Shaft'));
+      return b.done(id, 'The High Shaft', 'vertical-climb',
+          'Spring into the shaft, then wall-jump to the top.',
+          62, 492, const Aabb(872, 98, 52, 52),
+          [_go(470, 492), _go(619, 492), _go(634, 150), _go(880, 150)]);
+    case 14: // stealth: two lanterns, opposite patrols, safe alcove
+      b.spikes.add(const SpikeDef(Aabb(250, 476, 56, 16)));
+      b.floor();
+      b.plat(110, 400, 120); // shelter ledge above first patrol
+      b.plat(430, 420, 110); // shelter ledge between patrols
+      b.lanterns.add(const LanternGuardDef(startX: 300, feetY: 492, minX: 240, maxX: 400, speed: 54, startDir: 1));
+      b.lanterns.add(const LanternGuardDef(startX: 760, feetY: 492, minX: 620, maxX: 830, speed: 46, vision: 165, startDir: -1));
+      b.plat(600, 420, 90);
+      b.plat(720, 380, 130);
+      b.checkpoints.add(const CheckpointDef(485, 420));
+      b.goldLine(450, 392, 3);
+      b.goldArc(320, 462);
+      b.goldArc(725, 362);
+      b.treasures.add(const TreasureDef(485, 388, 'Opal of the Quiet Patrol'));
+      b.secrets.add(const SecretAlcoveDef(x: 434, y: 324, w: 102, h: 96, label: 'Opal alcove'));
+      return b.done(id, 'Quiet Patrol', 'stealth-patrols',
+          'Two lanterns, one quiet ledge. Move when backs are turned.',
+          62, 492, const Aabb(872, 440, 52, 52),
+          [
+            _go(170, 400, precise: true),
+            _waitLantern(0, 1),
+            _go(485, 420),
+            _waitLantern(1, 1),
+            _go(785, 380),
+            _go(905, 492),
+          ]);
+    case 15: // treasure-risk: easy main path, guarded optional treasure
+      b.floor();
+      b.plat(360, 400, 240);
+      b.pendulums.add(const PendulumDef(pivotX: 480, pivotY: 180, length: 172, swing: 0.6, period: 4.8));
+      b.springs.add(const SpringPadDef(x: 252, y: 478));
+      b.spikes.add(const SpikeDef(Aabb(718, 476, 44, 16)));
+      b.checkpoints.add(const CheckpointDef(640, 492));
+      b.goldArc(736, 440);
+      b.goldLine(400, 372, 3);
+      b.treasures.add(const TreasureDef(480, 362, 'Garnet of the Risky Alcove'));
+      b.secrets.add(const SecretAlcoveDef(x: 424, y: 300, w: 112, h: 100, label: 'Garnet alcove'));
+      return b.done(id, 'Risky Alcove', 'treasure-risk',
+          'The chest is easy. The garnet under the blade is not.',
+          62, 492, const Aabb(872, 440, 52, 52),
+          [_go(205, 492, precise: true), _waitPendulum(0, 1), _go(400, 400, precise: true), _waitPendulum(0, 1), _go(480, 400), _go(640, 492), _go(720, 492), _go(880, 492)]);
+    case 16: // faller gauntlet: falling blocks and spikes
+      b.floor();
+      b.fallers.add(const FallingDef(x: 330, y: 300, landY: 448));
+      b.fallers.add(const FallingDef(x: 560, y: 300, landY: 448));
+      b.fallers.add(const FallingDef(x: 760, y: 300, landY: 448));
+      b.spikes.add(const SpikeDef(Aabb(440, 476, 72, 16)));
+      b.spikes.add(const SpikeDef(Aabb(650, 476, 64, 16)));
+      b.checkpoints.add(const CheckpointDef(250, 492));
+      b.goldArc(352, 464);
+      b.goldArc(476, 464);
+      b.goldArc(582, 464);
+      b.treasures.add(const TreasureDef(150, 392, 'Pearl of the Falling Stones'));
+      b.plat(110, 420, 90, 14);
+      return b.done(id, 'Falling Stones', 'faller-gauntlet',
+          'Stone shakes before it drops. Bait it, then run.',
+          62, 492, const Aabb(872, 440, 52, 52),
+          [_go(150, 420), _go(720, 492), _go(880, 492)]);
+    case 17: // sky-ride: springs and a mover across the pit
+      b.floor(0, 220);
+      b.pitFloor(220, 520);
+      b.floor(740, 220);
+      b.plat(330, 360, 130);
+      b.springs.add(const SpringPadDef(x: 168, y: 478));
+      b.movers.add(const MovingPlatformDef(x: 520, y: 360, w: 86, dx: 150, period: 4.6));
+      b.plat(760, 300, 200);
+      b.checkpoints.add(const CheckpointDef(395, 360));
+      b.goldArc(250, 300);
+      b.goldLine(700, 245, 4, 50);
+      b.treasures.add(const TreasureDef(395, 328, 'Emerald of the Sky Springs'));
+      return b.done(id, 'Sky Springs', 'sky-ride',
+          'Spring, land, ride. The pit is wide but the sky is yours.',
+          62, 492, const Aabb(872, 248, 52, 52),
+          [
+            _go(443, 360, precise: true),
+            _waitMover(0, 1),
+            _go(563, 360),
+            _rideMover(0, 1),
+            _go(720, 300, precise: true),
+            _go(880, 300),
+          ]);
+    case 18: // key under watch: lantern guards the key ledge
+      b.saws.add(const SawDef(cx: 180, cy: 462, r: 20, dx: 40, period: 4.2));
+      b.floor();
+      b.plat(300, 420, 140);
+      b.plat(500, 348, 300);
+      b.keys.add(const KeyDef(740, 312));
+      b.lanterns.add(const LanternGuardDef(startX: 620, feetY: 348, minX: 540, maxX: 690, speed: 56, vision: 165, startDir: 1));
+      b.doors.add(const DoorDef(Aabb(824, 392, 22, 100)));
+      b.checkpoints.add(const CheckpointDef(370, 420));
+      b.goldLine(320, 392, 3);
+      b.goldLine(540, 320, 3);
+      b.treasures.add(const TreasureDef(545, 312, 'Topaz of the Watched Key'));
+      return b.done(id, 'The Watched Key', 'key-under-watch',
+          'The key sits in lantern light. Steal it behind his back.',
+          62, 492, const Aabb(872, 440, 52, 52),
+          [
+            _go(370, 420),
+            _waitLantern(0, -1),
+            _go(740, 348),
+            _go(720, 492),
+            _go(880, 492),
+          ]);
+    case 19: // synthesis: spring, pendulum, lantern, key and door
+      b.floor(0, 420);
+      b.plat(460, 310, 500);
+      b.springs.add(const SpringPadDef(x: 332, y: 478));
+      b.plat(640, 120, 18, 120);
+      b.pendulums.add(const PendulumDef(pivotX: 649, pivotY: 120, length: 160, swing: 0.6, period: 5.2));
+      b.keys.add(const KeyDef(790, 274));
+      b.lanterns.add(const LanternGuardDef(startX: 860, feetY: 310, minX: 790, maxX: 900, speed: 54, vision: 165, startDir: -1));
+      b.doors.add(const DoorDef(Aabb(880, 218, 20, 92)));
+      b.checkpoints.add(const CheckpointDef(520, 310));
+      b.goldArc(355, 400);
+      b.goldLine(490, 282, 3);
+      b.treasures.add(const TreasureDef(520, 272, 'Opal of the Grand Synthesis'));
+      return b.done(id, 'Grand Synthesis', 'synthesis',
+          'Everything you learned, one room. Breathe, then move.',
+          62, 492, const Aabb(900, 258, 44, 52),
+          [
+            _go(355, 492),
+            _go(500, 310, precise: true),
+            _waitPendulum(0, 1),
+            _go(790, 310),
+            _go(920, 310),
+          ]);
+    case 20: // warden finale: steal the Warden's key, spring to the door
+      b.floor();
+      b.plat(620, 340, 340);
+      b.springs.add(const SpringPadDef(x: 500, y: 478));
+      b.keys.add(const KeyDef(470, 456));
+      b.lanterns.add(const LanternGuardDef(startX: 470, feetY: 492, minX: 360, maxX: 560, speed: 62, chaseSpeed: 158, vision: 215, startDir: 1, isWarden: true));
+      b.plat(760, 150, 18, 110);
+      b.pendulums.add(const PendulumDef(pivotX: 769, pivotY: 150, length: 160, swing: 0.6, period: 5.2));
+      b.doors.add(const DoorDef(Aabb(856, 248, 20, 92)));
+      b.plat(110, 400, 130);
+      b.checkpoints.add(const CheckpointDef(620, 340));
+      b.goldLine(150, 464, 3);
+      b.goldArc(563, 400);
+      b.goldLine(650, 312, 3);
+      b.treasures.add(const TreasureDef(660, 308, 'Crown Jewel of the Warden'));
+      b.treasures.add(const TreasureDef(905, 308, 'Grand Keystone of Golden Vaults'));
+      b.secrets.add(const SecretAlcoveDef(x: 618, y: 202, w: 104, h: 98, label: 'Warden alcove'));
+      return b.done(id, 'The Warden of Keys', 'warden-finale',
+          'Steal the key from the Warden\'s watch. Never fight him — outwit him.',
+          62, 492, const Aabb(900, 288, 44, 52),
+          [
+            _go(175, 400, precise: true),
+            _waitLanternFar(0),
+            _go(470, 492),
+            _go(523, 492, precise: true),
+            _go(655, 340, precise: true),
+            _waitPendulum(0, 1),
+            _go(920, 340),
+          ]);
+    default:
+      throw ArgumentError.value(id, 'id', 'proof levels are 4..20');
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Public entry point: deterministic seed + validator retry loop.
 // ---------------------------------------------------------------------------
@@ -1767,6 +2248,12 @@ GeneratedLevel generateLevel(int id) {
   }
   final cached = _cache[id];
   if (cached != null) return cached;
+  // Variety proof batch: world 1 (4-20) rebuilt with distinct patterns.
+  if (id <= 20) {
+    final proof = _proofLevel(id);
+    _cache[id] = proof;
+    return proof;
+  }
   final profile = difficultyForLevel(id);
   final baseSeed = (0x5EED0000 + id * 7919) & 0xFFFFFFFF;
   var lastFailure = 'no attempts';

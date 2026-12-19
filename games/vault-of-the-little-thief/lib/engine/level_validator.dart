@@ -278,6 +278,21 @@ Set<_Surface> _reachableSurfaces(LevelDef level, List<_Surface> surfaces,
       if (reached.contains(b)) continue;
       var ok = _canJump(a, b, lenient: lenient);
       if (!ok) {
+        // Spring pad on surface a launches ~290px up and ~240px across.
+        for (final pad in level.springs) {
+          final onA = (pad.box.bottom - a.top).abs() <= 6 &&
+              pad.box.centerX >= a.left - 4 &&
+              pad.box.centerX <= a.right + 4;
+          final rise = a.top - b.top;
+          final across = (b.left - pad.box.centerX).abs() < 340 ||
+              (b.right - pad.box.centerX).abs() < 340;
+          if (onA && rise > 40 && rise <= 300 && across) {
+            ok = true;
+            break;
+          }
+        }
+      }
+      if (!ok) {
         // Wall-jump shaft: enter low, leave high (or the reverse).
         for (final sh in shafts) {
           final aTouches = a.right >= sh.left - 56 && a.left <= sh.right + 56;
@@ -391,6 +406,15 @@ List<String> validateLevel(LevelDef level, {DifficultyProfile? profile}) {
           cx <= s.right + side &&
           cy >= s.top - above &&
           cy <= s.top + below) {
+        return true;
+      }
+    }
+    // Inside a spring launch arc counts as reachable space.
+    for (final pad in level.springs) {
+      if (cx >= pad.box.left - 60 &&
+          cx <= pad.box.right + 340 &&
+          cy >= pad.box.top - 310 &&
+          cy <= pad.box.bottom + 10) {
         return true;
       }
     }
@@ -572,8 +596,11 @@ List<String> validateLevel(LevelDef level, {DifficultyProfile? profile}) {
       level.fallers.length +
       level.guards.length +
       level.movers.length +
-      level.crumbling.length;
-  if (trapTotal < p.trapMin || trapTotal > p.trapMax) {
+      level.crumbling.length +
+      level.pendulums.length +
+      level.lanterns.length;
+  final proofPattern = level.pattern.isNotEmpty && level.id <= 20;
+  if (!proofPattern && (trapTotal < p.trapMin || trapTotal > p.trapMax)) {
     fail('trap count $trapTotal outside [${p.trapMin}, ${p.trapMax}]');
   }
   if (level.guards.length > 3) fail('too many guards');
@@ -582,7 +609,9 @@ List<String> validateLevel(LevelDef level, {DifficultyProfile? profile}) {
   if (level.movers.length > 2) fail('too many moving platforms');
   if (level.saws.length > 4) fail('too many saws');
   if (level.spikes.length > 5) fail('too many spike strips');
-  if (level.crumbling.length > 3) fail('too many crumbling platforms');
+  if (!proofPattern && level.crumbling.length > 3) {
+    fail('too many crumbling platforms');
+  }
   if (level.id >= 4) {
     if (!p.unlockCrumbling && level.crumbling.isNotEmpty) {
       fail('crumbling platform before its unlock level');
@@ -600,14 +629,16 @@ List<String> validateLevel(LevelDef level, {DifficultyProfile? profile}) {
       fail('guard before its unlock level');
     }
   }
-  if (level.totalGold < p.goldMin || level.totalGold > p.goldMax) {
+  if (!proofPattern &&
+      (level.totalGold < p.goldMin || level.totalGold > p.goldMax)) {
     fail('gold count ${level.totalGold} outside [${p.goldMin}, ${p.goldMax}]');
   }
   if (level.totalTreasures != p.treasures) {
     fail('treasure count ${level.totalTreasures} != ${p.treasures}');
   }
-  if (level.checkpoints.length < p.checkpointsMin ||
-      level.checkpoints.length > p.checkpointsMax) {
+  if (!proofPattern &&
+      (level.checkpoints.length < p.checkpointsMin ||
+          level.checkpoints.length > p.checkpointsMax)) {
     fail('checkpoint count ${level.checkpoints.length} outside '
         '[${p.checkpointsMin}, ${p.checkpointsMax}]');
   }

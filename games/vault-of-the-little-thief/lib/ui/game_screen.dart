@@ -202,6 +202,21 @@ class _GameScreenState extends State<GameScreen>
           _shake = _shake < 0.35 ? 0.35 : _shake;
           _particles.burst(e.x, e.y,
               count: 26, color: VaultColors.apricot, speed: 180, life: 0.7);
+        case GameEventType.spring:
+          widget.sound.play(Sfx.jump);
+          _particles.burst(e.x, e.y,
+              count: 14, color: VaultColors.coral, speed: 130, life: 0.45);
+        case GameEventType.key:
+          widget.sound.play(Sfx.treasure);
+          _particles.burst(e.x, e.y,
+              count: 22, color: VaultColors.apricot, speed: 160, life: 0.7);
+        case GameEventType.doorOpen:
+          widget.sound.play(Sfx.door);
+          _shake = _shake < 0.3 ? 0.3 : _shake;
+        case GameEventType.alert:
+          widget.sound.play(Sfx.trap);
+          _particles.burst(e.x, e.y,
+              count: 12, color: VaultColors.danger, speed: 110, life: 0.4);
         case GameEventType.complete:
           widget.sound.play(Sfx.door);
           widget.sound.play(Sfx.complete);

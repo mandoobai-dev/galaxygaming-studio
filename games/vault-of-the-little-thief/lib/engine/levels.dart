@@ -64,6 +64,7 @@ final LevelDef level1 = LevelDef(
   secrets: const [
     SecretAlcoveDef(x: 34, y: 190, w: 118, h: 98, label: 'Emerald alcove'),
   ],
+  pattern: 'tutorial-run',
   exit: const ExitDef(Aabb(872, 224, 52, 52)),
 );
 
@@ -116,6 +117,7 @@ final LevelDef level2 = LevelDef(
   secrets: const [
     SecretAlcoveDef(x: 574, y: 404, w: 100, h: 88, label: 'Ruby alcove'),
   ],
+  pattern: 'trap-intro',
   exit: const ExitDef(Aabb(722, 98, 52, 52)),
 );
 
@@ -192,6 +194,7 @@ final LevelDef level3 = LevelDef(
   secrets: const [
     SecretAlcoveDef(x: 14, y: 238, w: 102, h: 88, label: 'Crown alcove'),
   ],
+  pattern: 'early-synthesis',
   exit: const ExitDef(Aabb(58, 98, 52, 52)),
 );
 

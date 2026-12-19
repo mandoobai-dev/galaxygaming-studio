@@ -171,8 +171,23 @@ class VaultPainter extends CustomPainter {
     for (final saw in level.saws) {
       _saw(canvas, saw);
     }
+    for (final pen in level.pendulums) {
+      _pendulum(canvas, pen);
+    }
+    for (final pad in level.springs) {
+      _spring(canvas, pad);
+    }
+    for (final door in level.doors) {
+      _door(canvas, door);
+    }
+    for (var i = 0; i < level.keys.length; i++) {
+      if (!world.collectedKeys.contains(i)) _key(canvas, level.keys[i]);
+    }
     for (final g in world.guards) {
       _guard(canvas, g);
+    }
+    for (final l in world.lanterns) {
+      _lanternGuard(canvas, l);
     }
     if (world.shieldActive && !world.completed) {
       canvas.drawCircle(
@@ -896,6 +911,255 @@ class VaultPainter extends CustomPainter {
       Paint()..color = VaultColors.goldDark,
     );
     canvas.drawCircle(lantern, 3.6, Paint()..color = VaultColors.goldBright);
+  }
+
+  void _spring(Canvas canvas, SpringPadDef pad) {
+    final box = pad.box;
+    final squash = 1 + 0.12 * math.sin(t * 5);
+    // Base + coil + coral top pad with chevrons (reads as "bounce").
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(box.left, box.bottom - 5, box.w, 5),
+          const Radius.circular(2)),
+      Paint()..color = VaultColors.ink,
+    );
+    final coil = Paint()
+      ..color = VaultColors.emerald
+      ..strokeWidth = 3
+      ..style = PaintingStyle.stroke;
+    final path = Path()..moveTo(box.left + 8, box.bottom - 5);
+    for (var i = 1; i <= 4; i++) {
+      path.lineTo(box.left + 8 + (box.w - 16) * i / 4,
+          box.bottom - 5 - (i.isOdd ? 7 * squash : 2));
+    }
+    canvas.drawPath(path, coil);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(box.left, box.top, box.w, 8),
+          const Radius.circular(4)),
+      Paint()..color = VaultColors.coral,
+    );
+    final chev = Paint()
+      ..color = VaultColors.paper
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    for (final dx in [-10.0, 10.0]) {
+      canvas.drawLine(Offset(box.centerX + dx - 5, box.top + 5),
+          Offset(box.centerX + dx, box.top + 1.5), chev);
+      canvas.drawLine(Offset(box.centerX + dx, box.top + 1.5),
+          Offset(box.centerX + dx + 5, box.top + 5), chev);
+    }
+  }
+
+  void _pendulum(Canvas canvas, PendulumDef pen) {
+    final c = pen.centerAt(t);
+    final center = Offset(c.x, c.y);
+    final pivot = Offset(pen.pivotX, pen.pivotY);
+    // Warning arc: the full sweep, dashed danger.
+    final arcRect = Rect.fromCircle(center: pivot, radius: pen.length);
+    canvas.drawArc(
+      arcRect,
+      math.pi / 2 - pen.swing,
+      pen.swing * 2,
+      false,
+      Paint()
+        ..color = VaultColors.danger.withOpacity(0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4,
+    );
+    // Chain + pivot mount.
+    canvas.drawLine(pivot, center,
+        Paint()..color = VaultColors.ink..strokeWidth = 3);
+    canvas.drawCircle(pivot, 7, Paint()..color = VaultColors.stoneDark);
+    canvas.drawCircle(pivot, 3, Paint()..color = VaultColors.goldBright);
+    // Blade: crescent with danger edge.
+    canvas.drawCircle(
+      center,
+      pen.r + 10,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          VaultColors.danger.withOpacity(0.22),
+          VaultColors.danger.withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: center, radius: pen.r + 10)),
+    );
+    final blade = Path()
+      ..moveTo(center.dx - pen.r, center.dy - pen.r * 0.4)
+      ..quadraticBezierTo(center.dx, center.dy + pen.r * 1.25,
+          center.dx + pen.r, center.dy - pen.r * 0.4)
+      ..quadraticBezierTo(center.dx, center.dy + pen.r * 0.35,
+          center.dx - pen.r, center.dy - pen.r * 0.4)
+      ..close();
+    canvas.drawPath(blade, Paint()..color = const Color(0xFFD5DBE8));
+    canvas.drawPath(
+      blade,
+      Paint()
+        ..color = VaultColors.danger
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2,
+    );
+    canvas.drawCircle(center, 4, Paint()..color = VaultColors.stoneDark);
+  }
+
+  void _door(Canvas canvas, DoorDef door) {
+    final box = door.box;
+    final open = world.doorsOpen;
+    final slide = open ? box.h * 0.92 : 0.0;
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(box.left, box.top, box.w, box.h));
+    final rect = Rect.fromLTWH(box.left, box.top - slide, box.w, box.h);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+      Paint()..color = open ? VaultColors.emeraldSoft : VaultColors.emerald,
+    );
+    // Bars + keyhole.
+    final bar = Paint()..color = VaultColors.ink.withOpacity(0.55)..strokeWidth = 3;
+    for (var i = 1; i < 3; i++) {
+      final x = box.left + box.w * i / 3;
+      canvas.drawLine(Offset(x, rect.top + 6), Offset(x, rect.bottom - 6), bar);
+    }
+    if (!open) {
+      final kh = Offset(box.centerX, box.centerY - 6);
+      canvas.drawCircle(kh, 5, Paint()..color = VaultColors.goldBright);
+      canvas.drawRect(Rect.fromCenter(center: kh + const Offset(0, 8), width: 5, height: 12),
+          Paint()..color = VaultColors.goldBright);
+    }
+    canvas.restore();
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromLTWH(box.left, box.top, box.w, box.h),
+          const Radius.circular(6)),
+      Paint()
+        ..color = VaultColors.ink.withOpacity(0.6)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  void _key(Canvas canvas, KeyDef key) {
+    final bob = 3 * math.sin(t * 3.2);
+    final c = Offset(key.cx, key.cy + bob);
+    canvas.drawCircle(
+      c,
+      26,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          VaultColors.apricot.withOpacity(0.4),
+          VaultColors.apricot.withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: c, radius: 26)),
+    );
+    final goldPaint = Paint()
+      ..color = const Color(0xFFE8A33D)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(c + const Offset(-9, 0), 8, goldPaint);
+    canvas.drawLine(c + const Offset(-2, 0), c + const Offset(16, 0), goldPaint);
+    canvas.drawLine(c + const Offset(10, 0), c + const Offset(10, 8), goldPaint);
+    canvas.drawLine(c + const Offset(16, 0), c + const Offset(16, 10), goldPaint);
+  }
+
+  void _lanternGuard(Canvas canvas, LanternRuntime l) {
+    final feet = l.def.feetY;
+    final cx = l.x;
+    final dir = l.dir.toDouble();
+    final warden = l.def.isWarden;
+    final scale = warden ? 1.22 : 1.0;
+    // Vision cone: calm apricot, filling coral as alert rises, red chase.
+    final coneColor = l.chasing
+        ? VaultColors.danger
+        : Color.lerp(VaultColors.apricot, VaultColors.coral, l.alert)!;
+    final eye = Offset(cx + dir * 8, feet - 44 * scale);
+    final reach = l.def.vision;
+    final cone = Path()
+      ..moveTo(eye.dx, eye.dy)
+      ..lineTo(eye.dx + dir * reach, feet - 64)
+      ..lineTo(eye.dx + dir * reach, feet - 2)
+      ..close();
+    canvas.drawPath(
+        cone, Paint()..color = coneColor.withOpacity(l.chasing ? 0.30 : 0.16 + l.alert * 0.14));
+    // Alert meter / exclamation.
+    if (l.alert > 0.03 && !l.chasing) {
+      final bg = Rect.fromCenter(
+          center: Offset(cx, feet - 74 * scale), width: 34, height: 6);
+      canvas.drawRRect(RRect.fromRectAndRadius(bg, const Radius.circular(3)),
+          Paint()..color = VaultColors.ink.withOpacity(0.35));
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(bg.left, bg.top, bg.width * l.alert, bg.height),
+              const Radius.circular(3)),
+          Paint()..color = VaultColors.coral);
+    }
+    if (l.chasing) {
+      final tp = TextPainter(
+        text: const TextSpan(
+            text: '!',
+            style: TextStyle(
+                color: VaultColors.danger,
+                fontSize: 26,
+                fontWeight: FontWeight.w900)),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(cx - tp.width / 2, feet - 92 * scale));
+    }
+    // Body: reuse guard language, emerald coat; Warden taller + crown plume.
+    final walk = math.sin(cx * (l.chasing ? 0.16 : 0.09));
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, feet + 2), width: 36 * scale, height: 8),
+      Paint()..color = Colors.black.withOpacity(0.35),
+    );
+    final legPaint = Paint()
+      ..color = VaultColors.ink
+      ..strokeWidth = 6.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(cx, feet - 16 * scale),
+        Offset(cx + walk * 8, feet - 1), legPaint);
+    canvas.drawLine(Offset(cx, feet - 16 * scale),
+        Offset(cx - walk * 8, feet - 1), legPaint);
+    final body = RRect.fromRectAndRadius(
+        Rect.fromLTWH(cx - 12 * scale, feet - 40 * scale, 24 * scale, 27 * scale),
+        const Radius.circular(7));
+    canvas.drawRRect(body, Paint()..color = VaultColors.emerald);
+    canvas.drawRect(
+        Rect.fromLTWH(cx - 12 * scale, feet - 21 * scale, 24 * scale, 4),
+        Paint()..color = VaultColors.goldBright);
+    canvas.drawCircle(Offset(cx, feet - 47 * scale), 9.5 * scale,
+        Paint()..color = const Color(0xFFF0C8A0));
+    final helmet = Path()
+      ..moveTo(cx - 11 * scale, feet - 48 * scale)
+      ..quadraticBezierTo(cx, feet - 66 * scale, cx + 11 * scale, feet - 48 * scale)
+      ..close();
+    canvas.drawPath(helmet, Paint()..color = VaultColors.ink);
+    if (warden) {
+      // Crown points: this is the Warden of Keys.
+      for (final dx in [-8.0, 0.0, 8.0]) {
+        final spike = Path()
+          ..moveTo(cx + dx - 3.5, feet - 62)
+          ..lineTo(cx + dx, feet - 74)
+          ..lineTo(cx + dx + 3.5, feet - 62)
+          ..close();
+        canvas.drawPath(spike, Paint()..color = VaultColors.goldBright);
+      }
+    }
+    final eyePaint = Paint()..color = const Color(0xFF22222E);
+    canvas.drawCircle(Offset(cx + dir * 4, feet - 46 * scale), 1.8, eyePaint);
+    // Lantern in front hand.
+    final lantern = Offset(cx + dir * 20 * scale, feet - 30 * scale);
+    canvas.drawCircle(
+      lantern,
+      40,
+      Paint()
+        ..shader = RadialGradient(colors: [
+          const Color(0xFFFFC46B).withOpacity(0.32),
+          const Color(0xFFFFC46B).withOpacity(0.0),
+        ]).createShader(Rect.fromCircle(center: lantern, radius: 40)),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+          Rect.fromCenter(center: lantern, width: 12, height: 15),
+          const Radius.circular(3)),
+      Paint()..color = VaultColors.goldDark,
+    );
+    canvas.drawCircle(lantern, 3.8, Paint()..color = VaultColors.goldBright);
   }
 
   void _thief(Canvas canvas) {

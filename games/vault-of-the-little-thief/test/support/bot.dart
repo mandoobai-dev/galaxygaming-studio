@@ -80,9 +80,32 @@ class BotResult {
           'deaths=$deaths, gold=$gold';
 }
 
+/// Skill tiers for difficulty measurement. The perfect bot proves
+/// fairness (zero deaths); weaker bots show whether a human at that
+/// level feels challenge without a wall. Delay is input latency in
+/// ticks; jumpHoldScale shortens jump holds; waitScale shrinks the
+/// safety margin waited for at timed traps.
+enum BotSkill {
+  beginner(delayTicks: 8, jumpHoldScale: 0.9, waitScale: 0.6),
+  intermediate(delayTicks: 4, jumpHoldScale: 0.96, waitScale: 0.85),
+  expert(delayTicks: 0, jumpHoldScale: 0.99, waitScale: 1.0),
+  perfect(delayTicks: 0, jumpHoldScale: 1.0, waitScale: 1.0);
+
+  const BotSkill({
+    required this.delayTicks,
+    required this.jumpHoldScale,
+    required this.waitScale,
+  });
+  final int delayTicks;
+  final double jumpHoldScale;
+  final double waitScale;
+}
+
 class Bot {
-  Bot(this.steps);
+  Bot(this.steps, {this.skill = BotSkill.perfect});
   final List<BotStep> steps;
+  final BotSkill skill;
+  final List<Input> _inputQueue = [];
 
   int _stepIndex = 0;
   double _stepTime = 0;
@@ -129,6 +152,9 @@ class Bot {
           _advance();
           return decide(w);
         }
+        if (_pendulumBlocking(w, dx >= 0 ? 1 : -1)) {
+          return _finish(w, left: false, right: false);
+        }
         if (dx < -7) left = true;
         if (dx > 7) right = true;
         final dir = dx >= 0 ? 1 : -1;
@@ -153,7 +179,7 @@ class Bot {
           if ((wallSide < 0 ? toLeft : toRight) < 24) {
             _climbDir = wallSide;
             _pressJumpThisTick = true;
-            _jumpHoldUntil = w.time + 0.34;
+            _jumpHoldUntil = w.time + 0.34 * skill.jumpHoldScale;
           }
           return _finish(w, left: left, right: right);
         }
@@ -167,11 +193,20 @@ class Bot {
           left = _climbDir < 0;
           right = _climbDir > 0;
           _pressJumpThisTick = true;
-          _jumpHoldUntil = w.time + 0.26;
+          _jumpHoldUntil = w.time + 0.26 * skill.jumpHoldScale;
         } else if (w.grounded) {
           final targetHigher = dy < -26 && dx.abs() < (step.lowArc ? 144 : 155);
-          final trapHop =
-              _spikesAhead(w, dir) || _sawAhead(w, dir) || _guardAhead(w, dir);
+          // Proof-batch rooms (world 1) use longer hops over hazards;
+          // legacy generated rooms keep the arc they were tuned with.
+          final proofRoom = w.level.id <= 20;
+          final bigHop = proofRoom &&
+              (_sawAhead(w, dir) ||
+                  _guardAhead(w, dir) ||
+                  _lanternAhead(w, dir));
+          final trapHop = _spikesAhead(w, dir) ||
+                  _sawAhead(w, dir) ||
+                  _guardAhead(w, dir) ||
+                  _lanternAhead(w, dir);
           // Target roughly below: walk off the edge and drop (treasure
           // branch return) instead of gap-jumping back onto the ledge.
           final dropping = step.lowArc && dy > 42 && dx.abs() <= 76;
@@ -179,16 +214,21 @@ class Bot {
               (targetHigher ||
                   trapHop ||
                   _gapAhead(w, dir) ||
-                  (dx.abs() >= 40 && _obstacleAhead(w, dir)))) {
+                  (dx.abs() >= 40 && _obstacleAhead(w, dir) && !_pendulumNear(w, dir)))) {
             _pressJumpThisTick = true;
             _jumpHoldUntil = w.time +
                 (step.shortHop
-                    ? (step.lowArc ? 0.055 : 0.09)
-                    : dy <= -30
-                        ? 0.34
-                        : step.lowArc
-                            ? 0.055
-                            : 0.17);
+                        ? (step.lowArc ? 0.055 : 0.09)
+                        : dy <= -30
+                            ? 0.34
+                            : bigHop
+                                ? 0.21
+                                : trapHop && proofRoom
+                                    ? 0.15
+                                    : step.lowArc
+                                        ? 0.055
+                                        : 0.17) *
+                    skill.jumpHoldScale;
           }
         }
         return _finish(w, left: left, right: right);
@@ -288,14 +328,60 @@ class Bot {
     return false;
   }
 
+  bool _lanternAhead(World w, int dir) {
+    for (final l in w.lanterns) {
+      if (l.chasing) continue;
+      final ahead = (l.x - w.centerX) * dir;
+      if (ahead > 16 && ahead < 92 && (l.def.feetY - w.feetY).abs() < 34) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _pendulumNear(World w, int dir) {
+    for (final pen in w.level.pendulums) {
+      final c = pen.centerAt(w.time);
+      final ahead = (c.x - w.centerX) * dir;
+      if (ahead > 0 && ahead < 130 && c.y + pen.r > w.feetY - 70) return true;
+    }
+    return false;
+  }
+
+  /// Blade low in the corridor ahead and swinging toward us: wait.
+  bool _pendulumBlocking(World w, int dir) {
+    for (final pen in w.level.pendulums) {
+      final c = pen.centerAt(w.time);
+      final ahead = (c.x - w.centerX) * dir;
+      final lowEnough = c.y + pen.r > w.feetY - 52 && c.y - pen.r < w.feetY;
+      final farSide = (c.x - pen.pivotX) * dir > pen.length * 0.3 &&
+          pen.angularVelocityAt(w.time) * dir > 0;
+      final outsideSweep =
+          (w.centerX - pen.pivotX).abs() > pen.length * 0.62 + 46;
+      if (ahead > 40 && ahead < 175 && lowEnough && !farSide && outsideSweep) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Run [w] until the level completes, the route ends, or [maxSeconds]
   /// of simulation time pass. Records a coarse trace for debugging.
   BotResult run(World w, {double maxSeconds = 90}) {
     final trace = <String>[];
     var nextTrace = 0.0;
     while (!w.completed && w.time < maxSeconds) {
-      final input = decide(w);
+      _inputQueue.add(decide(w));
+      final input = _inputQueue.length > skill.delayTicks
+          ? _inputQueue.removeAt(0)
+          : const Input();
       w.step(input);
+      for (final e in w.drainEvents()) {
+        if (e.type == GameEventType.death) {
+          trace.add('DEATH ${e.label} t=${w.time.toStringAsFixed(2)} '
+              'step=$_stepIndex pos=(${w.centerX.toStringAsFixed(0)},${w.feetY.toStringAsFixed(0)})');
+        }
+      }
       if (w.time >= nextTrace) {
         nextTrace += 0.5;
         trace.add('t=${w.time.toStringAsFixed(1)} step=$_stepIndex '
@@ -332,7 +418,7 @@ class Bot {
 
 /// Translate a generated route (semantic wait steps emitted with the
 /// geometry) into bot steps with live predicates.
-List<BotStep> _generatedRoute(LevelDef level) {
+List<BotStep> _generatedRoute(LevelDef level, BotSkill skill) {
   final route = generateLevel(level.id).route;
   return [
     for (final step in route)
@@ -342,7 +428,7 @@ List<BotStep> _generatedRoute(LevelDef level) {
         RouteStepKind.waitLaser => BotStep.waitUntil(
             (w) =>
                 !level.lasers[step.index].isOn(w.time) &&
-                level.lasers[step.index].secondsUntilOn(w.time) > 1.05,
+                level.lasers[step.index].secondsUntilOn(w.time) > 1.05 * skill.waitScale,
             'laser ${step.index} off with time to cross'),
         RouteStepKind.waitGuard => BotStep.waitUntil((w) {
             final g = w.guards[step.index];
@@ -362,14 +448,46 @@ List<BotStep> _generatedRoute(LevelDef level) {
             final box = w.moverBox(step.index);
             // Near the boarding edge and still approaching it (or
             // turning), not already leaving: boarding jump is short.
+            if (def.dy != 0) {
+              return step.dir > 0
+                  ? box.y > def.y - 20
+                  : box.y < def.y + def.dy + 20;
+            }
             final nextX = def.boxAt(w.time + 0.05).x;
             return step.dir > 0
                 ? box.x < def.x + 18 && nextX <= box.x + 2
                 : box.x > def.x + def.dx - 18 && nextX >= box.x - 2;
           }, 'mover ${step.index} at boarding edge'),
+        RouteStepKind.waitPendulum => BotStep.waitUntil((w) {
+            final pen = level.pendulums[step.index];
+            final c = pen.centerAt(w.time);
+            // Blade swung to the far side: dash through the doorway.
+            final away = pen.angularVelocityAt(w.time) * step.dir > 0;
+            return away &&
+                (step.dir > 0
+                    ? c.x > pen.pivotX + pen.length * 0.3 * skill.waitScale
+                    : c.x < pen.pivotX - pen.length * 0.3 * skill.waitScale);
+          }, 'pendulum ${step.index} swung away'),
+        RouteStepKind.waitLantern => BotStep.waitUntil((w) {
+            final l = w.lanterns[step.index];
+            // Lantern at the near end of his patrol walking away from
+            // the bot: follow behind the cone (dir>0 approach).
+            return step.dir > 0
+                ? l.x < l.def.minX + 46 && l.dir > 0
+                : l.x > l.def.maxX - 46 && l.dir < 0;
+          }, 'lantern ${step.index} walking away'),
+        RouteStepKind.waitLanternFar => BotStep.waitUntil((w) {
+            final l = w.lanterns[step.index];
+            return l.x > l.def.maxX - 70 && l.dir > 0;
+          }, 'lantern ${step.index} far, back turned'),
         RouteStepKind.rideMover => BotStep.rideUntil((w) {
             final def = level.movers[step.index];
             final box = w.moverBox(step.index);
+            if (def.dy != 0) {
+              return step.dir > 0
+                  ? box.y < def.y + def.dy + 20
+                  : box.y > def.y - 20;
+            }
             return step.dir > 0
                 ? box.x > def.x + def.dx - 18
                 : box.x < def.x + 18;
@@ -380,8 +498,8 @@ List<BotStep> _generatedRoute(LevelDef level) {
 
 /// Hand-plotted routes for levels 1-3, generated routes for 4-200:
 /// the way a playtester would walk each room.
-List<BotStep> routeFor(LevelDef level) {
-  if (level.id >= 4) return _generatedRoute(level);
+List<BotStep> routeFor(LevelDef level, {BotSkill skill = BotSkill.perfect}) {
+  if (level.id >= 4) return _generatedRoute(level, skill);
   switch (level.id) {
     case 1:
       return [
@@ -465,9 +583,10 @@ List<BotStep> routeFor(LevelDef level) {
   }
 }
 
-BotResult runBotOn(LevelDef level) {
+BotResult runBotOn(LevelDef level, {BotSkill skill = BotSkill.perfect}) {
   final world = World(level);
-  return Bot(routeFor(level)).run(world);
+  return Bot(routeFor(level, skill: skill), skill: skill)
+      .run(world, maxSeconds: skill == BotSkill.perfect ? 90 : 150);
 }
 
 /// Convenience for tests / the CLI probe.

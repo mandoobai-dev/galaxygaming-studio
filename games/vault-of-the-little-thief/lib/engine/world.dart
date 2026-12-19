@@ -45,6 +45,10 @@ enum GameEventType {
   crumbleShake,
   crumbleDrop,
   shieldSaved,
+  spring,
+  key,
+  doorOpen,
+  alert,
 }
 
 class GameEvent {
@@ -130,6 +134,101 @@ class GuardRuntime {
   }
 }
 
+enum LanternState { patrol, chase, returnToPost }
+
+/// Runtime for [LanternGuardDef]: patrol, vision cone with an alert
+/// meter, chase, give up, return. Deterministic fixed-step.
+class LanternRuntime {
+  LanternRuntime(this.def)
+      : x = def.startX,
+        dir = def.startDir;
+  final LanternGuardDef def;
+  double x;
+  int dir;
+  LanternState state = LanternState.patrol;
+
+  /// 0..1; full means spotted and chasing.
+  double alert = 0;
+  double _loseSight = 0;
+  bool _alertEmitted = false;
+
+  static const double width = 32;
+  static const double height = 48;
+  Aabb get box => Aabb(x - width / 2, def.feetY - height, width, height);
+  bool get chasing => state == LanternState.chase;
+
+  void reset() {
+    x = def.startX;
+    dir = def.startDir;
+    state = LanternState.patrol;
+    alert = 0;
+    _loseSight = 0;
+    _alertEmitted = false;
+  }
+
+  /// Can he see the thief right now? Cone in facing direction, same
+  /// floor band. Walls are not raycast: level design keeps cones in
+  /// open corridors and alcoves outside the cone are safe by geometry.
+  bool sees(double playerX, double playerFeetY) {
+    final dx = (playerX - x) * dir;
+    return dx > 6 && dx < def.vision && (playerFeetY - def.feetY).abs() < 60;
+  }
+
+  /// Returns true on the tick the alert first fills (for sound/particles).
+  bool update(double dt, double playerX, double playerFeetY, bool playerDead) {
+    var justAlerted = false;
+    final seen = !playerDead && sees(playerX, playerFeetY);
+    switch (state) {
+      case LanternState.patrol:
+        x += dir * def.speed * dt;
+        if (x >= def.maxX) { x = def.maxX; dir = -1; }
+        if (x <= def.minX) { x = def.minX; dir = 1; }
+        if (seen) {
+          alert += dt / 0.42;
+          if (alert >= 1) {
+            alert = 1;
+            state = LanternState.chase;
+            _loseSight = 0;
+            if (!_alertEmitted) { justAlerted = true; _alertEmitted = true; }
+          }
+        } else {
+          alert = math.max(0, alert - dt / 0.8);
+          if (alert == 0) _alertEmitted = false;
+        }
+      case LanternState.chase:
+        final dx = playerX - x;
+        dir = dx >= 0 ? 1 : -1;
+        x += dir * def.chaseSpeed * dt;
+        x = x.clamp(def.minX - 70, def.maxX + 70);
+        if (seen || dx.abs() < 60) {
+          _loseSight = 0;
+        } else {
+          _loseSight += dt;
+          if (_loseSight > 1.3) {
+            state = LanternState.returnToPost;
+            alert = 0.45;
+          }
+        }
+      case LanternState.returnToPost:
+        final home = x.clamp(def.minX, def.maxX);
+        final dx = home - x;
+        if (dx.abs() < 4) {
+          state = LanternState.patrol;
+          alert = 0;
+          _alertEmitted = false;
+        } else {
+          dir = dx >= 0 ? 1 : -1;
+          x += dir * def.speed * 1.25 * dt;
+        }
+        if (seen) {
+          alert += dt / 0.42;
+          if (alert >= 1) { alert = 1; state = LanternState.chase; _loseSight = 0; }
+        }
+    }
+    return justAlerted;
+  }
+}
+
 /// Shop upgrades applied to the thief. Levels come from the saved
 /// progress; zero everywhere is the original balanced thief, which is
 /// what the playtester bot proves completable with zero deaths.
@@ -167,6 +266,7 @@ class World {
     fallers = level.fallers.map(FallerRuntime.new).toList();
     guards = level.guards.map(GuardRuntime.new).toList();
     crumbling = level.crumbling.map(CrumbleRuntime.new).toList();
+    lanterns = level.lanterns.map(LanternRuntime.new).toList();
     resetAll();
   }
 
@@ -234,6 +334,10 @@ class World {
   late final List<FallerRuntime> fallers;
   late final List<GuardRuntime> guards;
   late final List<CrumbleRuntime> crumbling;
+  late final List<LanternRuntime> lanterns;
+  bool hasKey = false;
+  bool doorsOpen = false;
+  final Set<int> collectedKeys = {};
 
   /// Landing squash / jump stretch timers read by the painter (juice).
   double landSquash = 0;
@@ -289,6 +393,12 @@ class World {
     for (final c in crumbling) {
       c.reset();
     }
+    for (final l in lanterns) {
+      l.reset();
+    }
+    hasKey = false;
+    doorsOpen = level.doors.isEmpty;
+    collectedKeys.clear();
     landSquash = 0;
     jumpStretch = 0;
     _moverBoxes = level.movers.map((m) => m.boxAt(0)).toList();
@@ -329,6 +439,9 @@ class World {
     }
     for (final c in crumbling) {
       c.reset();
+    }
+    for (final l in lanterns) {
+      l.reset();
     }
     _placeAtRespawn();
     _emit(GameEventType.respawn);
@@ -382,6 +495,11 @@ class World {
     for (final g in guards) {
       g.update(fixedDt);
     }
+    for (final l in lanterns) {
+      if (l.update(fixedDt, centerX, feetY, dead)) {
+        _emit(GameEventType.alert, x: l.x, y: l.def.feetY - 56);
+      }
+    }
     _updateFallers();
     _updateCrumbling();
     _invulnerable = math.max(0, _invulnerable - fixedDt);
@@ -412,6 +530,8 @@ class World {
           _Solid(_moverBoxes[i], moverIndex: i),
         for (var i = 0; i < crumbling.length; i++)
           if (crumbling[i].isSolid) _Solid(crumbling[i].box, crumbleIndex: i),
+        if (!doorsOpen)
+          for (final d in level.doors) _Solid(d.box),
       ];
 
   void _stepPlayer(Input input) {
@@ -672,6 +792,59 @@ class World {
       if (hurt.overlaps(g.box.shrink(5, 3))) {
         _die('guard');
         return;
+      }
+    }
+
+    // Pendulum blades (circle vs box, forgiving radius).
+    for (final pen in level.pendulums) {
+      final c = pen.centerAt(time);
+      final nearestX = _clamp(c.x, hurt.left, hurt.right);
+      final nearestY = _clamp(c.y, hurt.top, hurt.bottom);
+      final dx = c.x - nearestX;
+      final dy = c.y - nearestY;
+      final rr = pen.r - 6;
+      if (dx * dx + dy * dy < rr * rr) {
+        _die('pendulum');
+        return;
+      }
+    }
+
+    // Lantern guards / Warden: caught is caught, no fighting back.
+    for (final l in lanterns) {
+      if (hurt.overlaps(l.box.shrink(6, 3))) {
+        _die(l.def.isWarden ? 'warden' : 'lantern');
+        return;
+      }
+    }
+
+    // Spring pads: launch upward, never lethal.
+    for (final pad in level.springs) {
+      if (vy >= -60 &&
+          centerX > pad.box.left - 4 &&
+          centerX < pad.box.right + 4 &&
+          feetY > pad.box.top - 6 &&
+          feetY < pad.box.bottom + 16) {
+        vy = -pad.power * upgrades.jumpMultiplier;
+        grounded = false;
+        standingMover = null;
+        standingCrumble = null;
+        jumpStretch = 1;
+        _emit(GameEventType.spring, x: pad.box.centerX, y: pad.box.top);
+      }
+    }
+
+    // Keys open doors.
+    for (var i = 0; i < level.keys.length; i++) {
+      if (collectedKeys.contains(i)) continue;
+      final k = level.keys[i];
+      if (_dist2(centerX, centerY, k.cx, k.cy) < 40 * 40) {
+        collectedKeys.add(i);
+        hasKey = true;
+        _emit(GameEventType.key, x: k.cx, y: k.cy);
+        if (!doorsOpen) {
+          doorsOpen = true;
+          _emit(GameEventType.doorOpen, x: k.cx, y: k.cy);
+        }
       }
     }
 

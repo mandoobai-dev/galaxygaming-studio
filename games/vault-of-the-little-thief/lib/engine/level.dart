@@ -236,6 +236,97 @@ class SecretAlcoveDef {
   Aabb get box => Aabb(x, y, w, h);
 }
 
+/// A spring pad: stepping on it launches the thief upward. New in the
+/// variety proof batch (world 1 rebuild). Safe by design: it never
+/// kills, it only relocates — the danger is where you land.
+class SpringPadDef {
+  const SpringPadDef({required this.x, required this.y, this.w = 46, this.power = 1080});
+  /// Top-left of the pad; [y] is the surface it sits on minus pad height.
+  final double x;
+  final double y;
+  final double w;
+  final double power;
+  Aabb get box => Aabb(x, y, w, 14);
+}
+
+/// A pendulum blade swinging from a ceiling pivot. Lethal circle with a
+/// painted warning arc; the swing is a pure function of world time and
+/// always leaves a safe window at each end of the arc.
+class PendulumDef {
+  const PendulumDef({
+    required this.pivotX,
+    required this.pivotY,
+    required this.length,
+    this.r = 24,
+    this.swing = 0.85,
+    this.period = 2.8,
+    this.phase = 0,
+  });
+  final double pivotX;
+  final double pivotY;
+  final double length;
+  final double r;
+
+  /// Max swing angle in radians from vertical.
+  final double swing;
+  final double period;
+  final double phase;
+
+  double angleAt(double time) =>
+      swing * math.sin(2 * math.pi * (time + phase) / period);
+
+  ({double x, double y}) centerAt(double time) {
+    final a = angleAt(time);
+    return (x: pivotX + length * math.sin(a), y: pivotY + length * math.cos(a));
+  }
+
+  /// Angular velocity sign: >0 swinging toward +x.
+  double angularVelocityAt(double time) =>
+      swing * (2 * math.pi / period) * math.cos(2 * math.pi * (time + phase) / period);
+}
+
+/// A lantern guard: patrols like a guard, but carries a vision cone.
+/// If the thief stays in the cone it fills an alert meter, then the
+/// guard chases. Break line of sight and he gives up and returns.
+/// The world-end Warden is a lantern guard with [isWarden] set: wider
+/// cone, faster chase, and he guards the key — steal it, never fight.
+class LanternGuardDef {
+  const LanternGuardDef({
+    required this.startX,
+    required this.feetY,
+    required this.minX,
+    required this.maxX,
+    this.speed = 58,
+    this.chaseSpeed = 148,
+    this.vision = 190,
+    this.startDir = 1,
+    this.isWarden = false,
+  });
+  final double startX;
+  final double feetY;
+  final double minX;
+  final double maxX;
+  final double speed;
+  final double chaseSpeed;
+  final double vision;
+  final int startDir;
+  final bool isWarden;
+}
+
+/// A brass key. Collecting it opens every [DoorDef] in the level.
+class KeyDef {
+  const KeyDef(this.cx, this.cy);
+  final double cx;
+  final double cy;
+}
+
+/// A locked vault door: solid until the key is collected, then it
+/// slides open and stays open.
+class DoorDef {
+  const DoorDef(this.box);
+  final Aabb box;
+}
+
 class GoldDef {
   const GoldDef(this.cx, this.cy);
   final double cx;
@@ -284,6 +375,12 @@ class LevelDef {
     this.checkpoints = const [],
     this.crumbling = const [],
     this.secrets = const [],
+    this.springs = const [],
+    this.pendulums = const [],
+    this.lanterns = const [],
+    this.keys = const [],
+    this.doors = const [],
+    this.pattern = '',
   });
 
   final int id;
@@ -307,6 +404,15 @@ class LevelDef {
   final List<CheckpointDef> checkpoints;
   final List<CrumblingPlatformDef> crumbling;
   final List<SecretAlcoveDef> secrets;
+  final List<SpringPadDef> springs;
+  final List<PendulumDef> pendulums;
+  final List<LanternGuardDef> lanterns;
+  final List<KeyDef> keys;
+  final List<DoorDef> doors;
+
+  /// Level-pattern tag ('spring-teach', 'key-return', 'warden-finale'...)
+  /// used by the variety metrics; empty for legacy generated rooms.
+  final String pattern;
   final ExitDef exit;
 
   int get totalGold => gold.length;

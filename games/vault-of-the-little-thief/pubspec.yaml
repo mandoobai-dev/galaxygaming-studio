@@ -1,7 +1,7 @@
 name: thief_vault
 description: "Vault of the Little Thief — an original 2D puzzle-platformer. Sneak, wall-jump and dodge traps to steal the vault's gold."
 publish_to: 'none'
-version: 2.0.0+7
+version: 2.1.0+8
 
 environment:
   sdk: ^3.5.4
